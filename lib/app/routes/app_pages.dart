@@ -1,0 +1,32 @@
+import 'package:get/get.dart';
+import '../presentation/screens/home/home_page.dart';
+import '../presentation/screens/login/login_page.dart';
+import '../presentation/screens/splash/splash_page.dart';
+import '../presentation/screens/new_rental/new_rental_page.dart';
+import '../presentation/screens/category_products/category_products_page.dart';
+import 'app_routes.dart';
+
+class AppPages {
+  static final pages = [
+    GetPage(
+      name: AppRoutes.splash,
+      page: () => const SplashPage(),
+    ),
+    GetPage(
+      name: AppRoutes.login,
+      page: () => const LoginPage(),
+    ),
+    GetPage(
+      name: AppRoutes.home,
+      page: () => const HomePage(),
+    ),
+    GetPage(
+      name: AppRoutes.newRental,
+      page: () => const NewRentalPage(),
+    ),
+    GetPage(
+      name: AppRoutes.categoryProducts,
+      page: () => const CategoryProductsPage(),
+    ),
+  ];
+}

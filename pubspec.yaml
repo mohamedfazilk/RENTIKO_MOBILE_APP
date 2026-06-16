@@ -1,0 +1,76 @@
+name: rentiko
+description: "Rentiko"
+publish_to: 'none' 
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.8.1
+
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+
+  cupertino_icons: ^1.0.8
+  get: ^4.7.3
+  flutter_screenutil: ^5.9.3
+  flutter_localizations:
+    sdk: flutter
+  flutter_svg: ^2.2.3
+  http: ^1.4.0
+  shared_preferences: ^2.5.3
+  mobile_scanner: ^7.0.1
+  intl: ^0.20.2
+  shimmer: ^3.0.0
+  fluttertoast: ^9.0.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  flutter_lints: ^5.0.0
+
+flutter:
+  generate: true
+  uses-material-design: true
+  assets:
+    - assets/images/
+    - assets/fonts/
+    - assets/lottie/
+
+
+  fonts:
+    - family: Urbanist-SemiBold
+      fonts:
+        - asset: assets/fonts/Urbanist-SemiBold.ttf
+          weight: 600
+    - family: NotoKufiArabic-SemiBold
+      fonts:
+        - asset: assets/fonts/NotoKufiArabic-SemiBold.ttf
+          weight: 600
+    - family: Urbanist-Regular
+      fonts:
+        - asset: assets/fonts/Urbanist-Regular.ttf
+          weight: 400
+    - family: Urbanist-Bold
+      fonts:
+        - asset: assets/fonts/Urbanist-Bold.ttf
+          weight: 700
+    - family: Figtree-Medium
+      fonts:
+        - asset: assets/fonts/Figtree-Medium.ttf
+          weight: 500
+    - family: NotoKufiArabic-Regular
+      fonts:
+        - asset: assets/fonts/NotoKufiArabic-Regular.ttf
+          weight: 400
+    - family: NotoKufiArabic-Medium
+      fonts:
+        - asset: assets/fonts/NotoKufiArabic-Medium.ttf
+          weight: 500
+    - family: NotoKufiArabic-Bold
+      fonts:
+        - asset: assets/fonts/NotoKufiArabic-Bold.ttf
+          weight: 700

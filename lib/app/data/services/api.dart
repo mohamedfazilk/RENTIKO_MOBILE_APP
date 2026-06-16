@@ -1,0 +1,112 @@
+// lib/app/data/services/api.dart
+import 'dart:async';
+import 'dart:convert';
+import 'dart:developer';
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart' hide Response;
+import 'package:http/http.dart' as http;
+import '../../../core/storage/shared_pref.dart';
+import '../../../core/dialog/app_snackbar.dart';
+import 'urls.dart';
+import 'api_response.dart';
+
+enum Method { get, post, put, patch, delete }
+
+class Api {
+  Future<ApiResponse> call({
+    required String endPoint,
+    Method method = Method.get,
+    Object? body,
+    Map<String, String>? queryParams,
+    Map<String, String>? customHeaders,
+    bool showLoader = false,
+    bool isShowToast = true,
+  }) async {
+    try {
+      final userToken = await SharedPref.getToken();
+      final headers = {
+        'Content-Type': 'application/json',
+        if (userToken != null) 'Authorization': 'Bearer $userToken',
+        ...?customHeaders,
+      };
+
+      var uri = Uri.parse('$baseUrl/$endPoint');
+      if (queryParams != null && queryParams.isNotEmpty) {
+        uri = uri.replace(queryParameters: queryParams);
+      }
+
+      log('🌐 API [$method] → $uri');
+      if (body != null) log('📦 Body: ${json.encode(body)}');
+
+      // If body is provided on GET, auto-switch to POST
+      if (body != null && method == Method.get) {
+        method = Method.post;
+      }
+
+      final request = switch (method) {
+        Method.get => http.get(uri, headers: headers),
+        Method.post => http.post(
+            uri,
+            body: json.encode(body),
+            headers: headers,
+          ),
+        Method.patch => http.patch(
+            uri,
+            body: json.encode(body),
+            headers: headers,
+          ),
+        Method.put => http.put(
+            uri,
+            body: json.encode(body),
+            headers: headers,
+          ),
+        Method.delete => http.delete(
+            uri,
+            body: body != null ? json.encode(body) : null,
+            headers: headers,
+          ),
+      };
+
+      final response = await request.timeout(const Duration(seconds: 30));
+
+      log('✅ Status: ${response.statusCode}');
+
+      if (response.statusCode == 401) {
+        // Token expired — clear and redirect to login
+        await SharedPref.clearAll();
+        Get.offAllNamed('/login');
+        return ApiResponse(success: false, message: 'Session expired', data: null);
+      }
+
+      final apiResponse = ApiResponse.fromHttpResponse(response);
+
+      if (!apiResponse.success && isShowToast) {
+        showToast(apiResponse.message, isError: true);
+      }
+
+      return apiResponse;
+    } on SocketException {
+      return _errorResponse('No internet connection', isShowToast);
+    } on TimeoutException {
+      return _errorResponse('Request timed out', isShowToast);
+    } on HandshakeException {
+      return _errorResponse('Connection error', isShowToast);
+    } catch (e) {
+      debugPrint('❌ API Error: $e');
+      return _errorResponse(e.toString(), isShowToast);
+    }
+  }
+
+  ApiResponse _errorResponse(String message, bool isShowToast) {
+    if (isShowToast) {
+      showToast(message, isError: true);
+    }
+    return ApiResponse(
+      success: false,
+      message: message,
+      data: null,
+      isNetworkError: true,
+    );
+  }
+}

@@ -1,0 +1,10 @@
+const String baseUrl = 'https://rentiko-staging.up.railway.app';
+
+// ── Auth ──────────────────────────────────────────────────────────────────────
+const String loginUrl = 'api/auth/login';
+
+// ── Tenant ────────────────────────────────────────────────────────────────────
+const String getUsersUrl = 'api/tenant/users';
+const String categoriesUrl = 'api/tenant/categories';
+const String productsUrl = 'api/tenant/products';
+const String scanResolveUrl = 'api/tenant/scan/resolve';
