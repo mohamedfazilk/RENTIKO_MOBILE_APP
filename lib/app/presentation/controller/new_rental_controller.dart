@@ -9,9 +9,15 @@ import '../../data/services/urls.dart';
 class ScannedItem {
   final ProductModel product;
   final RxInt quantity;
+  final RxList<ProductUnitModel> units;
 
-  ScannedItem({required this.product, required int initialQuantity})
-    : quantity = initialQuantity.obs;
+  ScannedItem({
+    required this.product, 
+    required int initialQuantity,
+    List<ProductUnitModel>? initialUnits,
+  })
+    : quantity = initialQuantity.obs,
+      units = (initialUnits ?? []).obs;
 }
 
 class NewRentalController extends GetxController {
@@ -61,19 +67,19 @@ class NewRentalController extends GetxController {
     if (response.success && response.data != null) {
       try {
         final result = ScanResultModel.fromJson(response.data);
-        if (result.isProduct && result.product != null) {
-          _addProduct(result.product!);
+        if (result.isValid && result.product != null) {
+          _addProduct(result.product!, unit: result.unit);
         } else {
-          showToast('This QR code is not a valid product.', isError: true);
+          showToast('This code is not a valid product or unit.', isError: true);
         }
       } catch (e, st) {
-        print('Error processing scan: $e\\n$st');
+        print('Error processing scan: $e\n$st');
         showToast('Parse Error: $e', isError: true);
       }
     }
   }
 
-  void _addProduct(ProductModel newProduct) {
+  void _addProduct(ProductModel newProduct, {ProductUnitModel? unit}) {
     // Check if already in list
     final existingIndex = scannedItems.indexWhere(
       (item) => item.product.id == newProduct.id,
@@ -81,16 +87,36 @@ class NewRentalController extends GetxController {
 
     if (existingIndex >= 0) {
       final item = scannedItems[existingIndex];
+      
+      // Prevent adding the same specific unit twice
+      if (unit != null && item.units.any((u) => u.id == unit.id)) {
+        if (!Get.isSnackbarOpen) {
+          showToast('Unit ${unit.unitCode} is already added.', isError: true);
+        }
+        return;
+      }
+
       if (item.quantity.value < newProduct.availableStockQuantity) {
         item.quantity.value++;
+        if (unit != null) {
+          item.units.add(unit);
+        }
       } else {
-        showToast('Only ${newProduct.availableStockQuantity} available in stock.', isError: true);
+        if (!Get.isSnackbarOpen) {
+          showToast('Only ${newProduct.availableStockQuantity} available in stock.', isError: true);
+        }
       }
     } else {
       if (newProduct.availableStockQuantity > 0) {
-        scannedItems.add(ScannedItem(product: newProduct, initialQuantity: 1));
+        scannedItems.add(ScannedItem(
+          product: newProduct, 
+          initialQuantity: 1,
+          initialUnits: unit != null ? [unit] : null,
+        ));
       } else {
-        showToast('This product is currently not available.', isError: true);
+        if (!Get.isSnackbarOpen) {
+          showToast('This product is currently not available.', isError: true);
+        }
       }
     }
   }

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../../core/storage/shared_pref.dart';
 import '../../data/models/category_model.dart';
-import '../../data/models/product_model.dart';
 import '../../data/services/api.dart';
 import '../../data/services/urls.dart';
 
@@ -22,9 +21,8 @@ class HomeController extends GetxController {
 
   // ── Data ────────────────────────────────────────────────────────
   final RxList<CategoryModel> categories = <CategoryModel>[].obs;
-  final RxList<ProductModel> featuredItems = <ProductModel>[].obs;
   final RxBool isLoadingCategories = true.obs;
-  final RxBool isLoadingProducts = true.obs;
+
 
   // ── Greeting ────────────────────────────────────────────────────
   String get greeting {
@@ -70,7 +68,6 @@ class HomeController extends GetxController {
     bannerController = PageController(viewportFraction: 1.0);
     _loadUserInfo();
     _fetchCategories();
-    _fetchProducts();
   }
 
   @override
@@ -88,8 +85,11 @@ class HomeController extends GetxController {
 
   Future<void> _fetchCategories() async {
     isLoadingCategories.value = true;
-    final response = await _api.call(endPoint: categoriesUrl, isShowToast: false);
-    
+    final response = await _api.call(
+      endPoint: categoriesUrl,
+      isShowToast: false,
+    );
+
     if (response.success && response.data != null) {
       final List data = response.data;
       categories.value = data.map((e) => CategoryModel.fromJson(e)).toList();
@@ -97,17 +97,12 @@ class HomeController extends GetxController {
     isLoadingCategories.value = false;
   }
 
-  Future<void> _fetchProducts() async {
-    isLoadingProducts.value = true;
-    final response = await _api.call(endPoint: productsUrl, isShowToast: false);
-    
-    if (response.success && response.data != null) {
-      final List data = response.data;
-      featuredItems.value = data.map((e) => ProductModel.fromJson(e)).toList();
-    }
-    isLoadingProducts.value = false;
-  }
 
   void onBannerChanged(int index) => activeBannerIndex.value = index;
   void onTabChanged(int index) => currentTabIndex.value = index;
+
+  Future<void> logout() async {
+    await SharedPref.clearAll();
+    Get.offAllNamed('/login');
+  }
 }

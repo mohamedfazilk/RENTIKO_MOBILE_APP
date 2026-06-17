@@ -47,36 +47,36 @@ class Api {
       final request = switch (method) {
         Method.get => http.get(uri, headers: headers),
         Method.post => http.post(
-            uri,
-            body: json.encode(body),
-            headers: headers,
-          ),
+          uri,
+          body: json.encode(body),
+          headers: headers,
+        ),
         Method.patch => http.patch(
-            uri,
-            body: json.encode(body),
-            headers: headers,
-          ),
-        Method.put => http.put(
-            uri,
-            body: json.encode(body),
-            headers: headers,
-          ),
+          uri,
+          body: json.encode(body),
+          headers: headers,
+        ),
+        Method.put => http.put(uri, body: json.encode(body), headers: headers),
         Method.delete => http.delete(
-            uri,
-            body: body != null ? json.encode(body) : null,
-            headers: headers,
-          ),
+          uri,
+          body: body != null ? json.encode(body) : null,
+          headers: headers,
+        ),
       };
 
       final response = await request.timeout(const Duration(seconds: 30));
 
       log('✅ Status: ${response.statusCode}');
 
-      if (response.statusCode == 401) {
+      if (response.statusCode == 401 && endPoint != loginUrl) {
         // Token expired — clear and redirect to login
         await SharedPref.clearAll();
         Get.offAllNamed('/login');
-        return ApiResponse(success: false, message: 'Session expired', data: null);
+        return ApiResponse(
+          success: false,
+          message: 'Session expired',
+          data: null,
+        );
       }
 
       final apiResponse = ApiResponse.fromHttpResponse(response);

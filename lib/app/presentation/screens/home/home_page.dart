@@ -11,6 +11,7 @@ import 'package:shimmer/shimmer.dart';
 import 'package:rentiko/app/data/models/category_model.dart';
 import 'package:rentiko/app/routes/app_routes.dart';
 import 'package:rentiko/core/dialog/app_snackbar.dart';
+import 'package:rentiko/app/presentation/screens/search/search_product_page.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  HomePage
@@ -41,16 +42,16 @@ class HomePage extends StatelessWidget {
                 // quick stats row
                 _QuickStats(ctrl: ctrl),
                 16.hBox,
-                // page-banner carousel
-                _BannerCarousel(ctrl: ctrl),
-                16.hBox,
                 // scan-QR / enter-ID primary action
                 _ScanCTA(),
 
                 // categories
                 _SectionHeader(
                   title: 'CATEGORIES',
-                  onViewAll: () => showToast('All ${ctrl.categories.length} categories shown', isError: false),
+                  onViewAll: () => showToast(
+                    'All ${ctrl.categories.length} categories shown',
+                    isError: false,
+                  ),
                 ),
                 16.hBox,
                 Obx(
@@ -58,20 +59,6 @@ class HomePage extends StatelessWidget {
                       ? _CategoriesShimmer()
                       : _CategoriesGrid(ctrl: ctrl),
                 ),
-
-                24.hBox,
-                // new arrivals / featured
-                _SectionHeader(
-                  title: 'NEW ARRIVALS',
-                  onViewAll: () => showToast('All products view coming soon!', isError: false),
-                ),
-                16.hBox,
-                Obx(
-                  () => ctrl.isLoadingProducts.value
-                      ? _FeaturedShimmer()
-                      : _FeaturedItemsList(ctrl: ctrl),
-                ),
-
                 24.hBox,
                 // active rentals
                 _SectionHeader(title: 'ACTIVE RENTALS', onViewAll: () {}),
@@ -148,8 +135,250 @@ class _Header extends StatelessWidget {
           12.wBox,
 
           // avatar
-          Obx(() => _Avatar(name: ctrl.userName.value)),
+          GestureDetector(
+            onTap: () => _showProfileMenu(context, ctrl),
+            child: Obx(() => _Avatar(name: ctrl.userName.value)),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+void _showProfileMenu(BuildContext context, HomeController ctrl) {
+  Get.bottomSheet(
+    Container(
+      padding: EdgeInsets.fromLTRB(
+        24.w,
+        32.h,
+        24.w,
+        MediaQuery.of(context).padding.bottom + 24.h,
+      ),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(32.r)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // User info
+          Obx(() => _Avatar(name: ctrl.userName.value, size: 72, fontSize: 24)),
+          16.hBox,
+          Obx(
+            () => AppText(
+              ctrl.userName.value,
+              size: 22,
+              weight: FontWeight.w700,
+              family: context.fontBold,
+              color: AppColors.textH1,
+            ),
+          ),
+          6.hBox,
+          AppText(
+            'Tenant Account',
+            size: 14,
+            color: AppColors.textMuted,
+            family: context.fontRegular,
+          ),
+          32.hBox,
+
+          // Action Buttons
+          _ProfileMenuBtn(
+            icon: Icons.person_outline_rounded,
+            title: 'My Profile',
+            onTap: () {
+              Get.back();
+              showToast('Profile view coming soon!', isError: false);
+            },
+          ),
+          12.hBox,
+          _ProfileMenuBtn(
+            icon: Icons.settings_outlined,
+            title: 'Settings',
+            onTap: () {
+              Get.back();
+              showToast('Settings view coming soon!', isError: false);
+            },
+          ),
+          24.hBox,
+          Divider(color: AppColors.divider, height: 1),
+          24.hBox,
+
+          // Logout Button
+          GestureDetector(
+            onTap: () {
+              Get.back();
+              _showLogoutConfirmation(context, ctrl);
+            },
+            child: Container(
+              width: double.infinity,
+              padding: EdgeInsets.symmetric(vertical: 16.h),
+              decoration: BoxDecoration(
+                color: Colors.red.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(16.r),
+                border: Border.all(color: Colors.red.withValues(alpha: 0.2)),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.logout_rounded, color: Colors.red, size: 20.w),
+                  8.wBox,
+                  AppText(
+                    'Log Out',
+                    size: 16,
+                    color: Colors.red,
+                    weight: FontWeight.w700,
+                    family: context.fontBold,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+    isScrollControlled: true,
+  );
+}
+
+void _showLogoutConfirmation(BuildContext context, HomeController ctrl) {
+  Get.dialog(
+    Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24.r)),
+      backgroundColor: Colors.white,
+      child: Padding(
+        padding: EdgeInsets.all(24.w),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: EdgeInsets.all(16.w),
+              decoration: BoxDecoration(
+                color: Colors.red.withValues(alpha: 0.08),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.logout_rounded, color: Colors.red, size: 32.w),
+            ),
+            20.hBox,
+            AppText(
+              'Log Out',
+              size: 20,
+              weight: FontWeight.w700,
+              family: context.fontBold,
+              color: AppColors.textH1,
+            ),
+            12.hBox,
+            AppText(
+              'Are you sure you want to log out of your account? You will need to login again to access your data.',
+              size: 14,
+              color: AppColors.textMuted,
+              align: TextAlign.center,
+              family: context.fontRegular,
+              height: 1.5,
+            ),
+            24.hBox,
+            Row(
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () => Get.back(),
+                    child: Container(
+                      padding: EdgeInsets.symmetric(vertical: 14.h),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(12.r),
+                      ),
+                      alignment: Alignment.center,
+                      child: AppText(
+                        'Cancel',
+                        size: 15,
+                        weight: FontWeight.w600,
+                        color: AppColors.textH1,
+                        family: context.fontSemiBold,
+                      ),
+                    ),
+                  ),
+                ),
+                12.wBox,
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () {
+                      Get.back();
+                      ctrl.logout();
+                    },
+                    child: Container(
+                      padding: EdgeInsets.symmetric(vertical: 14.h),
+                      decoration: BoxDecoration(
+                        color: Colors.red,
+                        borderRadius: BorderRadius.circular(12.r),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.red.withValues(alpha: 0.3),
+                            blurRadius: 8,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      alignment: Alignment.center,
+                      child: AppText(
+                        'Log Out',
+                        size: 15,
+                        weight: FontWeight.w600,
+                        color: Colors.white,
+                        family: context.fontSemiBold,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _ProfileMenuBtn extends StatelessWidget {
+  const _ProfileMenuBtn({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+  });
+  final IconData icon;
+  final String title;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(16.r),
+          border: Border.all(color: AppColors.divider),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 20.w, color: AppColors.primary),
+            12.wBox,
+            AppText(
+              title,
+              size: 15,
+              weight: FontWeight.w600,
+              color: AppColors.textH1,
+              family: context.fontSemiBold,
+            ),
+            const Spacer(),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 20.w,
+              color: AppColors.textCaption,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -207,8 +436,10 @@ class _IconBadge extends StatelessWidget {
 }
 
 class _Avatar extends StatelessWidget {
-  const _Avatar({required this.name});
+  const _Avatar({required this.name, this.size = 40, this.fontSize = 14});
   final String name;
+  final double size;
+  final double fontSize;
 
   @override
   Widget build(BuildContext context) {
@@ -219,8 +450,8 @@ class _Avatar extends StatelessWidget {
         .take(2)
         .join();
     return Container(
-      width: 40.w,
-      height: 40.w,
+      width: size.w,
+      height: size.w,
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           colors: [AppColors.primary, AppColors.primaryDark],
@@ -239,7 +470,7 @@ class _Avatar extends StatelessWidget {
       child: Center(
         child: AppText(
           initials.toUpperCase(),
-          size: 14,
+          size: fontSize,
           color: Colors.white,
           weight: FontWeight.w700,
           family: context.fontBold,
@@ -289,7 +520,7 @@ class _SearchBar extends StatelessWidget {
             16.hBox,
             // search field
             GestureDetector(
-              onTap: () {},
+              onTap: () => Get.to(() => const SearchProductPage()),
               child: Container(
                 height: 46.h,
                 decoration: BoxDecoration(
@@ -448,186 +679,6 @@ class _StatItem extends StatelessWidget {
               align: TextAlign.center,
               family: context.fontRegular,
               height: 1.4,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-//  Banner Carousel
-// ─────────────────────────────────────────────────────────────────────────────
-class _BannerCarousel extends StatelessWidget {
-  const _BannerCarousel({required this.ctrl});
-  final HomeController ctrl;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        SizedBox(
-          height: 170.h,
-          child: PageView.builder(
-            controller: ctrl.bannerController,
-            onPageChanged: ctrl.onBannerChanged,
-            itemCount: ctrl.banners.length,
-            itemBuilder: (ctx, i) {
-              final b = ctrl.banners[i];
-              return _BannerCard(data: b);
-            },
-          ),
-        ),
-        12.hBox,
-        // dots
-        Obx(
-          () => Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: List.generate(ctrl.banners.length, (i) {
-              final active = i == ctrl.activeBannerIndex.value;
-              return AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
-                margin: EdgeInsets.symmetric(horizontal: 3.w),
-                width: active ? 20.w : 6.w,
-                height: 6.h,
-                decoration: BoxDecoration(
-                  color: active
-                      ? AppColors.primary
-                      : AppColors.textCaption.withValues(alpha: 0.4),
-                  borderRadius: BorderRadius.circular(4.r),
-                ),
-              );
-            }),
-          ),
-        ),
-        12.hBox,
-      ],
-    );
-  }
-}
-
-class _BannerCard extends StatelessWidget {
-  const _BannerCard({required this.data});
-  final Map<String, dynamic> data;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: EdgeInsets.symmetric(horizontal: 20.w),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [data['gradFrom'] as Color, data['gradTo'] as Color],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20.r),
-        boxShadow: [
-          BoxShadow(
-            color: (data['gradFrom'] as Color).withValues(alpha: 0.35),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Stack(
-        children: [
-          // decorative circles
-          Positioned(
-            right: -20.w,
-            top: -20.h,
-            child: Container(
-              width: 120.w,
-              height: 120.w,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.08),
-              ),
-            ),
-          ),
-          Positioned(
-            right: 20.w,
-            bottom: -30.h,
-            child: Container(
-              width: 80.w,
-              height: 80.w,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.06),
-              ),
-            ),
-          ),
-          // emoji
-          Positioned(
-            right: 24.w,
-            top: 0,
-            bottom: 0,
-            child: Center(
-              child: Text(
-                data['emoji'] as String,
-                style: TextStyle(fontSize: 52.sp),
-              ),
-            ),
-          ),
-          // text
-          Padding(
-            padding: EdgeInsets.all(20.r),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                AppText(
-                  data['title'],
-                  size: 18,
-                  color: Colors.white,
-                  weight: FontWeight.w700,
-                  family: context.fontBold,
-                  height: 1.3,
-                ),
-                8.hBox,
-                AppText(
-                  data['subtitle'],
-                  size: 11,
-                  color: Colors.white.withValues(alpha: 0.85),
-                  family: context.fontRegular,
-                ),
-                14.hBox,
-                _BannerBtn(),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BannerBtn extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () {},
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 6.h),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20.r),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppText(
-              'Explore Now',
-              size: 11,
-              color: AppColors.textH1,
-              weight: FontWeight.w700,
-              family: context.fontSemiBold,
-            ),
-            4.wBox,
-            Icon(
-              Icons.arrow_forward_rounded,
-              size: 12.w,
-              color: AppColors.textH1,
             ),
           ],
         ),
@@ -850,241 +901,6 @@ class _CategoryCard extends StatelessWidget {
                   color: AppColors.primary,
                 ),
               ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-//  Featured Items — horizontal scroll
-// ─────────────────────────────────────────────────────────────────────────────
-class _FeaturedShimmer extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 200.h,
-      child: Shimmer.fromColors(
-        baseColor: Colors.grey.shade200,
-        highlightColor: Colors.grey.shade50,
-        child: ListView.builder(
-          padding: EdgeInsets.symmetric(horizontal: 20.w),
-          scrollDirection: Axis.horizontal,
-          itemCount: 3,
-          itemBuilder: (ctx, i) {
-            return Container(
-              width: 160.w,
-              margin: EdgeInsets.only(right: 14.w),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(18.r),
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-}
-
-class _FeaturedItemsList extends StatelessWidget {
-  const _FeaturedItemsList({required this.ctrl});
-  final HomeController ctrl;
-
-  @override
-  Widget build(BuildContext context) {
-    if (ctrl.featuredItems.isEmpty) {
-      return Padding(
-        padding: EdgeInsets.symmetric(horizontal: 20.w),
-        child: AppText(
-          'No items found',
-          size: 13,
-          color: AppColors.textMuted,
-          family: context.fontRegular,
-        ),
-      );
-    }
-    return SizedBox(
-      height: 200.h,
-      child: ListView.builder(
-        padding: EdgeInsets.symmetric(horizontal: 20.w),
-        scrollDirection: Axis.horizontal,
-        itemCount: ctrl.featuredItems.length,
-        itemBuilder: (ctx, i) {
-          final item = ctrl.featuredItems[i];
-          return _FeaturedCard(
-            data: item,
-            isLast: i == ctrl.featuredItems.length - 1,
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _FeaturedCard extends StatelessWidget {
-  const _FeaturedCard({required this.data, required this.isLast});
-  final ProductModel data;
-  final bool isLast;
-
-  @override
-  Widget build(BuildContext context) {
-    final badgeColor = const Color(0xFF10B981); // Default to green
-    return GestureDetector(
-      onTap: () {},
-      child: Container(
-        width: 160.w,
-        margin: EdgeInsets.only(right: isLast ? 0 : 14.w),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18.r),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.06),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // image area
-            Container(
-              height: 100.h,
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(18.r)),
-              ),
-              child: Stack(
-                children: [
-                  Center(
-                    child: Text(data.emoji, style: TextStyle(fontSize: 44.sp)),
-                  ),
-                  Positioned(
-                    top: 8.h,
-                    left: 8.w,
-                    child: Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 8.w,
-                        vertical: 3.h,
-                      ),
-                      decoration: BoxDecoration(
-                        color: badgeColor,
-                        borderRadius: BorderRadius.circular(20.r),
-                      ),
-                      child: AppText(
-                        data.trackingMode == 'individual' ? 'Rent' : 'Buy',
-                        size: 9,
-                        color: Colors.white,
-                        weight: FontWeight.w700,
-                        family: context.fontSemiBold,
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: 8.h,
-                    right: 8.w,
-                    child: Container(
-                      width: 28.w,
-                      height: 28.w,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.08),
-                            blurRadius: 6,
-                          ),
-                        ],
-                      ),
-                      child: Icon(
-                        Icons.bookmark_border_rounded,
-                        size: 14.w,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            // info
-            Padding(
-              padding: EdgeInsets.all(10.r),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AppText(
-                    data.name,
-                    size: 12,
-                    color: AppColors.textH1,
-                    weight: FontWeight.w600,
-                    family: context.fontSemiBold,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  4.hBox,
-                  AppText(
-                    data.category?.name ?? 'Category',
-                    size: 10,
-                    color: AppColors.textMuted,
-                    family: context.fontRegular,
-                  ),
-                  8.hBox,
-                  Row(
-                    children: [
-                      // star
-                      Icon(
-                        Icons.star_rounded,
-                        size: 12.w,
-                        color: const Color(0xFFFBBF24),
-                      ),
-                      3.wBox,
-                      AppText(
-                        '5.0', // Placeholder rating
-                        size: 10,
-                        color: AppColors.textH2,
-                        weight: FontWeight.w600,
-                        family: context.fontSemiBold,
-                      ),
-                      4.wBox,
-                      AppText(
-                        '(${data.stockQuantity})',
-                        size: 9,
-                        color: AppColors.textCaption,
-                        family: context.fontRegular,
-                      ),
-                      const Spacer(),
-                      // price
-                      RichText(
-                        text: TextSpan(
-                          children: [
-                            TextSpan(
-                              text: '₹${data.dailyRentalPrice.toInt()}',
-                              style: TextStyle(
-                                fontSize: 11.sp,
-                                fontFamily: context.fontBold,
-                                color: AppColors.primary,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            TextSpan(
-                              text: ' /day',
-                              style: TextStyle(
-                                fontSize: 9.sp,
-                                fontFamily: context.fontRegular,
-                                color: AppColors.textMuted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
             ),
           ],
         ),

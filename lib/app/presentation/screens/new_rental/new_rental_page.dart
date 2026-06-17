@@ -486,14 +486,17 @@ class NewRentalPage extends StatelessWidget {
   }
 
   void _openScanner(BuildContext context, NewRentalController ctrl) {
+    bool hasScanned = false;
     Get.to(
       () => Scaffold(
         appBar: AppBar(title: const Text('Scan Product')),
         body: MobileScanner(
           onDetect: (capture) {
+            if (hasScanned) return;
             final List<Barcode> barcodes = capture.barcodes;
             for (final barcode in barcodes) {
               if (barcode.rawValue != null) {
+                hasScanned = true;
                 Get.back(); // close scanner
                 ctrl.handleScan(barcode.rawValue!);
                 break;
