@@ -1,4 +1,9 @@
-const String baseUrl = 'https://rentiko-staging.up.railway.app';
+// Change to true for production environment
+const bool isProduction = true;
+
+const String baseUrl = isProduction
+    ? 'https://rentiko-prod.up.railway.app'
+    : 'https://rentiko-staging.up.railway.app';
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
 const String loginUrl = 'api/auth/login';
