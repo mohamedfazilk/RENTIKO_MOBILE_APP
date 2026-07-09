@@ -27,6 +27,7 @@ class Api {
       final userToken = await SharedPref.getToken();
       final headers = {
         'Content-Type': 'application/json',
+        'Connection': 'close',
         if (userToken != null) 'Authorization': 'Bearer $userToken',
         ...?customHeaders,
       };
@@ -86,12 +87,15 @@ class Api {
       }
 
       return apiResponse;
-    } on SocketException {
-      return _errorResponse('No internet connection', isShowToast);
-    } on TimeoutException {
+    } on SocketException catch (e) {
+      debugPrint('🌐 SocketException: $e');
+      return _errorResponse('No internet connection or server unreachable (${e.message})', isShowToast);
+    } on TimeoutException catch (e) {
+      debugPrint('⏳ TimeoutException: $e');
       return _errorResponse('Request timed out', isShowToast);
-    } on HandshakeException {
-      return _errorResponse('Connection error', isShowToast);
+    } on HandshakeException catch (e) {
+      debugPrint('🔐 HandshakeException: $e');
+      return _errorResponse('Connection error (${e.message})', isShowToast);
     } catch (e) {
       debugPrint('❌ API Error: $e');
       return _errorResponse(e.toString(), isShowToast);

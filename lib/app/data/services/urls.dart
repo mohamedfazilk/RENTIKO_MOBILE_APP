@@ -2,7 +2,8 @@
 const bool isProduction = true;
 
 const String baseUrl = isProduction
-    ? 'https://rentiko-prod.up.railway.app'
+    ? 'https://api.myrentiko.com'
+    // 'https://rentiko-prod.up.railway.app'
     : 'https://rentiko-staging.up.railway.app';
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
