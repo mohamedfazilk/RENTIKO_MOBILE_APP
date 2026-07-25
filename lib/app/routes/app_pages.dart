@@ -4,6 +4,8 @@ import '../presentation/screens/login/login_page.dart';
 import '../presentation/screens/splash/splash_page.dart';
 import '../presentation/screens/new_rental/new_rental_page.dart';
 import '../presentation/screens/category_products/category_products_page.dart';
+import '../presentation/screens/verification/site_verification_page.dart';
+import '../presentation/screens/verification/warehouse_verification_page.dart';
 import 'app_routes.dart';
 
 class AppPages {
@@ -27,6 +29,14 @@ class AppPages {
     GetPage(
       name: AppRoutes.categoryProducts,
       page: () => const CategoryProductsPage(),
+    ),
+    GetPage(
+      name: AppRoutes.siteVerification,
+      page: () => const SiteVerificationPage(),
+    ),
+    GetPage(
+      name: AppRoutes.warehouseVerification,
+      page: () => const WarehouseVerificationPage(),
     ),
   ];
 }

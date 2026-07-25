@@ -81,100 +81,169 @@ class ScannedProductCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  4.hBox,
-                  AppText(
-                    item.product.productCode,
-                    size: 11,
-                    color: AppColors.textCaption,
-                    family: context.fontRegular,
-                  ),
-                ],
-              ),
-            ),
-            12.wBox,
-            // Controls
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(8.r),
-              ),
-              child: Row(
-                children: [
-                  _buildActionBtn(
-                    icon: Icons.remove,
-                    color: AppColors.primary,
-                    onTap: () => ctrl.decrementQty(index),
-                  ),
-                  8.wBox,
-                  SizedBox(
-                    width: 36.w,
-                    child: Obx(() {
-                      // Only update text controller if the value fundamentally changed from outside
-                      final currentQty = item.quantity.value;
-                      if (int.tryParse(txtCtrl.text) != currentQty && txtCtrl.text.isNotEmpty) {
-                        txtCtrl.text = currentQty.toString();
-                      }
-                      
-                      return TextField(
-                        controller: txtCtrl,
-                        keyboardType: TextInputType.number,
-                        textAlign: TextAlign.center,
-                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                        style: TextStyle(
-                          fontSize: 14.sp,
-                          fontFamily: context.fontBold,
-                          color: AppColors.textH1,
-                          fontWeight: FontWeight.w700,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: AppText(
+                          item.product.productCode,
+                          size: 11,
+                          color: AppColors.textCaption,
+                          family: context.fontRegular,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        decoration: const InputDecoration(
-                          border: InputBorder.none,
-                          isDense: true,
-                          contentPadding: EdgeInsets.zero,
+                      ),
+                      4.wBox,
+                      Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 5.w,
+                          vertical: 1.h,
                         ),
-                        onChanged: (val) {
-                          final parsed = int.tryParse(val);
-                          if (parsed != null) {
-                            if (parsed > item.product.availableStockQuantity) {
-                              txtCtrl.text = item.product.availableStockQuantity.toString();
-                              txtCtrl.selection = TextSelection.fromPosition(TextPosition(offset: txtCtrl.text.length));
-                              item.quantity.value = item.product.availableStockQuantity;
-                              if (!Get.isSnackbarOpen) {
-                                showToast('Max Stock: Only ${item.product.availableStockQuantity} available.', isError: true);
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEFF6FF),
+                          borderRadius: BorderRadius.circular(6.r),
+                        ),
+                        child: Text(
+                          item.kind.toUpperCase(),
+                          style: TextStyle(
+                            fontSize: 9.sp,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF2563EB),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  ],
+                ),
+              ),
+              10.wBox,
+
+              // Controls (Quantity +/- or single item indicator)
+              if (item.kind == 'product')
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(8.r),
+                  ),
+                  child: Row(
+                    children: [
+                      _buildActionBtn(
+                        icon: Icons.remove,
+                        color: AppColors.primary,
+                        onTap: () => ctrl.decrementQty(index),
+                      ),
+                      4.wBox,
+                      SizedBox(
+                        width: 32.w,
+                        child: Obx(() {
+                          final currentQty = item.quantity.value;
+                          if (int.tryParse(txtCtrl.text) != currentQty &&
+                              txtCtrl.text.isNotEmpty) {
+                            txtCtrl.text = currentQty.toString();
+                          }
+
+                          return TextField(
+                            controller: txtCtrl,
+                            keyboardType: TextInputType.number,
+                            textAlign: TextAlign.center,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly
+                            ],
+                            style: TextStyle(
+                              fontSize: 14.sp,
+                              fontFamily: context.fontBold,
+                              color: AppColors.textH1,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            decoration: const InputDecoration(
+                              border: InputBorder.none,
+                              isDense: true,
+                              contentPadding: EdgeInsets.zero,
+                            ),
+                            onChanged: (val) {
+                              final parsed = int.tryParse(val);
+                              if (parsed != null) {
+                                if (parsed >
+                                    item.product.availableStockQuantity) {
+                                  txtCtrl.text = item
+                                      .product.availableStockQuantity
+                                      .toString();
+                                  txtCtrl.selection = TextSelection.fromPosition(
+                                      TextPosition(
+                                          offset: txtCtrl.text.length));
+                                  item.quantity.value =
+                                      item.product.availableStockQuantity;
+                                  if (!Get.isSnackbarOpen) {
+                                    showToast(
+                                      'Max Stock: Only ${item.product.availableStockQuantity} available.',
+                                      isError: true,
+                                    );
+                                  }
+                                } else if (parsed >= 1) {
+                                  item.quantity.value = parsed;
+                                }
                               }
-                            } else if (parsed >= 1) {
-                              item.quantity.value = parsed;
-                            }
-                          }
-                        },
-                        onSubmitted: (val) {
-                          if (val.isEmpty || int.parse(val) < 1) {
-                            txtCtrl.text = '1';
-                            item.quantity.value = 1;
-                          }
-                        },
-                        onTapOutside: (_) {
-                          FocusManager.instance.primaryFocus?.unfocus();
-                          if (txtCtrl.text.isEmpty || int.parse(txtCtrl.text) < 1) {
-                            txtCtrl.text = '1';
-                            item.quantity.value = 1;
-                          }
-                        },
-                      );
-                    }),
+                            },
+                          );
+                        }),
+                      ),
+                      4.wBox,
+                      _buildActionBtn(
+                        icon: Icons.add,
+                        color: AppColors.primary,
+                        onTap: () => ctrl.incrementQty(index),
+                      ),
+                    ],
                   ),
-                  8.wBox,
-                  _buildActionBtn(
-                    icon: Icons.add,
-                    color: AppColors.primary,
-                    onTap: () => ctrl.incrementQty(index),
+                )
+              else
+                Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 10.w,
+                    vertical: 6.h,
                   ),
-                ],
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(8.r),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Text(
+                    '1 Unit',
+                    style: TextStyle(
+                      fontSize: 11.sp,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textH2,
+                    ),
+                  ),
+                ),
+
+              8.wBox,
+
+              // Explicit Remove / Delete Button
+              InkWell(
+                onTap: () => ctrl.removeItem(index),
+                borderRadius: BorderRadius.circular(8.r),
+                child: Container(
+                  padding: EdgeInsets.all(6.w),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEE2E2),
+                    borderRadius: BorderRadius.circular(8.r),
+                  ),
+                  child: Icon(
+                    Icons.delete_outline_rounded,
+                    size: 18.w,
+                    color: const Color(0xFFDC2626),
+                  ),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
-    );
+      );
+
   }
 
   Widget _buildActionBtn({

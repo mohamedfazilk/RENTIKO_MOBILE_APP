@@ -4,4 +4,6 @@ class AppRoutes {
   static const home = '/home';
   static const newRental = '/newRental';
   static const categoryProducts = '/categoryProducts';
+  static const siteVerification = '/siteVerification';
+  static const warehouseVerification = '/warehouseVerification';
 }

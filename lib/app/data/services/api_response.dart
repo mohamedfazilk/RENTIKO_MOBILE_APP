@@ -20,7 +20,7 @@ class ApiResponse<T> {
         response.statusCode == 200 || response.statusCode == 201;
     final rawBody = response.body;
 
-    log('📥 Response [${response.statusCode}]: ${rawBody.length > 500 ? '${rawBody.substring(0, 500)}...' : rawBody}');
+    log('📥 Response [${response.statusCode}]: $rawBody');
 
     try {
       final decoded = json.decode(rawBody);

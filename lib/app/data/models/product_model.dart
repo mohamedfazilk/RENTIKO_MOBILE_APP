@@ -56,7 +56,8 @@ class ProductModel {
       purchaseDate: json['purchaseDate'],
       isActive: json['isActive'] ?? true,
       isBox: json['isBox'] ?? false,
-      availableStockQuantity: json['availableStockQuantity'] ?? 0,
+      availableStockQuantity:
+          json['availableStockQuantity'] ?? json['stockQuantity'] ?? 0,
       imageUrl: json['imageUrl'],
       qrPayload: json['qrPayload'],
       category: json['category'] != null && json['category'] is Map

@@ -1,12 +1,12 @@
 // Change to true for production environment
-const bool isProduction = true;
+const bool isProduction = false;
 
 const String baseUrl = isProduction
     ? 'https://api.myrentiko.com'
     // 'https://rentiko-prod.up.railway.app'
     : 'https://rentiko-staging.up.railway.app';
 
-// ── Auth ──────────────────────────────────────────────────────────────────────
+// ── Auth ────────────────────────────admi──────────────────────────────────────────
 const String loginUrl = 'api/auth/login';
 
 // ── Tenant ────────────────────────────────────────────────────────────────────
@@ -14,3 +14,19 @@ const String getUsersUrl = 'api/tenant/users';
 const String categoriesUrl = 'api/tenant/categories';
 const String productsUrl = 'api/tenant/products';
 const String scanResolveUrl = 'api/tenant/scan/resolve';
+
+// ── Sites ─────────────────────────────────────────────────────────────────────
+const String sitesUrl = 'api/tenant/sites';
+const String quickSiteUrl = 'api/tenant/sites/quick';
+String siteBasicInfoUrl(String siteId) => 'api/tenant/sites/$siteId/basic-info';
+String siteLoadOutUrl(String siteId) => 'api/tenant/sites/$siteId/rental/load-out';
+// ── Rentals ───────────────────────────────────────────────────────────────────
+const String rentalsUrl = 'api/tenant/rentals';
+String siteRentalWorkspaceUrl(String siteId) => 'api/tenant/sites/$siteId/rental';
+String siteRemoveItemsUrl(String siteId) => 'api/tenant/sites/$siteId/rental/remove-items';
+String siteReturnVerificationUrl(String siteId) => 'api/tenant/sites/$siteId/rental/return-verification';
+String siteWarehouseVerificationUrl(String siteId) => 'api/tenant/sites/$siteId/rental/warehouse-verification';
+String damageRecordPhotosUrl(String siteId, String damageRecordId) =>
+    'api/tenant/sites/$siteId/damage-records/$damageRecordId/photos';
+String removeDamagePhotoUrl(String siteId, String damageRecordId, String photoId) =>
+    'api/tenant/sites/$siteId/damage-records/$damageRecordId/photos/$photoId';

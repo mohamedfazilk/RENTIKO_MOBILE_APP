@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
-import 'package:rentiko/app/data/models/product_model.dart' show ProductModel;
 import 'package:rentiko/app/presentation/controller/home_controller.dart';
 import 'package:rentiko/core/extensions/localization_extension.dart';
 import 'package:rentiko/core/extensions/margin_ext.dart';
@@ -12,6 +11,10 @@ import 'package:rentiko/app/data/models/category_model.dart';
 import 'package:rentiko/app/routes/app_routes.dart';
 import 'package:rentiko/core/dialog/app_snackbar.dart';
 import 'package:rentiko/app/presentation/screens/search/search_product_page.dart';
+import 'package:rentiko/app/presentation/screens/sites/sites_page.dart';
+import 'package:rentiko/app/presentation/screens/rentals/rentals_tab_view.dart';
+import 'package:rentiko/app/presentation/controller/sites_controller.dart';
+
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  HomePage
@@ -27,47 +30,55 @@ class HomePage extends StatelessWidget {
       backgroundColor: AppColors.surface,
       body: Column(
         children: [
-          _Header(ctrl: ctrl),
-
-          // search bar
-          _SearchBar(ctrl: ctrl),
-
-          // ── scrollable body ──────────────────────────────────
+          // ── Tab-switched body ────────────────────────────────
           Expanded(
-            child: ListView(
-              padding: EdgeInsets.zero,
-              physics: const BouncingScrollPhysics(),
-              children: [
-                16.hBox,
-                // quick stats row
-                _QuickStats(ctrl: ctrl),
-                16.hBox,
-                // scan-QR / enter-ID primary action
-                _ScanCTA(),
+            child: Obx(() {
+              switch (ctrl.currentTabIndex.value) {
+                case 1:
+                  return const RentalsTabView();
 
-                // categories
-                _SectionHeader(
-                  title: 'CATEGORIES',
-                  onViewAll: () => showToast(
-                    'All ${ctrl.categories.length} categories shown',
-                    isError: false,
-                  ),
-                ),
-                16.hBox,
-                Obx(
-                  () => ctrl.isLoadingCategories.value
-                      ? _CategoriesShimmer()
-                      : _CategoriesGrid(ctrl: ctrl),
-                ),
-                24.hBox,
-                // active rentals
-                _SectionHeader(title: 'ACTIVE RENTALS', onViewAll: () {}),
-                16.hBox,
-                _ActiveRentalsList(ctrl: ctrl),
-
-                24.hBox,
-              ],
-            ),
+                case 2:
+                  return const SitesPage();
+                case 0:
+                default:
+                  return Column(
+                    children: [
+                      _Header(ctrl: ctrl),
+                      _SearchBar(ctrl: ctrl),
+                      Expanded(
+                        child: ListView(
+                          padding: EdgeInsets.zero,
+                          physics: const BouncingScrollPhysics(),
+                          children: [
+                            16.hBox,
+                            _QuickStats(ctrl: ctrl),
+                            16.hBox,
+                            _ScanCTA(),
+                            _SectionHeader(
+                              title: 'CATEGORIES',
+                              onViewAll: () => showToast(
+                                'All ${ctrl.categories.length} categories shown',
+                                isError: false,
+                              ),
+                            ),
+                            16.hBox,
+                            Obx(
+                              () => ctrl.isLoadingCategories.value
+                                  ? _CategoriesShimmer()
+                                  : _CategoriesGrid(ctrl: ctrl),
+                            ),
+                            24.hBox,
+                            _SectionHeader(title: 'ACTIVE RENTALS', onViewAll: () {}),
+                            16.hBox,
+                            _ActiveRentalsList(ctrl: ctrl),
+                            24.hBox,
+                          ],
+                        ),
+                      ),
+                    ],
+                  );
+              }
+            }),
           ),
 
           // ── bottom navigation ────────────────────────────────
@@ -694,7 +705,7 @@ class _ScanCTA extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: () => Get.toNamed('/newRental'),
+      onTap: () => _showSelectSiteBottomSheet(context),
       child: Container(
         margin: EdgeInsets.symmetric(horizontal: 20.w, vertical: 4.h),
         height: 52.h,
@@ -947,7 +958,7 @@ class _BottomNav extends StatelessWidget {
   static const _items = [
     {'icon': Icons.home_rounded, 'label': 'Home'},
     {'icon': Icons.inventory_2_outlined, 'label': 'Rentals'},
-    {'icon': Icons.history_rounded, 'label': 'History'},
+    {'icon': Icons.domain_rounded, 'label': 'Sites'},
     {'icon': Icons.person_outline_rounded, 'label': 'Profile'},
   ];
 
@@ -1032,3 +1043,171 @@ class _BottomNav extends StatelessWidget {
     });
   }
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Select Site BottomSheet for QR Scan / Rental Creation
+// ─────────────────────────────────────────────────────────────────────────────
+void _showSelectSiteBottomSheet(BuildContext context) {
+  final sitesCtrl = Get.isRegistered<SitesController>()
+      ? Get.find<SitesController>()
+      : Get.put(SitesController());
+
+  sitesCtrl.fetchSites(isRefresh: true);
+
+  Get.bottomSheet(
+    Container(
+      height: 520.h,
+      padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 16.h),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: EdgeInsets.all(8.w),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(10.r),
+                    ),
+                    child: Icon(
+                      Icons.domain_rounded,
+                      color: AppColors.primary,
+                      size: 20.w,
+                    ),
+                  ),
+                  10.wBox,
+                  AppText(
+                    'Select Site for Rental',
+                    size: 18,
+                    weight: FontWeight.w700,
+                    family: context.fontBold,
+                    color: AppColors.textH1,
+                  ),
+                ],
+              ),
+              IconButton(
+                onPressed: () => Get.back(),
+                icon: const Icon(Icons.close_rounded),
+              ),
+            ],
+          ),
+          6.hBox,
+          AppText(
+            'Select a site to start load-out and scan equipment.',
+            size: 12,
+            color: AppColors.textMuted,
+            family: context.fontRegular,
+          ),
+          14.hBox,
+          Expanded(
+            child: Obx(() {
+              if (sitesCtrl.isLoading.value) {
+                return const Center(
+                  child: CircularProgressIndicator(color: AppColors.primary),
+                );
+              }
+
+              if (sitesCtrl.sites.isEmpty) {
+                return Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.location_off_rounded,
+                        size: 40.w,
+                        color: AppColors.textCaption,
+                      ),
+                      12.hBox,
+                      AppText(
+                        'No sites found',
+                        size: 14,
+                        color: AppColors.textMuted,
+                        family: context.fontSemiBold,
+                      ),
+                    ],
+                  ),
+                );
+              }
+
+              return ListView.separated(
+                itemCount: sitesCtrl.sites.length,
+                separatorBuilder: (_, __) => 10.hBox,
+                itemBuilder: (ctx, i) {
+                  final site = sitesCtrl.sites[i];
+                  return GestureDetector(
+                    onTap: () {
+                      Get.back();
+                      Get.toNamed(AppRoutes.newRental, arguments: site);
+                    },
+                    child: Container(
+                      padding: EdgeInsets.all(14.w),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(12.r),
+                        border: Border.all(color: AppColors.divider),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: EdgeInsets.all(8.w),
+                            decoration: BoxDecoration(
+                              color: AppColors.primary.withValues(alpha: 0.1),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Icons.domain_rounded,
+                              color: AppColors.primary,
+                              size: 18.w,
+                            ),
+                          ),
+                          12.wBox,
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                AppText(
+                                  site.name,
+                                  size: 14,
+                                  weight: FontWeight.w700,
+                                  family: context.fontBold,
+                                  color: AppColors.textH1,
+                                ),
+                                2.hBox,
+                                AppText(
+                                  'Customer: ${site.customer?.displayName ?? "N/A"} • ${site.displayDates}',
+                                  size: 11,
+                                  color: AppColors.textMuted,
+                                  family: context.fontRegular,
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            Icons.arrow_forward_ios_rounded,
+                            size: 14.w,
+                            color: AppColors.textCaption,
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              );
+            }),
+          ),
+        ],
+      ),
+    ),
+    isScrollControlled: true,
+  );
+}
+
+
+

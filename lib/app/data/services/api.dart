@@ -102,7 +102,48 @@ class Api {
     }
   }
 
+  Future<ApiResponse> uploadMultipart({
+    required String endPoint,
+    required String filePath,
+    required String clientPhotoId,
+    String? actingAs,
+  }) async {
+    try {
+      final userToken = await SharedPref.getToken();
+      final uri = Uri.parse('$baseUrl/$endPoint');
+      log('🌐 API [Multipart POST] → $uri');
+
+      final request = http.MultipartRequest('POST', uri);
+      if (userToken != null) {
+        request.headers['Authorization'] = 'Bearer $userToken';
+      }
+      request.fields['clientPhotoId'] = clientPhotoId;
+      if (actingAs != null && actingAs.isNotEmpty) {
+        request.fields['actingAs'] = actingAs;
+      }
+
+      final file = File(filePath);
+      if (await file.exists()) {
+        request.files.add(
+          await http.MultipartFile.fromPath('file', filePath),
+        );
+      } else {
+        log('⚠️ File does not exist: $filePath');
+        return ApiResponse(success: false, message: 'File not found', data: null);
+      }
+
+      final streamedResponse = await request.send();
+      final response = await http.Response.fromStream(streamedResponse);
+      log('✅ Multipart Upload Status: ${response.statusCode}');
+      return ApiResponse.fromHttpResponse(response);
+    } catch (e) {
+      log('❌ Multipart Error: $e');
+      return ApiResponse(success: false, message: e.toString(), data: null);
+    }
+  }
+
   ApiResponse _errorResponse(String message, bool isShowToast) {
+
     if (isShowToast) {
       showToast(message, isError: true);
     }
