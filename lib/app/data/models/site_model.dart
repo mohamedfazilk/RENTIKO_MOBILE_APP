@@ -87,25 +87,39 @@ class SiteModel {
       return [];
     }
 
-    // API returns party info under 'party' key
-    final partyData = json['party'] ?? json['customer'];
+    final siteMap = (json['site'] is Map)
+        ? Map<String, dynamic>.from(json['site'])
+        : <String, dynamic>{};
+
+    final partyData = json['party'] ?? json['customer'] ?? siteMap['customer'];
 
     return SiteModel(
-      id: json['id']?.toString() ?? '',
-      name: json['name']?.toString() ?? json['siteName']?.toString() ?? 'Unnamed Site',
+      id: siteMap['siteId']?.toString() ??
+          siteMap['id']?.toString() ??
+          json['id']?.toString() ??
+          json['siteId']?.toString() ??
+          '',
+      name: siteMap['siteName']?.toString() ??
+          siteMap['name']?.toString() ??
+          json['name']?.toString() ??
+          json['siteName']?.toString() ??
+          'Unnamed Site',
       customer: partyData != null ? SiteCustomerModel.fromJson(partyData) : null,
-      mobile: json['mobile']?.toString(),
-      date: json['date']?.toString(),
-      eventEndDate: json['eventEndDate']?.toString(),
-      eventDays: parseDays(json['eventDays']),
+      mobile: json['mobile']?.toString() ?? siteMap['mobile']?.toString(),
+      date: siteMap['eventDate']?.toString() ??
+          siteMap['date']?.toString() ??
+          json['date']?.toString(),
+      eventEndDate: siteMap['eventEndDate']?.toString() ??
+          json['eventEndDate']?.toString(),
+      eventDays: parseDays(siteMap['eventDays'] ?? json['eventDays']),
       testDate: json['testDate']?.toString(),
       testTime: json['testTime']?.toString(),
       programTime: json['programTime']?.toString(),
       programStartTime: json['programStartTime']?.toString(),
       programEndTime: json['programEndTime']?.toString(),
       notes: json['notes']?.toString(),
-      status: json['status']?.toString() ?? 'upcoming',
-      stage: json['stage']?.toString(),
+      status: json['status']?.toString() ?? json['stage']?.toString() ?? 'upcoming',
+      stage: json['stage']?.toString() ?? json['status']?.toString(),
       createdAt: json['createdAt']?.toString(),
       updatedAt: json['updatedAt']?.toString(),
     );

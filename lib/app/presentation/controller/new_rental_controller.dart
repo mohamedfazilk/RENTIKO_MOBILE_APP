@@ -1,13 +1,13 @@
 import 'dart:developer';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:uuid/uuid.dart';
 import '../../../../core/dialog/app_snackbar.dart';
 import '../../data/models/product_model.dart';
 import '../../data/models/scan_result_model.dart';
 import '../../data/models/site_model.dart';
 import '../../data/services/api.dart';
 import '../../data/services/urls.dart';
+
 
 class ScannedItem {
   final ProductModel product;
@@ -187,6 +187,8 @@ class NewRentalController extends GetxController {
         ? 'unit'
         : (newProduct.isBox ? 'box' : 'product');
 
+    final maxAvailable = newProduct.maxAvailableStock;
+
     if (existingIndex >= 0) {
       final item = scannedItems[existingIndex];
 
@@ -197,7 +199,7 @@ class NewRentalController extends GetxController {
         return;
       }
 
-      if (item.quantity.value < newProduct.availableStockQuantity) {
+      if (item.quantity.value < maxAvailable) {
         item.quantity.value++;
         if (unit != null) {
           item.units.add(unit);
@@ -205,38 +207,33 @@ class NewRentalController extends GetxController {
       } else {
         if (!Get.isSnackbarOpen) {
           showToast(
-            'Only ${newProduct.availableStockQuantity} available in stock.',
+            'Only $maxAvailable available in stock.',
             isError: true,
           );
         }
       }
     } else {
-      if (newProduct.availableStockQuantity > 0) {
-        scannedItems.add(
-          ScannedItem(
-            product: newProduct,
-            initialQuantity: 1,
-            initialUnits: unit != null ? [unit] : null,
-            kind: kindStr,
-          ),
-        );
-      } else {
-        if (!Get.isSnackbarOpen) {
-          showToast('This product is currently not available.', isError: true);
-        }
-      }
+      scannedItems.add(
+        ScannedItem(
+          product: newProduct,
+          initialQuantity: 1,
+          initialUnits: unit != null ? [unit] : null,
+          kind: kindStr,
+        ),
+      );
     }
   }
 
   // ── Quantity Controls ─────────────────────────────────────────────────────
   void incrementQty(int index) {
     final item = scannedItems[index];
-    if (item.quantity.value < item.product.availableStockQuantity) {
+    final maxAvailable = item.product.maxAvailableStock;
+    if (item.quantity.value < maxAvailable) {
       item.quantity.value++;
     } else {
       if (!Get.isSnackbarOpen) {
         showToast(
-          'Max Stock: Only ${item.product.availableStockQuantity} available.',
+          'Max Stock: Only $maxAvailable available.',
           isError: true,
         );
       }
@@ -257,12 +254,13 @@ class NewRentalController extends GetxController {
     if (parsed == null) return;
 
     final item = scannedItems[index];
+    final maxAvailable = item.product.maxAvailableStock;
     if (parsed < 1) {
       item.quantity.value = 1;
-    } else if (parsed > item.product.availableStockQuantity) {
-      item.quantity.value = item.product.availableStockQuantity;
+    } else if (parsed > maxAvailable) {
+      item.quantity.value = maxAvailable;
       showToast(
-        'Quantity reduced to max available (${item.product.availableStockQuantity}).',
+        'Quantity reduced to max available ($maxAvailable).',
         isError: true,
       );
     } else {
@@ -298,145 +296,108 @@ class NewRentalController extends GetxController {
     isSubmitting.value = true;
 
     try {
-      // 1. Prepare Remove Items (for remove-items API)
-      final removeItemsList = <Map<String, dynamic>>[];
+      final lines = <Map<String, dynamic>>[];
+      int lineCounter = 0;
 
-      // Fully removed items from existing workspace
-      for (var item in removedWorkspaceItems) {
-        final payloadCode = item.product.qrPayload ?? item.product.productCode;
+      String generateClientLineId(String codeOrId) {
+        lineCounter++;
+        final cleaned = codeOrId.isNotEmpty
+            ? codeOrId.toLowerCase().replaceAll(RegExp(r'[^a-z0-9-]'), '-')
+            : 'line-$lineCounter';
+        final result = 'card-$cleaned';
+        return result.length > 100 ? result.substring(0, 100) : result;
+      }
+
+      // 1. Scanned / updated items
+      for (var item in scannedItems) {
+        final codeOrId = item.product.productCode.isNotEmpty
+            ? item.product.productCode
+            : item.product.id;
+        final clientLineId = generateClientLineId(codeOrId);
+
         if (item.kind == 'unit') {
           if (item.units.isNotEmpty) {
             for (var u in item.units) {
-              removeItemsList.add({
+              final unitCodeOrId = u.unitCode.isNotEmpty ? u.unitCode : u.id;
+              lines.add({
                 "kind": "unit",
-                "payload": u.qrPayload ?? u.unitCode,
-                "unitId": u.id,
+                "clientLineId": generateClientLineId(unitCodeOrId),
+                "unitId": u.id.isNotEmpty ? u.id : item.product.id,
+                "quantity": 1,
               });
             }
           } else {
-            removeItemsList.add({
+            lines.add({
               "kind": "unit",
-              "payload": payloadCode,
-              "productId": item.product.id,
+              "clientLineId": clientLineId,
+              "unitId": item.product.id,
+              "quantity": 1,
             });
           }
         } else if (item.kind == 'box') {
-          removeItemsList.add({
+          lines.add({
             "kind": "box",
-            "payload": payloadCode,
-            "boxId": item.product.id,
+            "clientLineId": clientLineId,
+            "boxUnitId": item.product.id,
+            "quantity": 1,
           });
         } else {
-          removeItemsList.add({
+          // product
+          lines.add({
             "kind": "product",
-            "payload": payloadCode,
+            "clientLineId": clientLineId,
             "productId": item.product.id,
-            "quantity": item.originalQuantity,
+            "quantity": item.quantity.value,
           });
         }
       }
 
-      // Quantity reductions for items staying in scannedItems
-      for (var item in scannedItems) {
-        if (item.isFromExistingWorkspace) {
-          final payloadCode =
-              item.product.qrPayload ?? item.product.productCode;
-          if (item.quantity.value < item.originalQuantity) {
-            final deltaRemoved = item.originalQuantity - item.quantity.value;
-            if (item.kind == 'product') {
-              removeItemsList.add({
-                "kind": "product",
-                "payload": payloadCode,
-                "productId": item.product.id,
-                "quantity": deltaRemoved,
-              });
-            }
-          }
-        }
-      }
+      // 2. Removed items (sending quantity 0 closes the line)
+      for (var item in removedWorkspaceItems) {
+        final codeOrId = item.product.productCode.isNotEmpty
+            ? item.product.productCode
+            : item.product.id;
+        final clientLineId = generateClientLineId(codeOrId);
 
-      // 2. Prepare Add Lines (for load-out API)
-      final addLines = <Map<String, dynamic>>[];
-
-      // Newly scanned items (not from existing workspace)
-      for (var item in scannedItems) {
-        final payloadCode = item.product.qrPayload ?? item.product.productCode;
-        if (!item.isFromExistingWorkspace) {
-          if (item.kind == 'unit') {
-            if (item.units.isNotEmpty) {
-              for (var u in item.units) {
-                addLines.add({
-                  "kind": "unit",
-                  "payload": u.qrPayload ?? u.unitCode,
-                });
-              }
-            } else {
-              addLines.add({"kind": "unit", "payload": payloadCode});
-            }
-          } else if (item.kind == 'box') {
-            addLines.add({"kind": "box", "payload": payloadCode});
-          } else {
-            addLines.add({
-              "kind": "product",
-              "payload": payloadCode,
-              "quantity": item.quantity.value,
-            });
-          }
+        if (item.kind == 'unit') {
+          lines.add({
+            "kind": "unit",
+            "clientLineId": clientLineId,
+            "unitId": item.units.isNotEmpty ? item.units.first.id : item.product.id,
+            "quantity": 0,
+          });
+        } else if (item.kind == 'box') {
+          lines.add({
+            "kind": "box",
+            "clientLineId": clientLineId,
+            "boxUnitId": item.product.id,
+            "quantity": 0,
+          });
         } else {
-          // Quantity increases for items in existing workspace
-          if (item.quantity.value > item.originalQuantity) {
-            final deltaAdded = item.quantity.value - item.originalQuantity;
-            if (item.kind == 'product') {
-              addLines.add({
-                "kind": "product",
-                "payload": payloadCode,
-                "quantity": deltaAdded,
-              });
-            }
-          }
+          lines.add({
+            "kind": "product",
+            "clientLineId": clientLineId,
+            "productId": item.product.id,
+            "quantity": 0,
+          });
         }
       }
 
-      bool removeSuccess = true;
-      bool addSuccess = true;
+      final body = {
+        "idempotencyKey": site.id,
+        "lines": lines,
+      };
 
-      // Execute remove-items API if there are items/quantities to remove
-      if (removeItemsList.isNotEmpty) {
-        final removeBody = {
-          "idempotencyKey": site.id,
-          "items": removeItemsList,
-        };
-        log('📤 Calling remove-items API: $removeBody');
-        final removeResponse = await _api.call(
-          endPoint: siteRemoveItemsUrl(site.id),
-          method: Method.post,
-          body: removeBody,
-          isShowToast: true,
-        );
-        removeSuccess = removeResponse.success;
-      }
+      log('📤 Calling load-out API: $body');
+      final response = await _api.call(
+        endPoint: siteLoadOutUrl(site.id),
+        method: Method.post,
+        body: body,
+        isShowToast: true,
+      );
 
-      // Execute load-out API if there are new items/quantities to add
-      if (removeSuccess && addLines.isNotEmpty) {
-        final addBody = {"idempotencyKey": site.id, "lines": addLines};
-        log('📤 Calling load-out API: $addBody');
-        final addResponse = await _api.call(
-          endPoint: siteLoadOutUrl(site.id),
-          method: Method.post,
-          body: addBody,
-          isShowToast: true,
-        );
-        addSuccess = addResponse.success;
-      }
-
-      if (removeSuccess && addSuccess) {
-        if (removeItemsList.isEmpty && addLines.isEmpty) {
-          showToast('No changes were made.');
-        } else if (addLines.isNotEmpty) {
-          showToast('Rental load-out committed successfully!');
-        } else {
-          showToast('Rental items updated successfully!');
-        }
+      if (response.success) {
+        showToast('Rental load-out committed successfully!');
         scannedItems.clear();
         removedWorkspaceItems.clear();
         Get.back();

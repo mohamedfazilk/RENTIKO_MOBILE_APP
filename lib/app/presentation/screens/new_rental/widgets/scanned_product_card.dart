@@ -166,19 +166,16 @@ class ScannedProductCard extends StatelessWidget {
                             onChanged: (val) {
                               final parsed = int.tryParse(val);
                               if (parsed != null) {
-                                if (parsed >
-                                    item.product.availableStockQuantity) {
-                                  txtCtrl.text = item
-                                      .product.availableStockQuantity
-                                      .toString();
+                                final maxAvailable = item.product.maxAvailableStock;
+                                if (parsed > maxAvailable) {
+                                  txtCtrl.text = maxAvailable.toString();
                                   txtCtrl.selection = TextSelection.fromPosition(
                                       TextPosition(
                                           offset: txtCtrl.text.length));
-                                  item.quantity.value =
-                                      item.product.availableStockQuantity;
+                                  item.quantity.value = maxAvailable;
                                   if (!Get.isSnackbarOpen) {
                                     showToast(
-                                      'Max Stock: Only ${item.product.availableStockQuantity} available.',
+                                      'Max Stock: Only $maxAvailable available.',
                                       isError: true,
                                     );
                                   }

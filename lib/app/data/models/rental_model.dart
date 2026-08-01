@@ -2,28 +2,41 @@ import 'package:intl/intl.dart';
 import 'site_model.dart';
 
 class RentalCustomerModel {
+  final String? partyId;
   final String? name;
   final String? company;
+  final String? mobile;
 
   RentalCustomerModel({
+    this.partyId,
     this.name,
     this.company,
+    this.mobile,
   });
 
   factory RentalCustomerModel.fromJson(dynamic json) {
     if (json == null) return RentalCustomerModel();
     if (json is Map<String, dynamic>) {
       return RentalCustomerModel(
-        name: json['name']?.toString(),
-        company: json['company']?.toString(),
+        partyId: json['partyId']?.toString() ?? json['id']?.toString(),
+        name: json['contactName']?.toString() ??
+            json['name']?.toString() ??
+            json['displayName']?.toString() ??
+            json['contact_name']?.toString(),
+        company: json['companyName']?.toString() ??
+            json['company']?.toString() ??
+            json['company_name']?.toString(),
+        mobile: json['mobile']?.toString() ?? json['phone']?.toString(),
       );
     }
     return RentalCustomerModel();
   }
 
   Map<String, dynamic> toJson() => {
+        'partyId': partyId,
         'name': name,
         'company': company,
+        'mobile': mobile,
       };
 
   String get displayName {
@@ -42,14 +55,17 @@ class RentalItemCounts {
     this.inTransit = 0,
   });
 
-  factory RentalItemCounts.fromJson(dynamic json) {
+  factory RentalItemCounts.fromJson(dynamic json, {int? atSiteCount, int? inTransitCount}) {
     if (json is Map<String, dynamic>) {
       return RentalItemCounts(
-        atSite: (json['atSite'] as num?)?.toInt() ?? 0,
-        inTransit: (json['inTransit'] as num?)?.toInt() ?? 0,
+        atSite: (json['atSite'] as num?)?.toInt() ?? atSiteCount ?? 0,
+        inTransit: (json['inTransit'] as num?)?.toInt() ?? inTransitCount ?? 0,
       );
     }
-    return RentalItemCounts();
+    return RentalItemCounts(
+      atSite: atSiteCount ?? 0,
+      inTransit: inTransitCount ?? 0,
+    );
   }
 
   Map<String, dynamic> toJson() => {
@@ -188,22 +204,77 @@ class RentalModel {
       return [];
     }
 
+    final siteMap = (json['site'] is Map)
+        ? Map<String, dynamic>.from(json['site'])
+        : <String, dynamic>{};
+
+    final customerMap = (json['customer'] is Map)
+        ? Map<String, dynamic>.from(json['customer'])
+        : null;
+
+    final customerObj = customerMap != null
+        ? RentalCustomerModel.fromJson(customerMap)
+        : null;
+
+    final String extractedSiteId = siteMap['siteId']?.toString() ??
+        siteMap['id']?.toString() ??
+        json['siteId']?.toString() ??
+        json['id']?.toString() ??
+        '';
+
+    final String extractedSiteName = siteMap['siteName']?.toString() ??
+        siteMap['name']?.toString() ??
+        json['siteName']?.toString() ??
+        json['name']?.toString() ??
+        'Unnamed Event';
+
+    final String? extractedDate = siteMap['eventDate']?.toString() ??
+        siteMap['date']?.toString() ??
+        json['eventDate']?.toString() ??
+        json['date']?.toString();
+
+    final String? extractedEndDate = siteMap['eventEndDate']?.toString() ??
+        siteMap['endDate']?.toString() ??
+        json['eventEndDate']?.toString() ??
+        json['event_end_date']?.toString();
+
+    final String? extractedMobile = customerObj?.mobile ??
+        customerMap?['mobile']?.toString() ??
+        siteMap['mobile']?.toString() ??
+        json['mobile']?.toString();
+
+    String? extractedNextAction = json['nextAction']?.toString();
+    if (extractedNextAction == null && json['availableActions'] is List) {
+      final actions = (json['availableActions'] as List).map((e) => e.toString()).toList();
+      if (actions.isNotEmpty) {
+        extractedNextAction = actions.first;
+      }
+    }
+
+    final atSiteCount = (json['atSiteCount'] as num?)?.toInt();
+    final inTransitCount = (json['inTransitCount'] as num?)?.toInt();
+
+    RentalItemCounts? itemCounts;
+    if (json['itemCounts'] != null || atSiteCount != null || inTransitCount != null) {
+      itemCounts = RentalItemCounts.fromJson(
+        json['itemCounts'],
+        atSiteCount: atSiteCount,
+        inTransitCount: inTransitCount,
+      );
+    }
+
     return RentalModel(
-      siteId: json['siteId']?.toString() ?? json['id']?.toString() ?? '',
-      customer: json['customer'] != null
-          ? RentalCustomerModel.fromJson(json['customer'])
-          : null,
-      siteName: json['siteName']?.toString() ?? json['name']?.toString() ?? 'Unnamed Event',
-      mobile: json['mobile']?.toString(),
-      date: json['date']?.toString(),
-      eventEndDate: json['eventEndDate']?.toString(),
-      eventDays: parseDays(json['eventDays']),
+      siteId: extractedSiteId,
+      customer: customerObj,
+      siteName: extractedSiteName,
+      mobile: extractedMobile,
+      date: extractedDate,
+      eventEndDate: extractedEndDate,
+      eventDays: parseDays(siteMap['eventDays'] ?? json['eventDays']),
       stage: json['stage']?.toString() ?? 'ready',
-      nextAction: json['nextAction']?.toString(),
+      nextAction: extractedNextAction,
       eventEnded: json['eventEnded'] == true,
-      itemCounts: json['itemCounts'] != null
-          ? RentalItemCounts.fromJson(json['itemCounts'])
-          : null,
+      itemCounts: itemCounts,
       issues: json['issues'] != null
           ? RentalIssues.fromJson(json['issues'])
           : null,

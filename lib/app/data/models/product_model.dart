@@ -40,6 +40,13 @@ class ProductModel {
   });
 
   factory ProductModel.fromJson(Map<String, dynamic> json) {
+    final stock = (json['stockQuantity'] as num?)?.toInt() ??
+        int.tryParse(json['stockQuantity']?.toString() ?? '0') ?? 0;
+    final availRaw = json['availableStockQuantity'];
+    final avail = availRaw != null
+        ? ((availRaw as num?)?.toInt() ?? int.tryParse(availRaw.toString()) ?? stock)
+        : stock;
+
     return ProductModel(
       id: json['id'] ?? '',
       tenantId: json['tenantId'] ?? '',
@@ -51,13 +58,12 @@ class ProductModel {
       dailyRentalPrice:
           double.tryParse(json['dailyRentalPrice']?.toString() ?? '0') ?? 0,
       trackingMode: json['trackingMode'] ?? 'individual',
-      stockQuantity: json['stockQuantity'] ?? 0,
+      stockQuantity: stock,
       productCode: json['productCode'] ?? '',
       purchaseDate: json['purchaseDate'],
       isActive: json['isActive'] ?? true,
       isBox: json['isBox'] ?? false,
-      availableStockQuantity:
-          json['availableStockQuantity'] ?? json['stockQuantity'] ?? 0,
+      availableStockQuantity: avail,
       imageUrl: json['imageUrl'],
       qrPayload: json['qrPayload'],
       category: json['category'] != null && json['category'] is Map
@@ -71,6 +77,11 @@ class ProductModel {
           : [],
     );
   }
+
+  /// Effective max quantity available for load-out
+  int get maxAvailableStock => availableStockQuantity > 0
+      ? availableStockQuantity
+      : (stockQuantity > 0 ? stockQuantity : 999);
 
   /// Category-based emoji for display
   String get emoji {
