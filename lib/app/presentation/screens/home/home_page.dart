@@ -15,7 +15,6 @@ import 'package:rentiko/app/presentation/screens/sites/sites_page.dart';
 import 'package:rentiko/app/presentation/screens/rentals/rentals_tab_view.dart';
 import 'package:rentiko/app/presentation/controller/sites_controller.dart';
 
-
 // ─────────────────────────────────────────────────────────────────────────────
 //  HomePage
 // ─────────────────────────────────────────────────────────────────────────────
@@ -68,7 +67,10 @@ class HomePage extends StatelessWidget {
                                   : _CategoriesGrid(ctrl: ctrl),
                             ),
                             24.hBox,
-                            _SectionHeader(title: 'ACTIVE RENTALS', onViewAll: () {}),
+                            _SectionHeader(
+                              title: 'ACTIVE RENTALS',
+                              onViewAll: () {},
+                            ),
                             16.hBox,
                             _ActiveRentalsList(ctrl: ctrl),
                             24.hBox,
@@ -1052,7 +1054,11 @@ void _showSelectSiteBottomSheet(BuildContext context) {
       ? Get.find<SitesController>()
       : Get.put(SitesController());
 
-  sitesCtrl.fetchSites(isRefresh: true);
+  if (sitesCtrl.selectedFilter.value != 'upcoming') {
+    sitesCtrl.selectedFilter.value = 'upcoming';
+  } else {
+    sitesCtrl.fetchSites(isRefresh: true);
+  }
 
   Get.bottomSheet(
     Container(
@@ -1208,6 +1214,3 @@ void _showSelectSiteBottomSheet(BuildContext context) {
     isScrollControlled: true,
   );
 }
-
-
-
