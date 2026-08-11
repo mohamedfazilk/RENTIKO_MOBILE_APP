@@ -51,7 +51,7 @@ class SitesPage extends StatelessWidget {
 
                   return ListView.separated(
                     controller: ctrl.scrollController,
-                    padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 24.h),
+                    padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 84.h),
                     itemCount: itemCount,
                     separatorBuilder: (_, __) => 14.hBox,
                     itemBuilder: (context, index) {
@@ -178,7 +178,7 @@ class _SearchAndFilterBar extends StatelessWidget {
           ),
           12.hBox,
 
-          // Filter Chips Row
+          // Status Filter Chips Row
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             physics: const BouncingScrollPhysics(),
@@ -188,7 +188,6 @@ class _SearchAndFilterBar extends StatelessWidget {
                 children: [
                   _FilterChip(
                     label: 'All Sites',
-                    // count: ctrl.sites.length,
                     isSelected: currentFilter == 'all',
                     onTap: () => ctrl.selectedFilter.value = 'all',
                   ),
@@ -220,6 +219,55 @@ class _SearchAndFilterBar extends StatelessWidget {
               );
             }),
           ),
+          8.hBox,
+
+          // Date Filter Row (dateFrom / dateTo)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            child: Obx(() {
+              final mode = ctrl.dateFilterMode.value;
+              final df = ctrl.dateFrom.value;
+              final dt = ctrl.dateTo.value;
+
+              String rangeText = 'Custom Date';
+              if (df != null && dt != null) {
+                final dfStr = '${df.month}/${df.day}';
+                final dtStr = '${dt.month}/${dt.day}';
+                rangeText = dfStr == dtStr ? dfStr : '$dfStr - $dtStr';
+              }
+
+              return Row(
+                children: [
+                  Icon(
+                    Icons.calendar_month_rounded,
+                    size: 16.w,
+                    color: AppColors.textMuted,
+                  ),
+                  6.wBox,
+                  _FilterChip(
+                    label: 'All Dates',
+                    isSelected: mode == 'all',
+                    onTap: () => ctrl.setDateFilterAll(),
+                  ),
+                  6.wBox,
+                  _FilterChip(
+                    label: 'Today',
+                    isSelected: mode == 'today',
+                    onTap: () => ctrl.setDateFilterToday(),
+                  ),
+                  6.wBox,
+                  _FilterChip(
+                    label: mode == 'custom'
+                        ? 'Date: $rangeText'
+                        : 'Date Range 📅',
+                    isSelected: mode == 'custom',
+                    onTap: () => ctrl.pickCustomDateRange(context),
+                  ),
+                ],
+              );
+            }),
+          ),
         ],
       ),
     );
@@ -231,11 +279,9 @@ class _FilterChip extends StatelessWidget {
     required this.label,
     required this.isSelected,
     required this.onTap,
-    this.count,
   });
 
   final String label;
-  final int? count;
   final bool isSelected;
   final VoidCallback onTap;
 
@@ -267,26 +313,6 @@ class _FilterChip extends StatelessWidget {
                 color: isSelected ? Colors.white : AppColors.textH2,
               ),
             ),
-            if (count != null) ...[
-              6.wBox,
-              Container(
-                padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 2.h),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? Colors.white.withValues(alpha: 0.25)
-                      : AppColors.divider,
-                  borderRadius: BorderRadius.circular(10.r),
-                ),
-                child: Text(
-                  '$count',
-                  style: TextStyle(
-                    fontSize: 10.sp,
-                    fontFamily: context.fontBold,
-                    color: isSelected ? Colors.white : AppColors.textH2,
-                  ),
-                ),
-              ),
-            ],
           ],
         ),
       ),
@@ -418,6 +444,18 @@ class _SiteCard extends StatelessWidget {
                     label: 'Timing',
                     value: site.displayTimes,
                     iconColor: const Color(0xFFF59E0B),
+                  ),
+                ],
+
+                // Event Location (if set)
+                if (site.eventLocation != null &&
+                    site.eventLocation!.isNotEmpty) ...[
+                  8.hBox,
+                  _InfoRow(
+                    icon: Icons.location_on_outlined,
+                    label: 'Location',
+                    value: site.eventLocation!,
+                    iconColor: const Color(0xFFEF4444),
                   ),
                 ],
 
@@ -587,11 +625,17 @@ class _InfoRow extends StatelessWidget {
 // ─────────────────────────────────────────────────────────────────────────────
 //  Create Quick Site Bottom Sheet
 // ─────────────────────────────────────────────────────────────────────────────
+const Color _inputBorderClr = Color(0xFFE2E8F0);
+
 void _showCreateSiteBottomSheet(BuildContext context, SitesController ctrl) {
   ctrl.resetCreateForm();
+  if (ctrl.parties.isEmpty) {
+    ctrl.fetchParties();
+  }
 
   Get.bottomSheet(
     Container(
+      height: MediaQuery.of(context).size.height * 0.85,
       padding: EdgeInsets.fromLTRB(
         20.w,
         20.h,
@@ -602,256 +646,473 @@ void _showCreateSiteBottomSheet(BuildContext context, SitesController ctrl) {
         color: Colors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
       ),
-      child: SingleChildScrollView(
-        child: Form(
-          key: ctrl.createFormKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        children: [
+          // Header
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              // Header
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: EdgeInsets.all(8.w),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(10.r),
-                        ),
-                        child: Icon(
-                          Icons.flash_on_rounded,
-                          color: AppColors.primary,
-                          size: 20.w,
-                        ),
-                      ),
-                      10.wBox,
-                      AppText(
-                        'Create Quick Site',
-                        size: 18,
-                        weight: FontWeight.w700,
-                        family: context.fontBold,
-                        color: AppColors.textH1,
-                      ),
-                    ],
+                  Container(
+                    padding: EdgeInsets.all(8.w),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(10.r),
+                    ),
+                    child: Icon(
+                      Icons.flash_on_rounded,
+                      color: AppColors.primary,
+                      size: 20.w,
+                    ),
                   ),
-                  IconButton(
-                    onPressed: () => Get.back(),
-                    icon: const Icon(Icons.close_rounded),
+                  10.wBox,
+                  AppText(
+                    'Create Quick Site',
+                    size: 18,
+                    weight: FontWeight.w700,
+                    family: context.fontBold,
+                    color: AppColors.textH1,
                   ),
                 ],
               ),
-              8.hBox,
-              AppText(
-                'Create an emergency site and assign crew for loading.',
-                size: 12,
-                color: AppColors.textMuted,
-                family: context.fontRegular,
+              IconButton(
+                onPressed: () => Get.back(),
+                icon: const Icon(Icons.close_rounded),
               ),
-              16.hBox,
-
-              // Site Name
-              AppText(
-                'Site Name *',
-                size: 13,
-                weight: FontWeight.w600,
-                family: context.fontSemiBold,
-                color: AppColors.textH2,
-              ),
-              4.hBox,
-              AppTextField(
-                controller: ctrl.createSiteNameCtrl,
-                hint: 'e.g. Varkala House / Grand Hall',
-                borderClr: inputFieldBorderClr,
-                borderRadius: 10.r,
-              ),
-              12.hBox,
-
-              // Customer / Party Selector
-              AppText(
-                'Customer / Party',
-                size: 13,
-                weight: FontWeight.w600,
-                family: context.fontSemiBold,
-                color: AppColors.textH2,
-              ),
-              4.hBox,
-              Obx(() {
-                return GestureDetector(
-                  onTap: () => _showCustomerPicker(context, ctrl),
-                  child: Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 14.w,
-                      vertical: 14.h,
-                    ),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: inputFieldBorderClr),
-                      borderRadius: BorderRadius.circular(10.r),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          ctrl.selectedPartyName.value ??
-                              'Select Customer (Optional)',
-                          style: TextStyle(
-                            fontSize: 14.sp,
-                            fontFamily: context.fontRegular,
-                            color: ctrl.selectedPartyName.value != null
-                                ? AppColors.textH1
-                                : AppColors.textCaption,
-                          ),
-                        ),
-                        Icon(
-                          Icons.arrow_drop_down_rounded,
-                          color: AppColors.textH2,
-                          size: 24.w,
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }),
-              12.hBox,
-
-              // Mobile Number
-              AppText(
-                'Contact Mobile',
-                size: 13,
-                weight: FontWeight.w600,
-                family: context.fontSemiBold,
-                color: AppColors.textH2,
-              ),
-              4.hBox,
-              AppTextField(
-                controller: ctrl.createMobileCtrl,
-                hint: 'e.g. 9876543210',
-                keyboardType: TextInputType.phone,
-                borderClr: inputFieldBorderClr,
-                borderRadius: 10.r,
-              ),
-              12.hBox,
-
-              // Date Picker
-              AppText(
-                'Event Date *',
-                size: 13,
-                weight: FontWeight.w600,
-                family: context.fontSemiBold,
-                color: AppColors.textH2,
-              ),
-              4.hBox,
-              Obx(() {
-                final dateVal = ctrl.selectedDate.value;
-                final dateText = dateVal != null
-                    ? '${dateVal.year}-${dateVal.month.toString().padLeft(2, '0')}-${dateVal.day.toString().padLeft(2, '0')}'
-                    : 'Select Event Date';
-
-                return GestureDetector(
-                  onTap: () async {
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate: ctrl.selectedDate.value ?? DateTime.now(),
-                      firstDate: DateTime(2024),
-                      lastDate: DateTime(2030),
-                    );
-                    if (picked != null) {
-                      ctrl.selectedDate.value = picked;
-                    }
-                  },
-                  child: Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 14.w,
-                      vertical: 14.h,
-                    ),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: inputFieldBorderClr),
-                      borderRadius: BorderRadius.circular(10.r),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          dateText,
-                          style: TextStyle(
-                            fontSize: 14.sp,
-                            fontFamily: context.fontRegular,
-                            color: dateVal != null
-                                ? AppColors.textH1
-                                : AppColors.textCaption,
-                          ),
-                        ),
-                        Icon(
-                          Icons.calendar_today_rounded,
-                          color: AppColors.primary,
-                          size: 18.w,
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }),
-              12.hBox,
-
-              // Notes
-              AppText(
-                'Setup Notes / Remarks',
-                size: 13,
-                weight: FontWeight.w600,
-                family: context.fontSemiBold,
-                color: AppColors.textH2,
-              ),
-              4.hBox,
-              AppTextField(
-                controller: ctrl.createNotesCtrl,
-                hint: 'e.g. Urgent setup required by 5 PM',
-                maxLines: 2,
-                borderClr: inputFieldBorderClr,
-                borderRadius: 10.r,
-              ),
-              20.hBox,
-
-              // Submit Button
-              Obx(() {
-                return SizedBox(
-                  width: double.infinity,
-                  height: 48.h,
-                  child: ElevatedButton(
-                    onPressed: ctrl.isSubmitting.value
-                        ? null
-                        : () => ctrl.createQuickSite(),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12.r),
-                      ),
-                      elevation: 0,
-                    ),
-                    child: ctrl.isSubmitting.value
-                        ? SizedBox(
-                            width: 22.w,
-                            height: 22.w,
-                            child: const CircularProgressIndicator(
-                              color: Colors.white,
-                              strokeWidth: 2.5,
-                            ),
-                          )
-                        : Text(
-                            'Create Quick Site',
-                            style: TextStyle(
-                              fontSize: 15.sp,
-                              fontFamily: context.fontBold,
-                              color: Colors.white,
-                            ),
-                          ),
-                  ),
-                );
-              }),
             ],
           ),
-        ),
+          4.hBox,
+          Align(
+            alignment: Alignment.centerLeft,
+            child: AppText(
+              'Create an emergency site and assign crew for loading.',
+              size: 12,
+              color: AppColors.textMuted,
+              family: context.fontRegular,
+            ),
+          ),
+          14.hBox,
+
+          Expanded(
+            child: SingleChildScrollView(
+              child: Form(
+                key: ctrl.createFormKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Customer Choice Toggle (Existing vs New)
+                    AppText(
+                      'Customer Option',
+                      size: 13,
+                      weight: FontWeight.w600,
+                      family: context.fontSemiBold,
+                      color: AppColors.textH2,
+                    ),
+                    6.hBox,
+                    Obx(() {
+                      final isExisting = ctrl.isExistingCustomer.value;
+                      return Container(
+                        padding: EdgeInsets.all(4.w),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(12.r),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () =>
+                                    ctrl.isExistingCustomer.value = true,
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
+                                  padding: EdgeInsets.symmetric(vertical: 10.h),
+                                  decoration: BoxDecoration(
+                                    color: isExisting
+                                        ? AppColors.primary
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(10.r),
+                                    boxShadow: isExisting
+                                        ? [
+                                            BoxShadow(
+                                              color: AppColors.primary
+                                                  .withValues(alpha: 0.2),
+                                              blurRadius: 4,
+                                              offset: const Offset(0, 2),
+                                            ),
+                                          ]
+                                        : [],
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    'Existing Customer',
+                                    style: TextStyle(
+                                      fontSize: 12.sp,
+                                      fontFamily: context.fontBold,
+                                      color: isExisting
+                                          ? Colors.white
+                                          : AppColors.textH2,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () =>
+                                    ctrl.isExistingCustomer.value = false,
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
+                                  padding: EdgeInsets.symmetric(vertical: 10.h),
+                                  decoration: BoxDecoration(
+                                    color: !isExisting
+                                        ? AppColors.primary
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(10.r),
+                                    boxShadow: !isExisting
+                                        ? [
+                                            BoxShadow(
+                                              color: AppColors.primary
+                                                  .withValues(alpha: 0.2),
+                                              blurRadius: 4,
+                                              offset: const Offset(0, 2),
+                                            ),
+                                          ]
+                                        : [],
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    'New Customer',
+                                    style: TextStyle(
+                                      fontSize: 12.sp,
+                                      fontFamily: context.fontBold,
+                                      color: !isExisting
+                                          ? Colors.white
+                                          : AppColors.textH2,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                    14.hBox,
+
+                    // Existing Customer Picker vs New Customer Fields
+                    Obx(() {
+                      if (ctrl.isExistingCustomer.value) {
+                        final party = ctrl.selectedParty.value;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            AppText(
+                              'Select Customer *',
+                              size: 13,
+                              weight: FontWeight.w600,
+                              family: context.fontSemiBold,
+                              color: AppColors.textH2,
+                            ),
+                            4.hBox,
+                            GestureDetector(
+                              onTap: () => _showCustomerPicker(context, ctrl),
+                              child: Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 14.w,
+                                  vertical: 12.h,
+                                ),
+                                decoration: BoxDecoration(
+                                  border: Border.all(color: _inputBorderClr),
+                                  borderRadius: BorderRadius.circular(10.r),
+                                  color: Colors.white,
+                                ),
+                                child: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            party?.displayName ??
+                                                'Tap to select customer...',
+                                            style: TextStyle(
+                                              fontSize: 14.sp,
+                                              fontFamily: party != null
+                                                  ? context.fontBold
+                                                  : context.fontRegular,
+                                              color: party != null
+                                                  ? AppColors.textH1
+                                                  : AppColors.textCaption,
+                                            ),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                          if (party != null &&
+                                              party
+                                                  .subtitleText
+                                                  .isNotEmpty) ...[
+                                            2.hBox,
+                                            Text(
+                                              party.subtitleText,
+                                              style: TextStyle(
+                                                fontSize: 11.sp,
+                                                color: AppColors.textMuted,
+                                              ),
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
+                                    Icon(
+                                      Icons.person_search_rounded,
+                                      color: AppColors.primary,
+                                      size: 22.w,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      } else {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            AppText(
+                              'Customer Name *',
+                              size: 13,
+                              weight: FontWeight.w600,
+                              family: context.fontSemiBold,
+                              color: AppColors.textH2,
+                            ),
+                            4.hBox,
+                            AppTextField(
+                              controller: ctrl.newCustomerNameCtrl,
+                              hint: 'e.g. Anjali Nair',
+                              borderClr: _inputBorderClr,
+                              borderRadius: 10.r,
+                            ),
+                            12.hBox,
+                            AppText(
+                              'Company Name',
+                              size: 13,
+                              weight: FontWeight.w600,
+                              family: context.fontSemiBold,
+                              color: AppColors.textH2,
+                            ),
+                            4.hBox,
+                            AppTextField(
+                              controller: ctrl.newCustomerCompanyCtrl,
+                              hint: 'e.g. Nair Events',
+                              borderClr: _inputBorderClr,
+                              borderRadius: 10.r,
+                            ),
+                            12.hBox,
+                            AppText(
+                              'Customer Mobile',
+                              size: 13,
+                              weight: FontWeight.w600,
+                              family: context.fontSemiBold,
+                              color: AppColors.textH2,
+                            ),
+                            4.hBox,
+                            AppTextField(
+                              controller: ctrl.newCustomerMobileCtrl,
+                              hint: 'e.g. 9444444444',
+                              keyboardType: TextInputType.phone,
+                              borderClr: _inputBorderClr,
+                              borderRadius: 10.r,
+                              suffixIcon: IconButton(
+                                onPressed: () => ctrl.pickContactPhone(
+                                  ctrl.newCustomerMobileCtrl,
+                                ),
+                                icon: Icon(
+                                  Icons.contact_phone_rounded,
+                                  color: AppColors.primary,
+                                  size: 20.w,
+                                ),
+                                tooltip: 'Pick from device contacts',
+                              ),
+                            ),
+                          ],
+                        );
+                      }
+                    }),
+                    14.hBox,
+
+                    // Site Name
+                    AppText(
+                      'Site Name *',
+                      size: 13,
+                      weight: FontWeight.w600,
+                      family: context.fontSemiBold,
+                      color: AppColors.textH2,
+                    ),
+                    4.hBox,
+                    AppTextField(
+                      controller: ctrl.createSiteNameCtrl,
+                      hint: 'e.g. Varkala House / Grand Hall',
+                      borderClr: _inputBorderClr,
+                      borderRadius: 10.r,
+                    ),
+                    14.hBox,
+
+                    // Event Date Picker
+                    AppText(
+                      'Event Date *',
+                      size: 13,
+                      weight: FontWeight.w600,
+                      family: context.fontSemiBold,
+                      color: AppColors.textH2,
+                    ),
+                    4.hBox,
+                    Obx(() {
+                      final dateVal = ctrl.selectedDate.value;
+                      final dateText = dateVal != null
+                          ? '${dateVal.year}-${dateVal.month.toString().padLeft(2, '0')}-${dateVal.day.toString().padLeft(2, '0')}'
+                          : 'Select Event Date';
+
+                      return GestureDetector(
+                        onTap: () async {
+                          final picked = await showDatePicker(
+                            context: context,
+                            initialDate:
+                                ctrl.selectedDate.value ?? DateTime.now(),
+                            firstDate: DateTime(2024),
+                            lastDate: DateTime(2030),
+                          );
+                          if (picked != null) {
+                            ctrl.selectedDate.value = picked;
+                          }
+                        },
+                        child: Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 14.w,
+                            vertical: 14.h,
+                          ),
+                          decoration: BoxDecoration(
+                            border: Border.all(color: _inputBorderClr),
+                            borderRadius: BorderRadius.circular(10.r),
+                            color: Colors.white,
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                dateText,
+                                style: TextStyle(
+                                  fontSize: 14.sp,
+                                  fontFamily: context.fontRegular,
+                                  color: dateVal != null
+                                      ? AppColors.textH1
+                                      : AppColors.textCaption,
+                                ),
+                              ),
+                              Icon(
+                                Icons.calendar_today_rounded,
+                                color: AppColors.primary,
+                                size: 18.w,
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }),
+                    14.hBox,
+
+                    // Contact Mobile Number
+                    AppText(
+                      'Site Contact Mobile',
+                      size: 13,
+                      weight: FontWeight.w600,
+                      family: context.fontSemiBold,
+                      color: AppColors.textH2,
+                    ),
+                    4.hBox,
+                    AppTextField(
+                      controller: ctrl.createMobileCtrl,
+                      hint:
+                          'e.g. 9444444444 (optional, defaults to customer mobile)',
+                      keyboardType: TextInputType.phone,
+                      borderClr: _inputBorderClr,
+                      borderRadius: 10.r,
+                      suffixIcon: IconButton(
+                        onPressed: () =>
+                            ctrl.pickContactPhone(ctrl.createMobileCtrl),
+                        icon: Icon(
+                          Icons.contact_phone_rounded,
+                          color: AppColors.primary,
+                          size: 20.w,
+                        ),
+                        tooltip: 'Pick from device contacts',
+                      ),
+                    ),
+                    14.hBox,
+
+                    // Setup Notes
+                    AppText(
+                      'Setup Notes / Remarks',
+                      size: 13,
+                      weight: FontWeight.w600,
+                      family: context.fontSemiBold,
+                      color: AppColors.textH2,
+                    ),
+                    4.hBox,
+                    AppTextField(
+                      controller: ctrl.createNotesCtrl,
+                      hint: 'e.g. Urgent setup required by 5 PM',
+                      maxLines: 2,
+                      borderClr: _inputBorderClr,
+                      borderRadius: 10.r,
+                    ),
+                    24.hBox,
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          // Submit Button
+          Obx(() {
+            return SizedBox(
+              width: double.infinity,
+              height: 48.h,
+              child: ElevatedButton(
+                onPressed: ctrl.isSubmitting.value
+                    ? null
+                    : () => ctrl.createQuickSite(),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12.r),
+                  ),
+                  elevation: 0,
+                ),
+                child: ctrl.isSubmitting.value
+                    ? SizedBox(
+                        width: 22.w,
+                        height: 22.w,
+                        child: const CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2.5,
+                        ),
+                      )
+                    : Text(
+                        'Create Quick Site',
+                        style: TextStyle(
+                          fontSize: 15.sp,
+                          fontFamily: context.fontBold,
+                          color: Colors.white,
+                        ),
+                      ),
+              ),
+            );
+          }),
+        ],
       ),
     ),
     isScrollControlled: true,
@@ -859,75 +1120,159 @@ void _showCreateSiteBottomSheet(BuildContext context, SitesController ctrl) {
 }
 
 void _showCustomerPicker(BuildContext context, SitesController ctrl) {
-  final partyIdCtrl = TextEditingController(
-    text: ctrl.selectedPartyId.value ?? '',
-  );
+  ctrl.partySearchQuery.value = '';
+  ctrl.fetchParties(isRefresh: true);
 
   Get.bottomSheet(
     Container(
-      padding: EdgeInsets.fromLTRB(
-        20.w,
-        20.h,
-        20.w,
-        MediaQuery.of(context).padding.bottom + 20.h,
-      ),
+      height: MediaQuery.of(context).size.height * 0.75,
+      padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 16.h),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
       ),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
         children: [
-          AppText(
-            'Enter Customer / Party ID',
-            size: 16,
-            weight: FontWeight.w700,
-            family: context.fontBold,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              AppText(
+                'Select Customer',
+                size: 18,
+                weight: FontWeight.w700,
+                family: context.fontBold,
+                color: AppColors.textH1,
+              ),
+              IconButton(
+                onPressed: () => Get.back(),
+                icon: const Icon(Icons.close_rounded),
+              ),
+            ],
+          ),
+          10.hBox,
+
+          // Search Field (Server API search parameter 'search=...')
+          AppTextField(
+            hint: 'Search customer name, company, phone...',
+            prefixIcon: Icon(
+              Icons.search_rounded,
+              color: AppColors.textCaption,
+              size: 20.w,
+            ),
+            onChanged: (val) => ctrl.partySearchQuery.value = val,
+            borderClr: _inputBorderClr,
+            borderRadius: 12.r,
+            contentPadding: EdgeInsets.symmetric(
+              horizontal: 14.w,
+              vertical: 10.h,
+            ),
           ),
           12.hBox,
-          AppTextField(
-            controller: partyIdCtrl,
-            hint: 'Party UUID (optional)',
-            borderClr: inputFieldBorderClr,
-            borderRadius: 10.r,
-          ),
-          16.hBox,
-          SizedBox(
-            width: double.infinity,
-            height: 46.h,
-            child: ElevatedButton(
-              onPressed: () {
-                final id = partyIdCtrl.text.trim();
-                if (id.isNotEmpty) {
-                  ctrl.selectedPartyId.value = id;
-                  ctrl.selectedPartyName.value = id.length > 12
-                      ? '${id.substring(0, 12)}...'
-                      : id;
-                } else {
-                  ctrl.selectedPartyId.value = null;
-                  ctrl.selectedPartyName.value = null;
-                }
-                Get.back();
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12.r),
-                ),
-              ),
-              child: Text(
-                'Confirm',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontFamily: context.fontBold,
-                  fontSize: 14.sp,
-                ),
-              ),
-            ),
+
+          // Customer List
+          Expanded(
+            child: Obx(() {
+              if (ctrl.isLoadingParties.value) {
+                return const Center(
+                  child: CircularProgressIndicator(
+                    color: AppColors.primary,
+                    strokeWidth: 2.5,
+                  ),
+                );
+              }
+
+              final displayParties = ctrl.filteredParties;
+              if (displayParties.isEmpty) {
+                return Center(
+                  child: Text(
+                    'No customers found',
+                    style: TextStyle(
+                      fontSize: 14.sp,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                );
+              }
+
+              final totalCount =
+                  displayParties.length +
+                  (ctrl.isLoadingMoreParties.value ? 1 : 0);
+
+              return ListView.separated(
+                controller: ctrl.partyScrollController,
+                itemCount: totalCount,
+                separatorBuilder: (_, __) =>
+                    const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                itemBuilder: (context, index) {
+                  if (index == displayParties.length) {
+                    return Padding(
+                      padding: EdgeInsets.symmetric(vertical: 14.h),
+                      child: const Center(
+                        child: CircularProgressIndicator(
+                          color: AppColors.primary,
+                          strokeWidth: 2.5,
+                        ),
+                      ),
+                    );
+                  }
+
+                  final p = displayParties[index];
+                  final isSelected = ctrl.selectedParty.value?.id == p.id;
+
+                  return ListTile(
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 8.w,
+                      vertical: 4.h,
+                    ),
+                    leading: CircleAvatar(
+                      backgroundColor: isSelected
+                          ? AppColors.primary
+                          : const Color(0xFFEFF6FF),
+                      child: Text(
+                        p.displayName.isNotEmpty
+                            ? p.displayName[0].toUpperCase()
+                            : 'C',
+                        style: TextStyle(
+                          color: isSelected ? Colors.white : AppColors.primary,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    title: Text(
+                      p.displayName,
+                      style: TextStyle(
+                        fontSize: 14.sp,
+                        fontFamily: context.fontBold,
+                        color: AppColors.textH1,
+                      ),
+                    ),
+                    subtitle: Text(
+                      p.subtitleText,
+                      style: TextStyle(
+                        fontSize: 12.sp,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                    trailing: isSelected
+                        ? Icon(
+                            Icons.check_circle_rounded,
+                            color: AppColors.primary,
+                            size: 20.w,
+                          )
+                        : null,
+                    onTap: () {
+                      ctrl.selectParty(p);
+                      Get.back();
+                    },
+                  );
+                },
+              );
+            }),
           ),
         ],
       ),
     ),
+    isScrollControlled: true,
   );
 }
 
@@ -996,6 +1341,23 @@ void _showEditSiteBottomSheet(BuildContext context, SitesController ctrl) {
                 family: context.fontRegular,
               ),
               16.hBox,
+
+              // Site Name
+              AppText(
+                'Site Name',
+                size: 13,
+                weight: FontWeight.w600,
+                family: context.fontSemiBold,
+                color: AppColors.textH2,
+              ),
+              4.hBox,
+              AppTextField(
+                controller: ctrl.editSiteNameCtrl,
+                hint: 'e.g. Varkala House',
+                borderClr: inputFieldBorderClr,
+                borderRadius: 10.r,
+              ),
+              14.hBox,
 
               // Primary Date Picker
               AppText(
@@ -1191,6 +1553,51 @@ void _showEditSiteBottomSheet(BuildContext context, SitesController ctrl) {
                     ),
                   ),
                 ],
+              ),
+              14.hBox,
+
+              // Contact Mobile (Phone Keyboard)
+              AppText(
+                'Contact Mobile',
+                size: 13,
+                weight: FontWeight.w600,
+                family: context.fontSemiBold,
+                color: AppColors.textH2,
+              ),
+              4.hBox,
+              AppTextField(
+                controller: ctrl.editMobileCtrl,
+                hint: 'e.g. 9876543210',
+                keyboardType: TextInputType.phone,
+                borderClr: inputFieldBorderClr,
+                borderRadius: 10.r,
+                suffixIcon: IconButton(
+                  onPressed: () => ctrl.pickContactPhone(ctrl.editMobileCtrl),
+                  icon: Icon(
+                    Icons.contact_phone_rounded,
+                    color: AppColors.primary,
+                    size: 20.w,
+                  ),
+                  tooltip: 'Pick from device contacts',
+                ),
+              ),
+              14.hBox,
+
+              // Setup Notes / Remarks
+              AppText(
+                'Setup Notes / Remarks',
+                size: 13,
+                weight: FontWeight.w600,
+                family: context.fontSemiBold,
+                color: AppColors.textH2,
+              ),
+              4.hBox,
+              AppTextField(
+                controller: ctrl.editNotesCtrl,
+                hint: 'e.g. Urgent setup notes',
+                maxLines: 2,
+                borderClr: inputFieldBorderClr,
+                borderRadius: 10.r,
               ),
               20.hBox,
 

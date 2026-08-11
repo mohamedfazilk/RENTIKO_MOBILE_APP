@@ -1,13 +1,16 @@
 import 'dart:developer';
 import 'package:flutter/material.dart';
+import 'package:flutter_native_contact_picker/flutter_native_contact_picker.dart';
 import 'package:get/get.dart';
 import '../../../../core/dialog/app_snackbar.dart';
+import '../../data/models/customer_party_model.dart';
 import '../../data/models/site_model.dart';
 import '../../data/services/api.dart';
 import '../../data/services/urls.dart';
 
 class SitesController extends GetxController {
   final Api _api = Api();
+  final FlutterNativeContactPicker _contactPicker = FlutterNativeContactPicker();
 
   // ── Scroll & Pagination ───────────────────────────────────────────────────
   final ScrollController scrollController = ScrollController();
@@ -24,15 +27,36 @@ class SitesController extends GetxController {
   final RxString selectedFilter = 'all'.obs;
   final RxString searchQuery = ''.obs;
 
+  // Date Range Filtering
+  final Rx<DateTime?> dateFrom = Rx<DateTime?>(null);
+  final Rx<DateTime?> dateTo = Rx<DateTime?>(null);
+  final RxString dateFilterMode = 'all'.obs; // 'all', 'today', 'custom'
+
+  // Customer Parties
+  final ScrollController partyScrollController = ScrollController();
+  final RxList<CustomerPartyModel> parties = <CustomerPartyModel>[].obs;
+  final RxBool isLoadingParties = false.obs;
+  final RxBool isLoadingMoreParties = false.obs;
+  final RxBool hasMoreParties = false.obs;
+  final Rx<String?> nextPartyCursor = Rx<String?>(null);
+  final RxString partySearchQuery = ''.obs;
+
   List<SiteModel> get filteredSites => sites;
+
+  List<CustomerPartyModel> get filteredParties => parties;
 
   // ── Quick Create Form ──────────────────────────────────────────────────────
   final createFormKey = GlobalKey<FormState>();
   final createSiteNameCtrl = TextEditingController();
   final createMobileCtrl = TextEditingController();
   final createNotesCtrl = TextEditingController();
-  final Rx<String?> selectedPartyId = Rx<String?>(null);
-  final Rx<String?> selectedPartyName = Rx<String?>(null);
+  final RxBool isExistingCustomer = true.obs;
+  final Rx<CustomerPartyModel?> selectedParty = Rx<CustomerPartyModel?>(null);
+
+  // New Customer Form Fields
+  final newCustomerNameCtrl = TextEditingController();
+  final newCustomerCompanyCtrl = TextEditingController();
+  final newCustomerMobileCtrl = TextEditingController();
   final Rx<DateTime?> selectedDate = Rx<DateTime?>(null);
 
   // ── Edit Basic Info Form ───────────────────────────────────────────────────
@@ -50,7 +74,9 @@ class SitesController extends GetxController {
   void onInit() {
     super.onInit();
     _setupScrollListener();
+    _setupPartyScrollListener();
     fetchSites(isRefresh: true);
+    fetchParties(isRefresh: true);
 
     // Auto fetch API when search query or filter changes
     debounce(
@@ -59,14 +85,25 @@ class SitesController extends GetxController {
       time: const Duration(milliseconds: 400),
     );
     ever(selectedFilter, (_) => fetchSites(isRefresh: true));
+
+    // Debounce for customer parties search API (GET /api/tenant/parties?search=...)
+    debounce(
+      partySearchQuery,
+      (_) => fetchParties(isRefresh: true),
+      time: const Duration(milliseconds: 350),
+    );
   }
 
   @override
   void onClose() {
     scrollController.dispose();
+    partyScrollController.dispose();
     createSiteNameCtrl.dispose();
     createMobileCtrl.dispose();
     createNotesCtrl.dispose();
+    newCustomerNameCtrl.dispose();
+    newCustomerCompanyCtrl.dispose();
+    newCustomerMobileCtrl.dispose();
     editSiteNameCtrl.dispose();
     editMobileCtrl.dispose();
     editNotesCtrl.dispose();
@@ -84,7 +121,130 @@ class SitesController extends GetxController {
     });
   }
 
-  // ── API Fetch Sites (with Server Filter, Search, Pagination) ────────────────
+  void _setupPartyScrollListener() {
+    partyScrollController.addListener(() {
+      if (partyScrollController.position.pixels >=
+          partyScrollController.position.maxScrollExtent - 150) {
+        if (hasMoreParties.value &&
+            !isLoadingMoreParties.value &&
+            !isLoadingParties.value) {
+          loadNextPartiesPage();
+        }
+      }
+    });
+  }
+
+  // ── API Fetch Parties / Customers ──────────────────────────────────────────
+  Future<void> fetchParties({bool isRefresh = false}) async {
+    if (isRefresh) {
+      isLoadingParties.value = true;
+      nextPartyCursor.value = null;
+      hasMoreParties.value = false;
+    }
+
+    final queryParams = <String, String>{
+      'limit': '10',
+      'sort': 'displayName',
+    };
+
+    if (partySearchQuery.value.trim().isNotEmpty) {
+      queryParams['search'] = partySearchQuery.value.trim();
+    }
+
+    try {
+      final response = await _api.call(
+        endPoint: partiesUrl,
+        method: Method.get,
+        queryParams: queryParams,
+        isShowToast: false,
+      );
+
+      if (response.success && response.data != null) {
+        _parsePartiesResponse(response.data, isLoadMore: false);
+      } else {
+        if (!isRefresh) parties.clear();
+        hasMoreParties.value = false;
+        nextPartyCursor.value = null;
+      }
+    } catch (e) {
+      log('Error fetching parties: $e');
+    } finally {
+      isLoadingParties.value = false;
+    }
+  }
+
+  // ── Load Next Parties Page (Pagination) ────────────────────────────────────
+  Future<void> loadNextPartiesPage() async {
+    if (isLoadingMoreParties.value ||
+        !hasMoreParties.value ||
+        nextPartyCursor.value == null) {
+      return;
+    }
+
+    isLoadingMoreParties.value = true;
+
+    final queryParams = <String, String>{
+      'limit': '10',
+      'sort': 'displayName',
+      'cursor': nextPartyCursor.value!,
+    };
+
+    if (partySearchQuery.value.trim().isNotEmpty) {
+      queryParams['search'] = partySearchQuery.value.trim();
+    }
+
+    try {
+      final response = await _api.call(
+        endPoint: partiesUrl,
+        method: Method.get,
+        queryParams: queryParams,
+        isShowToast: false,
+      );
+
+      if (response.success && response.data != null) {
+        _parsePartiesResponse(response.data, isLoadMore: true);
+      }
+    } catch (e) {
+      log('Error loading next parties page: $e');
+    } finally {
+      isLoadingMoreParties.value = false;
+    }
+  }
+
+  void _parsePartiesResponse(dynamic responseData, {required bool isLoadMore}) {
+    List itemsList = [];
+    if (responseData is List) {
+      itemsList = responseData;
+      hasMoreParties.value = false;
+      nextPartyCursor.value = null;
+    } else if (responseData is Map) {
+      if (responseData['items'] is List) {
+        itemsList = responseData['items'];
+      } else if (responseData['data'] is List) {
+        itemsList = responseData['data'];
+      }
+
+      if (responseData['pageInfo'] is Map) {
+        final pageInfo = responseData['pageInfo'];
+        nextPartyCursor.value = pageInfo['nextCursor']?.toString();
+        hasMoreParties.value = pageInfo['hasMore'] == true;
+      } else {
+        hasMoreParties.value = false;
+        nextPartyCursor.value = null;
+      }
+    }
+
+    final fetched =
+        itemsList.map((item) => CustomerPartyModel.fromJson(item)).toList();
+
+    if (isLoadMore) {
+      parties.addAll(fetched);
+    } else {
+      parties.assignAll(fetched);
+    }
+  }
+
+  // ── API Fetch Sites ────────────────────────────────────────────────────────
   Future<void> fetchSites({bool isRefresh = false}) async {
     if (isRefresh) {
       isLoading.value = true;
@@ -100,6 +260,14 @@ class SitesController extends GetxController {
 
     if (selectedFilter.value != 'all') {
       queryParams['status'] = selectedFilter.value;
+    }
+
+    if (dateFrom.value != null) {
+      queryParams['dateFrom'] = _formatDate(dateFrom.value!);
+    }
+
+    if (dateTo.value != null) {
+      queryParams['dateTo'] = _formatDate(dateTo.value!);
     }
 
     try {
@@ -145,6 +313,14 @@ class SitesController extends GetxController {
       queryParams['status'] = selectedFilter.value;
     }
 
+    if (dateFrom.value != null) {
+      queryParams['dateFrom'] = _formatDate(dateFrom.value!);
+    }
+
+    if (dateTo.value != null) {
+      queryParams['dateTo'] = _formatDate(dateTo.value!);
+    }
+
     try {
       final response = await _api.call(
         endPoint: sitesUrl,
@@ -176,7 +352,6 @@ class SitesController extends GetxController {
         itemsList = responseData['data'];
       }
 
-      // Parse pagination pageInfo
       if (responseData['pageInfo'] is Map) {
         final pageInfo = responseData['pageInfo'];
         nextCursor.value = pageInfo['nextCursor']?.toString();
@@ -196,6 +371,14 @@ class SitesController extends GetxController {
     }
   }
 
+  // ── Select Party ───────────────────────────────────────────────────────────
+  void selectParty(CustomerPartyModel party) {
+    selectedParty.value = party;
+    if (party.mobile != null && party.mobile!.trim().isNotEmpty) {
+      createMobileCtrl.text = party.mobile!.trim();
+    }
+  }
+
   // ── Quick Create Site ──────────────────────────────────────────────────────
   Future<void> createQuickSite() async {
     if (createSiteNameCtrl.text.trim().isEmpty) {
@@ -208,19 +391,45 @@ class SitesController extends GetxController {
       return;
     }
 
+    final formattedDate = _formatDate(selectedDate.value!);
+
+    Map<String, dynamic> customerObj;
+    if (isExistingCustomer.value) {
+      if (selectedParty.value == null) {
+        showToast('Please select a customer', isError: true);
+        return;
+      }
+      customerObj = {"partyId": selectedParty.value!.id};
+    } else {
+      if (newCustomerNameCtrl.text.trim().isEmpty) {
+        showToast('Please enter customer name', isError: true);
+        return;
+      }
+      customerObj = {
+        "name": newCustomerNameCtrl.text.trim(),
+        "company": newCustomerCompanyCtrl.text.trim(),
+        "mobile": newCustomerMobileCtrl.text.trim(),
+      };
+    }
+
     isSubmitting.value = true;
 
-    final formattedDate = _formatDate(selectedDate.value!);
-    final partyId =
-        selectedPartyId.value ?? '11111111-1111-4111-8111-111111111111';
+    final String mobileValue = createMobileCtrl.text.trim().isNotEmpty
+        ? createMobileCtrl.text.trim()
+        : (isExistingCustomer.value
+            ? (selectedParty.value?.mobile ?? '')
+            : newCustomerMobileCtrl.text.trim());
 
-    final body = {
-      "customer": {"partyId": partyId},
+    final body = <String, dynamic>{
+      "customer": customerObj,
       "siteName": createSiteNameCtrl.text.trim(),
       "date": formattedDate,
-      "mobile": createMobileCtrl.text.trim(),
-      "notes": createNotesCtrl.text.trim(),
+      "mobile": mobileValue,
     };
+
+    if (createNotesCtrl.text.trim().isNotEmpty) {
+      body["notes"] = createNotesCtrl.text.trim();
+    }
 
     try {
       final response = await _api.call(
@@ -250,9 +459,13 @@ class SitesController extends GetxController {
     createSiteNameCtrl.clear();
     createMobileCtrl.clear();
     createNotesCtrl.clear();
-    selectedPartyId.value = null;
-    selectedPartyName.value = null;
+    newCustomerNameCtrl.clear();
+    newCustomerCompanyCtrl.clear();
+    newCustomerMobileCtrl.clear();
+    selectedParty.value = null;
     selectedDate.value = null;
+    isExistingCustomer.value = true;
+    partySearchQuery.value = '';
   }
 
   // ── Edit Site Basic Info ───────────────────────────────────────────────────
@@ -282,7 +495,6 @@ class SitesController extends GetxController {
       editEventDays.add(editDate.value!);
     }
 
-    // Time parsing if present
     if (site.programStartTime != null && site.programStartTime!.isNotEmpty) {
       editStartTime.value = _parseTimeOfDay(site.programStartTime!);
     } else {
@@ -311,8 +523,16 @@ class SitesController extends GetxController {
         ? editEventDays.map((d) => _formatDate(d)).toList()
         : [dateStr];
 
-    final body = <String, dynamic>{"date": dateStr, "eventDays": eventDaysStrs};
+    final body = <String, dynamic>{
+      "siteName": editSiteNameCtrl.text.trim(),
+      "date": dateStr,
+      "eventDays": eventDaysStrs,
+      "mobile": editMobileCtrl.text.trim(),
+    };
 
+    if (editNotesCtrl.text.trim().isNotEmpty) {
+      body["notes"] = editNotesCtrl.text.trim();
+    }
     if (editStartTime.value != null) {
       body["programStartTime"] = _formatTimeOfDay(editStartTime.value!);
     }
@@ -368,5 +588,56 @@ class SitesController extends GetxController {
       }
     } catch (_) {}
     return null;
+  }
+
+  // ── Contact Picker ─────────────────────────────────────────────────────────
+  Future<void> pickContactPhone(TextEditingController targetCtrl) async {
+    try {
+      final contact = await _contactPicker.selectContact();
+      if (contact != null &&
+          contact.phoneNumbers != null &&
+          contact.phoneNumbers!.isNotEmpty) {
+        String rawPhone = contact.phoneNumbers!.first;
+        // Clean formatting spaces, dashes, parentheses
+        String cleanPhone = rawPhone.replaceAll(RegExp(r'[^\d+]'), '');
+        targetCtrl.text = cleanPhone;
+        showToast('Selected contact: ${contact.fullName ?? cleanPhone}');
+      }
+    } catch (e) {
+      log('Error picking contact: $e');
+    }
+  }
+
+  // ── Date Filtering Handlers ────────────────────────────────────────────────
+  void setDateFilterAll() {
+    dateFilterMode.value = 'all';
+    dateFrom.value = null;
+    dateTo.value = null;
+    fetchSites(isRefresh: true);
+  }
+
+  void setDateFilterToday() {
+    final now = DateTime.now();
+    dateFilterMode.value = 'today';
+    dateFrom.value = DateTime(now.year, now.month, now.day);
+    dateTo.value = DateTime(now.year, now.month, now.day);
+    fetchSites(isRefresh: true);
+  }
+
+  Future<void> pickCustomDateRange(BuildContext context) async {
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2024),
+      lastDate: DateTime(2030),
+      initialDateRange: dateFrom.value != null && dateTo.value != null
+          ? DateTimeRange(start: dateFrom.value!, end: dateTo.value!)
+          : null,
+    );
+    if (picked != null) {
+      dateFilterMode.value = 'custom';
+      dateFrom.value = picked.start;
+      dateTo.value = picked.end;
+      fetchSites(isRefresh: true);
+    }
   }
 }

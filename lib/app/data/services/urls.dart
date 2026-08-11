@@ -15,6 +15,9 @@ const String categoriesUrl = 'api/tenant/categories';
 const String productsUrl = 'api/tenant/products';
 const String scanResolveUrl = 'api/tenant/scan/resolve';
 
+// ── Parties / Customers ──────────────────────────────────────────────────────
+const String partiesUrl = 'api/tenant/parties';
+
 // ── Sites ─────────────────────────────────────────────────────────────────────
 const String sitesUrl = 'api/tenant/sites';
 const String quickSiteUrl = 'api/tenant/sites/quick';

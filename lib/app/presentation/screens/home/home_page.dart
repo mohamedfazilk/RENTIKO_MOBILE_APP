@@ -36,8 +36,8 @@ class HomePage extends StatelessWidget {
                 case 1:
                   return const RentalsTabView();
 
-                // case 2:
-                //   return const SitesPage();
+                case 2:
+                  return const SitesPage();
                 case 0:
                 default:
                   return Column(
@@ -960,7 +960,7 @@ class _BottomNav extends StatelessWidget {
   static const _items = [
     {'icon': Icons.home_rounded, 'label': 'Home'},
     {'icon': Icons.inventory_2_outlined, 'label': 'Rentals'},
-    // {'icon': Icons.domain_rounded, 'label': 'Sites'},
+    {'icon': Icons.domain_rounded, 'label': 'Sites'},
     // {'icon': Icons.person_outline_rounded, 'label': 'Profile'},
   ];
 

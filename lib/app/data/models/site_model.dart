@@ -49,6 +49,7 @@ class SiteModel {
   final String? programTime;
   final String? programStartTime;
   final String? programEndTime;
+  final String? eventLocation;
   final String? notes;
   final String status;
   final String? stage;
@@ -68,6 +69,7 @@ class SiteModel {
     this.programTime,
     this.programStartTime,
     this.programEndTime,
+    this.eventLocation,
     this.notes,
     this.status = 'upcoming',
     this.stage,
@@ -87,40 +89,41 @@ class SiteModel {
         ? Map<String, dynamic>.from(json['site'])
         : <String, dynamic>{};
 
-    final partyData = json['party'] ?? json['customer'] ?? siteMap['customer'];
+    final partyData = json['party'] ?? json['customer'] ?? siteMap['customer'] ?? siteMap['party'];
 
     return SiteModel(
       id:
-          siteMap['siteId']?.toString() ??
-          siteMap['id']?.toString() ??
           json['id']?.toString() ??
           json['siteId']?.toString() ??
+          siteMap['siteId']?.toString() ??
+          siteMap['id']?.toString() ??
           '',
       name:
+          json['siteName']?.toString() ??
+          json['name']?.toString() ??
           siteMap['siteName']?.toString() ??
           siteMap['name']?.toString() ??
-          json['name']?.toString() ??
-          json['siteName']?.toString() ??
           'Unnamed Site',
       customer: partyData != null
           ? SiteCustomerModel.fromJson(partyData)
           : null,
       mobile: json['mobile']?.toString() ?? siteMap['mobile']?.toString(),
       date:
-          siteMap['eventDate']?.toString() ??
-          siteMap['date']?.toString() ??
+          json['date']?.toString() ??
           json['eventDate']?.toString() ??
-          json['date']?.toString(),
+          siteMap['eventDate']?.toString() ??
+          siteMap['date']?.toString(),
       eventEndDate:
+          json['eventEndDate']?.toString() ??
           siteMap['eventEndDate']?.toString() ??
-          siteMap['eventDateEnd']?.toString() ??
-          json['eventEndDate']?.toString(),
-      eventDays: parseDays(siteMap['eventDays'] ?? json['eventDays']),
+          siteMap['eventDateEnd']?.toString(),
+      eventDays: parseDays(json['eventDays'] ?? siteMap['eventDays']),
       testDate: json['testDate']?.toString(),
       testTime: json['testTime']?.toString(),
       programTime: json['programTime']?.toString(),
       programStartTime: json['programStartTime']?.toString(),
       programEndTime: json['programEndTime']?.toString(),
+      eventLocation: json['eventLocation']?.toString() ?? siteMap['eventLocation']?.toString(),
       notes: json['notes']?.toString(),
       status:
           json['status']?.toString() ?? json['stage']?.toString() ?? 'upcoming',
@@ -176,13 +179,49 @@ class SiteModel {
   }
 
   String get displayTimes {
-    if (programStartTime != null && programEndTime != null) {
-      return '$programStartTime - $programEndTime';
+    if (programStartTime != null &&
+        programStartTime!.isNotEmpty &&
+        programEndTime != null &&
+        programEndTime!.isNotEmpty) {
+      return '${_formatTime12Hr(programStartTime!)} - ${_formatTime12Hr(programEndTime!)}';
+    }
+    if (programStartTime != null && programStartTime!.isNotEmpty) {
+      return _formatTime12Hr(programStartTime!);
     }
     if (programTime != null && programTime!.isNotEmpty) {
-      return programTime!;
+      return _formatTimeRange(programTime!);
     }
     return 'Time not set';
+  }
+
+  String _formatTime12Hr(String timeStr) {
+    final clean = timeStr.trim();
+    if (clean.isEmpty) return timeStr;
+    try {
+      final parts = clean.split(':');
+      if (parts.length >= 2) {
+        int hour = int.parse(parts[0]);
+        int minute = int.parse(parts[1]);
+        final period = hour >= 12 ? 'PM' : 'AM';
+        int hour12 = hour % 12;
+        if (hour12 == 0) hour12 = 12;
+        final minuteStr = minute.toString().padLeft(2, '0');
+        return '$hour12:$minuteStr $period';
+      }
+    } catch (_) {}
+    return timeStr;
+  }
+
+  String _formatTimeRange(String timeRangeStr) {
+    if (timeRangeStr.contains('-')) {
+      final parts = timeRangeStr.split('-');
+      if (parts.length == 2) {
+        final start = _formatTime12Hr(parts[0]);
+        final end = _formatTime12Hr(parts[1]);
+        return '$start - $end';
+      }
+    }
+    return _formatTime12Hr(timeRangeStr);
   }
 
   bool get isTodayOrFuture {
