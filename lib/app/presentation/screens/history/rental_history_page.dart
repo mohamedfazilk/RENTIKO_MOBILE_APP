@@ -53,37 +53,34 @@ class RentalHistoryPage extends StatelessWidget {
             return _buildEmptyState(context);
           }
 
-          return Padding(
-            padding: EdgeInsets.only(bottom: 40.h),
-            child: ListView.builder(
-              controller: ctrl.scrollController,
-              padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 24.h),
-              itemCount: ctrl.operations.length + (ctrl.hasMore.value ? 1 : 0),
-              itemBuilder: (context, index) {
-                if (index == ctrl.operations.length) {
-                  return Padding(
-                    padding: EdgeInsets.symmetric(vertical: 20.h),
-                    child: const Center(
-                      child: CircularProgressIndicator(
-                        color: AppColors.primary,
-                        strokeWidth: 2.5,
-                      ),
+          return ListView.builder(
+            controller: ctrl.scrollController,
+            padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 80.h),
+            itemCount: ctrl.operations.length + (ctrl.hasMore.value ? 1 : 0),
+            itemBuilder: (context, index) {
+              if (index == ctrl.operations.length) {
+                return Padding(
+                  padding: EdgeInsets.symmetric(vertical: 20.h),
+                  child: const Center(
+                    child: CircularProgressIndicator(
+                      color: AppColors.primary,
+                      strokeWidth: 2.5,
                     ),
-                  );
-                }
-
-                final op = ctrl.operations[index];
-                final isFirst = index == 0;
-                final isLast =
-                    index == ctrl.operations.length - 1 && !ctrl.hasMore.value;
-
-                return _HistoryTimelineCard(
-                  operation: op,
-                  isFirst: isFirst,
-                  isLast: isLast,
+                  ),
                 );
-              },
-            ),
+              }
+
+              final op = ctrl.operations[index];
+              final isFirst = index == 0;
+              final isLast =
+                  index == ctrl.operations.length - 1 && !ctrl.hasMore.value;
+
+              return _HistoryTimelineCard(
+                operation: op,
+                isFirst: isFirst,
+                isLast: isLast,
+              );
+            },
           );
         }),
       ),
@@ -555,9 +552,9 @@ class _HistoryTimelineCard extends StatelessWidget {
                             Obx(() {
                               final isUploadingThis =
                                   Get.find<RentalHistoryController>()
-                                          .uploadingDamageReportId
-                                          .value ==
-                                      dmg.damageReportId;
+                                      .uploadingDamageReportId
+                                      .value ==
+                                  dmg.damageReportId;
                               final deletingId =
                                   Get.find<RentalHistoryController>()
                                       .deletingPhotoId
@@ -585,8 +582,9 @@ class _HistoryTimelineCard extends StatelessWidget {
                                             imgIndex,
                                           ),
                                           child: ClipRRect(
-                                            borderRadius:
-                                                BorderRadius.circular(6.r),
+                                            borderRadius: BorderRadius.circular(
+                                              6.r,
+                                            ),
                                             child: CachedNetworkImage(
                                               imageUrl: imgUrl,
                                               width: 48.w,
@@ -594,39 +592,45 @@ class _HistoryTimelineCard extends StatelessWidget {
                                               fit: BoxFit.cover,
                                               placeholder: (context, url) =>
                                                   Container(
-                                                width: 48.w,
-                                                height: 48.w,
-                                                color: const Color(
-                                                  0xFFFED7AA,
-                                                ).withValues(alpha: 0.3),
-                                                child: const Center(
-                                                  child: SizedBox(
-                                                    width: 14,
-                                                    height: 14,
-                                                    child:
-                                                        CircularProgressIndicator(
-                                                      strokeWidth: 2,
-                                                      color: Color(
+                                                    width: 48.w,
+                                                    height: 48.w,
+                                                    color: const Color(
+                                                      0xFFFED7AA,
+                                                    ).withValues(alpha: 0.3),
+                                                    child: const Center(
+                                                      child: SizedBox(
+                                                        width: 14,
+                                                        height: 14,
+                                                        child:
+                                                            CircularProgressIndicator(
+                                                              strokeWidth: 2,
+                                                              color: Color(
+                                                                0xFFEA580C,
+                                                              ),
+                                                            ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                              errorWidget:
+                                                  (
+                                                    context,
+                                                    url,
+                                                    error,
+                                                  ) => Container(
+                                                    width: 48.w,
+                                                    height: 48.w,
+                                                    color: const Color(
+                                                      0xFFFED7AA,
+                                                    ).withValues(alpha: 0.5),
+                                                    child: Icon(
+                                                      Icons
+                                                          .broken_image_outlined,
+                                                      size: 18.w,
+                                                      color: const Color(
                                                         0xFFEA580C,
                                                       ),
                                                     ),
                                                   ),
-                                                ),
-                                              ),
-                                              errorWidget:
-                                                  (context, url, error) =>
-                                                      Container(
-                                                width: 48.w,
-                                                height: 48.w,
-                                                color: const Color(
-                                                  0xFFFED7AA,
-                                                ).withValues(alpha: 0.5),
-                                                child: Icon(
-                                                  Icons.broken_image_outlined,
-                                                  size: 18.w,
-                                                  color: const Color(0xFFEA580C),
-                                                ),
-                                              ),
                                             ),
                                           ),
                                         ),
@@ -638,10 +642,10 @@ class _HistoryTimelineCard extends StatelessWidget {
                                               onTap: isDeletingThis
                                                   ? null
                                                   : () => _confirmDeletePhoto(
-                                                        context,
-                                                        dmg.damageReportId,
-                                                        ev.evidenceId,
-                                                      ),
+                                                      context,
+                                                      dmg.damageReportId,
+                                                      ev.evidenceId,
+                                                    ),
                                               child: Container(
                                                 padding: EdgeInsets.all(2.w),
                                                 decoration: const BoxDecoration(
@@ -654,9 +658,10 @@ class _HistoryTimelineCard extends StatelessWidget {
                                                         height: 10.w,
                                                         child:
                                                             const CircularProgressIndicator(
-                                                          strokeWidth: 1.5,
-                                                          color: Colors.white,
-                                                        ),
+                                                              strokeWidth: 1.5,
+                                                              color:
+                                                                  Colors.white,
+                                                            ),
                                                       )
                                                     : Icon(
                                                         Icons.close_rounded,
@@ -673,16 +678,17 @@ class _HistoryTimelineCard extends StatelessWidget {
                                     onTap: isUploadingThis
                                         ? null
                                         : () => _showAddPhotoModal(
-                                              context,
-                                              dmg.damageReportId,
-                                            ),
+                                            context,
+                                            dmg.damageReportId,
+                                          ),
                                     child: Container(
                                       width: 48.w,
                                       height: 48.w,
                                       decoration: BoxDecoration(
                                         color: Colors.white,
-                                        borderRadius:
-                                            BorderRadius.circular(6.r),
+                                        borderRadius: BorderRadius.circular(
+                                          6.r,
+                                        ),
                                         border: Border.all(
                                           color: const Color(
                                             0xFFEA580C,
@@ -697,9 +703,9 @@ class _HistoryTimelineCard extends StatelessWidget {
                                                 height: 16,
                                                 child:
                                                     CircularProgressIndicator(
-                                                  strokeWidth: 2,
-                                                  color: Color(0xFFEA580C),
-                                                ),
+                                                      strokeWidth: 2,
+                                                      color: Color(0xFFEA580C),
+                                                    ),
                                               ),
                                             )
                                           : Column(
@@ -709,8 +715,9 @@ class _HistoryTimelineCard extends StatelessWidget {
                                                 Icon(
                                                   Icons.add_a_photo_outlined,
                                                   size: 14.w,
-                                                  color:
-                                                      const Color(0xFFEA580C),
+                                                  color: const Color(
+                                                    0xFFEA580C,
+                                                  ),
                                                 ),
                                                 2.hBox,
                                                 Text(
@@ -718,8 +725,9 @@ class _HistoryTimelineCard extends StatelessWidget {
                                                   style: TextStyle(
                                                     fontSize: 7.5.sp,
                                                     fontWeight: FontWeight.w700,
-                                                    color:
-                                                        const Color(0xFFEA580C),
+                                                    color: const Color(
+                                                      0xFFEA580C,
+                                                    ),
                                                   ),
                                                 ),
                                               ],
@@ -773,10 +781,11 @@ class _HistoryTimelineCard extends StatelessWidget {
                   onTap: () {
                     Get.back();
                     if (Get.isRegistered<RentalHistoryController>()) {
-                      Get.find<RentalHistoryController>().addPhotoToDamageRecord(
-                        damageReportId,
-                        source: ImageSource.camera,
-                      );
+                      Get.find<RentalHistoryController>()
+                          .addPhotoToDamageRecord(
+                            damageReportId,
+                            source: ImageSource.camera,
+                          );
                     }
                   },
                 ),
@@ -789,10 +798,11 @@ class _HistoryTimelineCard extends StatelessWidget {
                   onTap: () {
                     Get.back();
                     if (Get.isRegistered<RentalHistoryController>()) {
-                      Get.find<RentalHistoryController>().addPhotoToDamageRecord(
-                        damageReportId,
-                        source: ImageSource.gallery,
-                      );
+                      Get.find<RentalHistoryController>()
+                          .addPhotoToDamageRecord(
+                            damageReportId,
+                            source: ImageSource.gallery,
+                          );
                     }
                   },
                 ),
@@ -816,12 +826,11 @@ class _HistoryTimelineCard extends StatelessWidget {
           'Delete Photo',
           style: TextStyle(fontSize: 15.sp, fontWeight: FontWeight.w700),
         ),
-        content: const Text('Are you sure you want to remove this damage photo?'),
+        content: const Text(
+          'Are you sure you want to remove this damage photo?',
+        ),
         actions: [
-          TextButton(
-            onPressed: () => Get.back(),
-            child: const Text('Cancel'),
-          ),
+          TextButton(onPressed: () => Get.back(), child: const Text('Cancel')),
           TextButton(
             onPressed: () {
               Get.back();
