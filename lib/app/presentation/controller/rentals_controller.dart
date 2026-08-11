@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:rentiko/core/theme/colors.dart';
-import '../../../../core/dialog/app_snackbar.dart';
 import '../../data/models/rental_model.dart';
 import '../../data/models/site_model.dart';
 import '../../data/services/api.dart';
@@ -51,13 +50,13 @@ class RentalsController extends GetxController {
       (_) => fetchRentals(isRefresh: true),
       time: const Duration(milliseconds: 400),
     );
-
-    // Watch stage filter override
-    ever(activeOverrideStageFilter, (_) => fetchRentals(isRefresh: true));
   }
 
   void clearOverrideStageFilter() {
-    activeOverrideStageFilter.value = null;
+    if (activeOverrideStageFilter.value != null) {
+      activeOverrideStageFilter.value = null;
+      fetchRentals(isRefresh: true);
+    }
   }
 
   @override

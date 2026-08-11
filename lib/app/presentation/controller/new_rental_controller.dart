@@ -212,9 +212,10 @@ class NewRentalController extends GetxController {
                     qrPayload: u['code']?.toString(),
                   ),
                 );
-              } else if (unitsList.isEmpty &&
-                  (map['unitId'] != null || subject['unitId'] != null)) {
+              } else if (unitsList.isEmpty) {
                 final uId =
+                    subject['boxUnitId']?.toString() ??
+                    map['boxUnitId']?.toString() ??
                     subject['unitId']?.toString() ??
                     map['unitId']?.toString() ??
                     '';
@@ -253,6 +254,10 @@ class NewRentalController extends GetxController {
                 isBox: kind == 'box',
                 availableStockQuantity: qty > 10 ? qty : 50,
                 qrPayload: code,
+                imageUrl:
+                    display['imageUrl']?.toString() ??
+                    map['imageUrl']?.toString() ??
+                    subject['imageUrl']?.toString(),
               );
 
               final normalizedKind = kind == 'unit_product' || kind == 'unit'
@@ -318,7 +323,12 @@ class NewRentalController extends GetxController {
         log('📦 Full Scan Response Data: ${response.data}');
         final result = ScanResultModel.fromJson(response.data);
         if (result.isValid && result.product != null) {
-          _addProduct(result.product!, unit: result.unit);
+          _addProduct(
+            result.product!,
+            unit: result.unit,
+            scanKind: result.kind,
+            isBoxScan: result.isBox,
+          );
         } else {
           showToast('This code is not a valid product or unit.', isError: true);
         }
@@ -329,7 +339,44 @@ class NewRentalController extends GetxController {
     }
   }
 
-  void _addProduct(ProductModel newProduct, {ProductUnitModel? unit}) {
+  void _addProduct(
+    ProductModel newProduct, {
+    ProductUnitModel? unit,
+    String? scanKind,
+    bool isBoxScan = false,
+  }) {
+    final isBox =
+        isBoxScan ||
+        scanKind == 'box' ||
+        scanKind == 'box_unit' ||
+        scanKind == 'boxUnit' ||
+        newProduct.isBox;
+
+    // If Box is scanned
+    if (isBox) {
+      final alreadyScanned = scannedItems.any(
+        (item) => item.product.id == newProduct.id && item.kind == 'box',
+      );
+
+      if (alreadyScanned) {
+        if (!Get.isSnackbarOpen) {
+          showToast('Box is already added.', isError: true);
+        }
+        return;
+      }
+
+      scannedItems.add(
+        ScannedItem(
+          product: newProduct,
+          initialQuantity: 1,
+          initialUnits: unit != null ? [unit] : [],
+          kind: 'box',
+        ),
+      );
+      vibrateFnSound();
+      return;
+    }
+
     // If unit is scanned, keep each unit separate in scannedItems
     if (unit != null) {
       final alreadyScanned = scannedItems.any(
@@ -359,9 +406,9 @@ class NewRentalController extends GetxController {
       return;
     }
 
-    // For bulk products / boxes
+    // For bulk products
     final existingIndex = scannedItems.indexWhere(
-      (item) => item.product.id == newProduct.id && item.kind != 'unit',
+      (item) => item.product.id == newProduct.id && item.kind == 'product',
     );
 
     final maxAvailable = newProduct.maxAvailableStock;
@@ -379,11 +426,7 @@ class NewRentalController extends GetxController {
       }
     } else {
       scannedItems.add(
-        ScannedItem(
-          product: newProduct,
-          initialQuantity: 1,
-          kind: newProduct.isBox ? 'box' : 'product',
-        ),
+        ScannedItem(product: newProduct, initialQuantity: 1, kind: 'product'),
       );
       vibrateFnSound();
     }
@@ -516,11 +559,19 @@ class NewRentalController extends GetxController {
             });
           }
         } else if (item.kind == 'box') {
+          final boxUnitId =
+              (item.units.isNotEmpty && item.units.first.id.isNotEmpty)
+              ? item.units.first.id
+              : item.product.id;
+          final boxCodeOrId =
+              (item.units.isNotEmpty && item.units.first.unitCode.isNotEmpty)
+              ? item.units.first.unitCode
+              : codeOrId;
           lines.add({
             "kind": "box",
-            "clientLineId": generateClientLineId(codeOrId),
-            "boxUnitId": item.product.id,
-            "quantity": 1,
+            "clientLineId": generateClientLineId(boxCodeOrId),
+            "boxUnitId": boxUnitId,
+            "quantity": item.quantity.value,
           });
         } else {
           // product
@@ -550,10 +601,18 @@ class NewRentalController extends GetxController {
             });
           }
         } else if (item.kind == 'box') {
+          final boxUnitId =
+              (item.units.isNotEmpty && item.units.first.id.isNotEmpty)
+              ? item.units.first.id
+              : item.product.id;
+          final boxCodeOrId =
+              (item.units.isNotEmpty && item.units.first.unitCode.isNotEmpty)
+              ? item.units.first.unitCode
+              : codeOrId;
           lines.add({
             "kind": "box",
-            "clientLineId": generateClientLineId(codeOrId),
-            "boxUnitId": item.product.id,
+            "clientLineId": generateClientLineId(boxCodeOrId),
+            "boxUnitId": boxUnitId,
             "quantity": 0,
           });
         } else {

@@ -648,14 +648,13 @@ class _VerificationItemCard extends StatelessWidget {
                       border: Border.all(color: AppColors.divider),
                     ),
                     child: Center(
-                      child: Text(
-                        verdict.item.kind == 'box'
-                            ? '📦'
-                            : (verdict.item.kind == 'unit' ||
-                                      verdict.item.kind == 'unit_product'
-                                  ? '🔌'
-                                  : '📦'),
-                        style: TextStyle(fontSize: 20.sp),
+                      child: Icon(
+                        verdict.item.kind == 'unit' ||
+                                verdict.item.kind == 'unit_product'
+                            ? Icons.sell_outlined
+                            : Icons.inventory_2_outlined,
+                        size: 20.w,
+                        color: AppColors.textCaption,
                       ),
                     ),
                   ),
@@ -674,10 +673,13 @@ class _VerificationItemCard extends StatelessWidget {
                           ),
                         ),
                         2.hBox,
-                        Row(
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 6.w,
+                          runSpacing: 4.h,
                           children: [
                             if (verdict.item.effectiveUnitCode != null &&
-                                verdict.item.effectiveUnitCode!.isNotEmpty) ...[
+                                verdict.item.effectiveUnitCode!.isNotEmpty)
                               Container(
                                 padding: EdgeInsets.symmetric(
                                   horizontal: 6.w,
@@ -699,16 +701,14 @@ class _VerificationItemCard extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                              6.wBox,
-                            ],
-                            Text(
-                              verdict.item.code,
-                              style: TextStyle(
-                                fontSize: 11.sp,
-                                color: AppColors.textMuted,
+                            if (verdict.item.code.isNotEmpty)
+                              Text(
+                                verdict.item.code,
+                                style: TextStyle(
+                                  fontSize: 11.sp,
+                                  color: AppColors.textMuted,
+                                ),
                               ),
-                            ),
-                            8.wBox,
                             Container(
                               padding: EdgeInsets.symmetric(
                                 horizontal: 6.w,

@@ -1047,11 +1047,16 @@ class _BottomNav extends StatelessWidget {
 
 // ── Select Site BottomSheet for QR Scan / Rental Creation ─────────────────────
 void _showSelectSiteBottomSheet(BuildContext context) {
-  final rentalsCtrl = Get.isRegistered<RentalsController>()
+  final bool isAlreadyRegistered = Get.isRegistered<RentalsController>();
+  final rentalsCtrl = isAlreadyRegistered
       ? Get.find<RentalsController>()
-      : Get.put(RentalsController());
+      : Get.put(
+          RentalsController()..activeOverrideStageFilter.value = 'upcoming',
+        );
 
-  rentalsCtrl.fetchRentals(isRefresh: true, overrideStageFilter: 'upcoming');
+  if (isAlreadyRegistered) {
+    rentalsCtrl.fetchRentals(isRefresh: true, overrideStageFilter: 'upcoming');
+  }
 
   Get.bottomSheet(
     isScrollControlled: true,

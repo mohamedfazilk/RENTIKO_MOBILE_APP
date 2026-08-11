@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import '../../../../core/theme/colors.dart';
 import '../../../../core/extensions/localization_extension.dart';
 import '../../../../shared/widgets/app_text.dart';
@@ -131,11 +132,36 @@ class SearchProductPage extends StatelessWidget {
                       color: AppColors.surface,
                       borderRadius: BorderRadius.circular(8.r),
                     ),
-                    child: Center(
-                      child: Text(
-                        product.emoji,
-                        style: TextStyle(fontSize: 24.sp),
-                      ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8.r),
+                      child: (product.imageUrl != null &&
+                              product.imageUrl!.trim().isNotEmpty)
+                          ? CachedNetworkImage(
+                              imageUrl: product.imageUrl!.trim(),
+                              fit: BoxFit.cover,
+                              placeholder: (context, url) => Center(
+                                child: SizedBox(
+                                  width: 16.w,
+                                  height: 16.w,
+                                  child: const CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                              ),
+                              errorWidget: (context, url, error) => Center(
+                                child: Text(
+                                  product.emoji,
+                                  style: TextStyle(fontSize: 24.sp),
+                                ),
+                              ),
+                            )
+                          : Center(
+                              child: Text(
+                                product.emoji,
+                                style: TextStyle(fontSize: 24.sp),
+                              ),
+                            ),
                     ),
                   ),
                   SizedBox(width: 12.w),

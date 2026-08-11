@@ -28,8 +28,21 @@ class ScanResultModel {
       parsedProduct = ProductModel.fromJson(
           Map<String, dynamic>.from(dataMap['unit']['product']));
     } else if (dataMap['box'] != null && dataMap['box'] is Map) {
-      parsedProduct =
-          ProductModel.fromJson(Map<String, dynamic>.from(dataMap['box']));
+      final b = Map<String, dynamic>.from(dataMap['box']);
+      if (b['product'] is Map) {
+        parsedProduct =
+            ProductModel.fromJson(Map<String, dynamic>.from(b['product']));
+      } else {
+        parsedProduct = ProductModel.fromJson(b);
+      }
+    } else if (dataMap['boxUnit'] != null && dataMap['boxUnit'] is Map) {
+      final bu = Map<String, dynamic>.from(dataMap['boxUnit']);
+      if (bu['product'] is Map) {
+        parsedProduct =
+            ProductModel.fromJson(Map<String, dynamic>.from(bu['product']));
+      } else {
+        parsedProduct = ProductModel.fromJson(bu);
+      }
     } else if (kindStr == 'product' && dataMap['id'] != null) {
       parsedProduct = ProductModel.fromJson(dataMap);
     }
@@ -48,9 +61,11 @@ class ScanResultModel {
   }
 
   bool get isProduct =>
-      (kind == 'product' || kind == 'box' || kind == 'item') && product != null;
+      (kind == 'product' || kind == 'item') && product != null;
   bool get isUnit =>
       (kind == 'unit' || kind == 'unit_product') && (unit != null || product != null);
+  bool get isBox =>
+      (kind == 'box' || kind == 'box_unit' || kind == 'boxUnit') || (product != null && product!.isBox);
   bool get isValid => product != null || unit != null;
 }
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import '../../../../../core/extensions/localization_extension.dart';
 import '../../../../../core/extensions/margin_ext.dart';
 import '../../../../../core/theme/colors.dart';
@@ -30,12 +31,20 @@ class ScannedProductCard extends StatelessWidget {
         ? item.units.first.unitCode
         : '';
     final displayCode = unitCodeStr.isNotEmpty
-        ? unitCodeStr
+        ? (item.product.productCode.isNotEmpty &&
+                  item.product.productCode != unitCodeStr
+              ? '$unitCodeStr  ${item.product.productCode}'
+              : unitCodeStr)
         : item.product.productCode;
 
     final cardKey = item.kind == 'unit' && unitCodeStr.isNotEmpty
         ? unitCodeStr
         : '${item.product.id}_$index';
+
+    final isUnit = item.kind == 'unit' || item.kind == 'unit_product';
+    final fallbackIcon = isUnit
+        ? Icons.sell_outlined
+        : Icons.inventory_2_outlined;
 
     return Dismissible(
       key: ValueKey(cardKey),
@@ -62,7 +71,7 @@ class ScannedProductCard extends StatelessWidget {
         ),
         child: Row(
           children: [
-            // Emoji Container
+            // Image / Icon Container
             Container(
               width: 48.w,
               height: 48.w,
@@ -70,11 +79,39 @@ class ScannedProductCard extends StatelessWidget {
                 color: AppColors.surface,
                 borderRadius: BorderRadius.circular(12.r),
               ),
-              child: Center(
-                child: Text(
-                  item.product.emoji,
-                  style: TextStyle(fontSize: 24.sp),
-                ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12.r),
+                child:
+                    (item.product.imageUrl != null &&
+                        item.product.imageUrl!.trim().isNotEmpty)
+                    ? CachedNetworkImage(
+                        imageUrl: item.product.imageUrl!.trim(),
+                        fit: BoxFit.cover,
+                        placeholder: (context, url) => Center(
+                          child: SizedBox(
+                            width: 16.w,
+                            height: 16.w,
+                            child: const CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                        errorWidget: (context, url, error) => Center(
+                          child: Icon(
+                            fallbackIcon,
+                            size: 22.w,
+                            color: AppColors.textCaption,
+                          ),
+                        ),
+                      )
+                    : Center(
+                        child: Icon(
+                          fallbackIcon,
+                          size: 22.w,
+                          color: AppColors.textCaption,
+                        ),
+                      ),
               ),
             ),
             12.wBox,
@@ -106,23 +143,40 @@ class ScannedProductCard extends StatelessWidget {
                         ),
                       ),
                       4.wBox,
-                      Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 5.w,
-                          vertical: 1.h,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFEFF6FF),
-                          borderRadius: BorderRadius.circular(6.r),
-                        ),
-                        child: Text(
-                          item.kind.toUpperCase(),
-                          style: TextStyle(
-                            fontSize: 9.sp,
-                            fontWeight: FontWeight.w700,
-                            color: const Color(0xFF2563EB),
-                          ),
-                        ),
+                      Builder(
+                        builder: (_) {
+                          final isBox = item.kind == 'box';
+                          final isUnit = item.kind == 'unit';
+                          final badgeBg = isBox
+                              ? const Color(0xFFF3E8FF)
+                              : (isUnit
+                                    ? const Color(0xFFEFF6FF)
+                                    : const Color(0xFFF1F5F9));
+                          final badgeFg = isBox
+                              ? const Color(0xFF7C3AED)
+                              : (isUnit
+                                    ? const Color(0xFF2563EB)
+                                    : const Color(0xFF475569));
+
+                          return Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 6.w,
+                              vertical: 2.h,
+                            ),
+                            decoration: BoxDecoration(
+                              color: badgeBg,
+                              borderRadius: BorderRadius.circular(6.r),
+                            ),
+                            child: Text(
+                              item.kind.toUpperCase(),
+                              style: TextStyle(
+                                fontSize: 9.sp,
+                                fontWeight: FontWeight.w700,
+                                color: badgeFg,
+                              ),
+                            ),
+                          );
+                        },
                       ),
                     ],
                   ),
@@ -131,101 +185,114 @@ class ScannedProductCard extends StatelessWidget {
             ),
             10.wBox,
 
-            // Controls (Quantity +/- or single item indicator)
-            if (item.kind == 'product')
-              Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(8.r),
-                ),
-                child: Row(
-                  children: [
-                    _buildActionBtn(
-                      icon: Icons.remove,
-                      color: AppColors.primary,
-                      onTap: () => ctrl.decrementQty(index),
+            // Controls (Quantity +/- or single unit/box indicator with Delete button)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (item.kind == 'product')
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(8.r),
                     ),
-                    4.wBox,
-                    SizedBox(
-                      width: 32.w,
-                      child: Obx(() {
-                        final currentQty = item.quantity.value;
-                        if (int.tryParse(txtCtrl.text) != currentQty &&
-                            txtCtrl.text.isNotEmpty) {
-                          txtCtrl.text = currentQty.toString();
-                        }
-
-                        return TextField(
-                          controller: txtCtrl,
-                          keyboardType: TextInputType.number,
-                          textAlign: TextAlign.center,
-                          onTapOutside: (_) =>
-                              FocusManager.instance.primaryFocus?.unfocus(),
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                          ],
-                          style: TextStyle(
-                            fontSize: 14.sp,
-                            fontFamily: context.fontBold,
-                            color: AppColors.textH1,
-                            fontWeight: FontWeight.w700,
-                          ),
-                          decoration: const InputDecoration(
-                            border: InputBorder.none,
-                            isDense: true,
-                            contentPadding: EdgeInsets.zero,
-                          ),
-                          onChanged: (val) {
-                            final parsed = int.tryParse(val);
-                            if (parsed != null) {
-                              final maxAvailable =
-                                  item.product.maxAvailableStock;
-                              if (parsed > maxAvailable) {
-                                txtCtrl.text = maxAvailable.toString();
-                                txtCtrl.selection = TextSelection.fromPosition(
-                                  TextPosition(offset: txtCtrl.text.length),
-                                );
-                                item.quantity.value = maxAvailable;
-                                if (!Get.isSnackbarOpen) {
-                                  showToast(
-                                    'Max Stock: Only $maxAvailable available.',
-                                    isError: true,
-                                  );
-                                }
-                              } else if (parsed >= 1) {
-                                item.quantity.value = parsed;
-                              }
+                    child: Row(
+                      children: [
+                        _buildActionBtn(
+                          icon: Icons.remove,
+                          color: AppColors.primary,
+                          onTap: () => ctrl.decrementQty(index),
+                        ),
+                        4.wBox,
+                        SizedBox(
+                          width: 32.w,
+                          child: Obx(() {
+                            final currentQty = item.quantity.value;
+                            if (int.tryParse(txtCtrl.text) != currentQty &&
+                                txtCtrl.text.isNotEmpty) {
+                              txtCtrl.text = currentQty.toString();
                             }
-                          },
-                        );
-                      }),
+
+                            return TextField(
+                              controller: txtCtrl,
+                              keyboardType: TextInputType.number,
+                              textAlign: TextAlign.center,
+                              onTapOutside: (_) =>
+                                  FocusManager.instance.primaryFocus?.unfocus(),
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                              ],
+                              style: TextStyle(
+                                fontSize: 14.sp,
+                                fontFamily: context.fontBold,
+                                color: AppColors.textH1,
+                                fontWeight: FontWeight.w700,
+                              ),
+                              decoration: const InputDecoration(
+                                border: InputBorder.none,
+                                isDense: true,
+                                contentPadding: EdgeInsets.zero,
+                              ),
+                              onChanged: (val) {
+                                final parsed = int.tryParse(val);
+                                if (parsed != null) {
+                                  final maxAvailable =
+                                      item.product.maxAvailableStock;
+                                  if (parsed > maxAvailable) {
+                                    txtCtrl.text = maxAvailable.toString();
+                                    txtCtrl
+                                        .selection = TextSelection.fromPosition(
+                                      TextPosition(offset: txtCtrl.text.length),
+                                    );
+                                    item.quantity.value = maxAvailable;
+                                    if (!Get.isSnackbarOpen) {
+                                      showToast(
+                                        'Max Stock: Only $maxAvailable available.',
+                                        isError: true,
+                                      );
+                                    }
+                                  } else if (parsed >= 1) {
+                                    item.quantity.value = parsed;
+                                  }
+                                }
+                              },
+                            );
+                          }),
+                        ),
+                        4.wBox,
+                        _buildActionBtn(
+                          icon: Icons.add,
+                          color: AppColors.primary,
+                          onTap: () => ctrl.incrementQty(index),
+                        ),
+                      ],
                     ),
-                    4.wBox,
-                    _buildActionBtn(
-                      icon: Icons.add,
-                      color: AppColors.primary,
-                      onTap: () => ctrl.incrementQty(index),
+                  )
+                else
+                  Obx(
+                    () => Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 10.w,
+                        vertical: 6.h,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(8.r),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
+                      child: Text(
+                        item.kind == 'box'
+                            ? '${item.quantity.value} Box'
+                            : '${item.quantity.value} Unit',
+                        style: TextStyle(
+                          fontSize: 11.sp,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textH2,
+                        ),
+                      ),
                     ),
-                  ],
-                ),
-              )
-            else
-              Container(
-                padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.h),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(8.r),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                ),
-                child: Text(
-                  '1 Unit',
-                  style: TextStyle(
-                    fontSize: 11.sp,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textH2,
                   ),
-                ),
-              ),
+              ],
+            ),
           ],
         ),
       ),

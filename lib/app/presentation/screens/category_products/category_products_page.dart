@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:shimmer/shimmer.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import '../../../../core/extensions/localization_extension.dart';
 import '../../../../core/extensions/margin_ext.dart';
 import '../../../../core/theme/colors.dart';
@@ -184,8 +185,36 @@ class _ProductListItem extends StatelessWidget {
               color: AppColors.surface,
               borderRadius: BorderRadius.circular(14.r),
             ),
-            child: Center(
-              child: Text(product.emoji, style: TextStyle(fontSize: 28.sp)),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14.r),
+              child: (product.imageUrl != null &&
+                      product.imageUrl!.trim().isNotEmpty)
+                  ? CachedNetworkImage(
+                      imageUrl: product.imageUrl!.trim(),
+                      fit: BoxFit.cover,
+                      placeholder: (context, url) => Center(
+                        child: SizedBox(
+                          width: 18.w,
+                          height: 18.w,
+                          child: const CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ),
+                      errorWidget: (context, url, error) => Center(
+                        child: Text(
+                          product.emoji,
+                          style: TextStyle(fontSize: 28.sp),
+                        ),
+                      ),
+                    )
+                  : Center(
+                      child: Text(
+                        product.emoji,
+                        style: TextStyle(fontSize: 28.sp),
+                      ),
+                    ),
             ),
           ),
           14.wBox,

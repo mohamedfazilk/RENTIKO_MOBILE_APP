@@ -362,9 +362,12 @@ class _HistoryTimelineCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(8.r),
                 ),
                 alignment: Alignment.center,
-                child: Text(
-                  line.kind == 'unit' ? '🔌' : (line.kind == 'box' ? '📦' : '📦'),
-                  style: TextStyle(fontSize: 14.sp),
+                child: Icon(
+                  line.kind == 'unit' || line.kind == 'unit_product'
+                      ? Icons.sell_outlined
+                      : Icons.inventory_2_outlined,
+                  size: 16.w,
+                  color: AppColors.textCaption,
                 ),
               ),
               8.wBox,

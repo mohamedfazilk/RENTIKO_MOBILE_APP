@@ -73,7 +73,7 @@ class ProductModel {
       isActive: json['isActive'] ?? true,
       isBox: json['isBox'] ?? false,
       availableStockQuantity: avail,
-      imageUrl: json['imageUrl'],
+      imageUrl: json['imageUrl']?.toString(),
       qrPayload: json['qrPayload'],
       category: json['category'] != null && json['category'] is Map
           ? ProductCategory.fromJson(Map<String, dynamic>.from(json['category']))

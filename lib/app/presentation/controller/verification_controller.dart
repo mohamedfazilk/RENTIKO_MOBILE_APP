@@ -243,13 +243,17 @@ class VerificationController extends GetxController {
           : const Uuid().v4();
 
       if (v.result.value == VerdictResult.ok) {
-        lines.add({
+        final lineMap = <String, dynamic>{
           'kind': kindStr,
           'clientLineId': 'card-$kindStr-$sanitizedId-okay',
           idKey: sanitizedId,
           'quantity': totalQty,
           'verdict': 'okay',
-        });
+        };
+        if (kindStr == 'box') {
+          lineMap['contentExceptions'] = [];
+        }
+        lines.add(lineMap);
       } else if (v.result.value == VerdictResult.damaged) {
         final dmgQty = v.damagedQty.value > 0 ? v.damagedQty.value : 1;
         final okQty = (totalQty - dmgQty).clamp(0, totalQty);
@@ -258,44 +262,60 @@ class VerificationController extends GetxController {
             : 'Damaged item reported during return verification';
 
         if (okQty > 0) {
-          lines.add({
+          final okLineMap = <String, dynamic>{
             'kind': kindStr,
             'clientLineId': 'card-$kindStr-$sanitizedId-okay',
             idKey: sanitizedId,
             'quantity': okQty,
             'verdict': 'okay',
-          });
+          };
+          if (kindStr == 'box') {
+            okLineMap['contentExceptions'] = [];
+          }
+          lines.add(okLineMap);
         }
 
-        lines.add({
+        final dmgLineMap = <String, dynamic>{
           'kind': kindStr,
           'clientLineId': 'card-$kindStr-$sanitizedId-damaged',
           idKey: sanitizedId,
           'quantity': dmgQty,
           'verdict': 'damaged',
           'damage': {'description': description},
-        });
+        };
+        if (kindStr == 'box') {
+          dmgLineMap['contentExceptions'] = [];
+        }
+        lines.add(dmgLineMap);
       } else if (v.result.value == VerdictResult.missing) {
         final missQty = v.missingQty.value > 0 ? v.missingQty.value : 1;
         final okQty = (totalQty - missQty).clamp(0, totalQty);
 
         if (okQty > 0) {
-          lines.add({
+          final okLineMap = <String, dynamic>{
             'kind': kindStr,
             'clientLineId': 'card-$kindStr-$sanitizedId-okay',
             idKey: sanitizedId,
             'quantity': okQty,
             'verdict': 'okay',
-          });
+          };
+          if (kindStr == 'box') {
+            okLineMap['contentExceptions'] = [];
+          }
+          lines.add(okLineMap);
         }
 
-        lines.add({
+        final missLineMap = <String, dynamic>{
           'kind': kindStr,
           'clientLineId': 'card-$kindStr-$sanitizedId-missing',
           idKey: sanitizedId,
           'quantity': missQty,
           'verdict': 'missing',
-        });
+        };
+        if (kindStr == 'box') {
+          missLineMap['contentExceptions'] = [];
+        }
+        lines.add(missLineMap);
       }
     }
 
