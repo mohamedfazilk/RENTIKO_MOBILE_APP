@@ -9,6 +9,7 @@ import '../../data/models/scan_result_model.dart';
 import '../../data/models/site_model.dart';
 import '../../data/services/api.dart';
 import '../../data/services/urls.dart';
+import 'home_controller.dart';
 import 'rentals_controller.dart';
 import 'sites_controller.dart';
 
@@ -586,6 +587,9 @@ class NewRentalController extends GetxController {
         if (Get.isRegistered<SitesController>()) {
           Get.find<SitesController>().fetchSites(isRefresh: true);
         }
+        if (Get.isRegistered<HomeController>()) {
+          Get.find<HomeController>().currentTabIndex.value = 1;
+        }
 
         Get.back(result: true);
       } else {
@@ -606,6 +610,9 @@ class NewRentalController extends GetxController {
           }
           if (Get.isRegistered<SitesController>()) {
             Get.find<SitesController>().fetchSites(isRefresh: true);
+          }
+          if (Get.isRegistered<HomeController>()) {
+            Get.find<HomeController>().currentTabIndex.value = 1;
           }
 
           Get.back(result: true);

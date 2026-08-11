@@ -1223,9 +1223,16 @@ void _showSelectSiteBottomSheet(BuildContext context) {
                     final rental = displayRentals[i];
                     final site = rental.toSiteModel();
                     return GestureDetector(
-                      onTap: () {
+                      onTap: () async {
                         Get.back();
-                        Get.toNamed(AppRoutes.newRental, arguments: site);
+                        final result = await Get.toNamed(
+                          AppRoutes.newRental,
+                          arguments: site,
+                        );
+                        if (result == true &&
+                            Get.isRegistered<HomeController>()) {
+                          Get.find<HomeController>().currentTabIndex.value = 1;
+                        }
                       },
                       child: Container(
                         padding: EdgeInsets.all(14.w),
