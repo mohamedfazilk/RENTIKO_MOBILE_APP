@@ -384,7 +384,7 @@ class NewRentalController extends GetxController {
           kind: newProduct.isBox ? 'box' : 'product',
         ),
       );
-      vibrateFn();
+      vibrateFnSound();
     }
   }
 
