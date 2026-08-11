@@ -14,6 +14,24 @@ import 'sites_controller.dart';
 enum VerdictResult { ok, damaged, missing }
 
 // ── Per-item Verdict State ─────────────────────────────────────────────────────
+// ── Box Content Verdict State ──────────────────────────────────────────────────
+class BoxContentVerdict {
+  final RentalBoxContent content;
+  final Rx<VerdictResult?> result; // null = Follows box verdict
+  final RxInt damagedQty;
+  final RxString damageDescription;
+  final RxInt missingQty;
+
+  BoxContentVerdict({required this.content})
+    : result = Rx<VerdictResult?>(null),
+      damagedQty = (content.quantity > 0 ? content.quantity : 1).obs,
+      damageDescription = ''.obs,
+      missingQty = (content.quantity > 0 ? content.quantity : 1).obs;
+
+  bool get isOverridden => result.value != null;
+}
+
+// ── Per-item Verdict State ─────────────────────────────────────────────────────
 class ItemVerdict {
   final RentalAtSiteItem item;
   final bool isIssue;
@@ -27,6 +45,8 @@ class ItemVerdict {
   final RxList<String> photoLocalPaths; // local file paths picked by user
   final RxList<String> uploadedPhotoIds; // server photoIds after upload
   final RxBool isExpanded;
+  final RxList<BoxContentVerdict> boxContentVerdicts;
+  final RxBool showContents;
 
   ItemVerdict({required this.item, this.isIssue = false, this.issue})
     : result = VerdictResult.ok.obs,
@@ -37,9 +57,33 @@ class ItemVerdict {
       missingNotes = ''.obs,
       photoLocalPaths = <String>[].obs,
       uploadedPhotoIds = <String>[].obs,
-      isExpanded = isIssue.obs;
+      isExpanded = isIssue.obs,
+      boxContentVerdicts = item.contents
+          .map((c) => BoxContentVerdict(content: c))
+          .toList()
+          .obs,
+      showContents = false.obs;
 
   int get totalQty => item.effectiveTotalQuantity;
+
+  int get overrideCount =>
+      boxContentVerdicts.where((c) => c.isOverridden).length;
+
+  String get sanitizedId {
+    final rawKind = item.kind;
+    final kindStr = rawKind == 'unit_product' ? 'unit' : rawKind;
+    if (kindStr == 'unit') {
+      final uId = (item.unitId != null && item.unitId!.isNotEmpty)
+          ? item.unitId!
+          : (item.units.isNotEmpty ? item.units.first.id : '');
+      return uId.isNotEmpty ? uId : item.productId;
+    } else if (kindStr == 'box') {
+      return (item.boxUnitId != null && item.boxUnitId!.isNotEmpty)
+          ? item.boxUnitId!
+          : (item.boxes.isNotEmpty ? item.boxes.first.id : item.productId);
+    }
+    return item.productId;
+  }
 }
 
 // ── Verification Controller ────────────────────────────────────────────────────
@@ -159,17 +203,23 @@ class VerificationController extends GetxController {
   }
 
   // ── Photo Management ─────────────────────────────────────────────────────
-  void addPhotoPath(int index, String path) {
-    final v = verdicts[index];
-    if (v.photoLocalPaths.length < 5) {
-      v.photoLocalPaths.add(path);
-    } else {
-      showToast('Maximum 5 photos per item', isError: true);
+  void addPhotoPath(int index, String path, {bool isIssue = false}) {
+    final list = isIssue ? issueVerdicts : verdicts;
+    if (index >= 0 && index < list.length) {
+      final v = list[index];
+      if (v.photoLocalPaths.length < 5) {
+        v.photoLocalPaths.add(path);
+      } else {
+        showToast('Maximum 5 photos per item', isError: true);
+      }
     }
   }
 
-  void removePhoto(int index, int photoIdx) {
-    verdicts[index].photoLocalPaths.removeAt(photoIdx);
+  void removePhoto(int index, int photoIdx, {bool isIssue = false}) {
+    final list = isIssue ? issueVerdicts : verdicts;
+    if (index >= 0 && index < list.length) {
+      list[index].photoLocalPaths.removeAt(photoIdx);
+    }
   }
 
   // ── Upload a Single Photo in Background ──────────────────────────────────
@@ -228,9 +278,11 @@ class VerificationController extends GetxController {
         targetId = uId.isNotEmpty ? uId : v.item.productId;
         idKey = 'unitId';
       } else if (kindStr == 'box') {
-        final bId = v.item.boxes.isNotEmpty
-            ? v.item.boxes.first.id
-            : v.item.productId;
+        final bId = (v.item.boxUnitId != null && v.item.boxUnitId!.isNotEmpty)
+            ? v.item.boxUnitId!
+            : (v.item.boxes.isNotEmpty
+                  ? v.item.boxes.first.id
+                  : v.item.productId);
         targetId = bId;
         idKey = 'boxUnitId';
       } else {
@@ -242,6 +294,38 @@ class VerificationController extends GetxController {
           ? targetId
           : const Uuid().v4();
 
+      final contentExceptions = <Map<String, dynamic>>[];
+      if (kindStr == 'box' && v.boxContentVerdicts.isNotEmpty) {
+        for (final cv in v.boxContentVerdicts) {
+          if (cv.result.value != null) {
+            final String cvVerdictStr;
+            switch (cv.result.value!) {
+              case VerdictResult.ok:
+                cvVerdictStr = 'okay';
+                break;
+              case VerdictResult.damaged:
+                cvVerdictStr = 'damaged';
+                break;
+              case VerdictResult.missing:
+                cvVerdictStr = 'missing';
+                break;
+            }
+            final exceptionMap = <String, dynamic>{
+              'boxContentId': cv.content.boxContentId,
+              'verdict': cvVerdictStr,
+              'quantity': cv.content.quantity,
+            };
+            if (cv.result.value == VerdictResult.damaged &&
+                cv.damageDescription.value.trim().isNotEmpty) {
+              exceptionMap['damage'] = {
+                'description': cv.damageDescription.value.trim(),
+              };
+            }
+            contentExceptions.add(exceptionMap);
+          }
+        }
+      }
+
       if (v.result.value == VerdictResult.ok) {
         final lineMap = <String, dynamic>{
           'kind': kindStr,
@@ -251,7 +335,7 @@ class VerificationController extends GetxController {
           'verdict': 'okay',
         };
         if (kindStr == 'box') {
-          lineMap['contentExceptions'] = [];
+          lineMap['contentExceptions'] = contentExceptions;
         }
         lines.add(lineMap);
       } else if (v.result.value == VerdictResult.damaged) {
@@ -270,7 +354,7 @@ class VerificationController extends GetxController {
             'verdict': 'okay',
           };
           if (kindStr == 'box') {
-            okLineMap['contentExceptions'] = [];
+            okLineMap['contentExceptions'] = contentExceptions;
           }
           lines.add(okLineMap);
         }
@@ -284,7 +368,7 @@ class VerificationController extends GetxController {
           'damage': {'description': description},
         };
         if (kindStr == 'box') {
-          dmgLineMap['contentExceptions'] = [];
+          dmgLineMap['contentExceptions'] = contentExceptions;
         }
         lines.add(dmgLineMap);
       } else if (v.result.value == VerdictResult.missing) {
@@ -300,7 +384,7 @@ class VerificationController extends GetxController {
             'verdict': 'okay',
           };
           if (kindStr == 'box') {
-            okLineMap['contentExceptions'] = [];
+            okLineMap['contentExceptions'] = contentExceptions;
           }
           lines.add(okLineMap);
         }
@@ -313,7 +397,7 @@ class VerificationController extends GetxController {
           'verdict': 'missing',
         };
         if (kindStr == 'box') {
-          missLineMap['contentExceptions'] = [];
+          missLineMap['contentExceptions'] = contentExceptions;
         }
         lines.add(missLineMap);
       }
@@ -329,23 +413,51 @@ class VerificationController extends GetxController {
 
     final allVerdicts = [...verdicts, ...issueVerdicts];
     for (final res in results) {
-      if (res is Map &&
-          res['kind'] == 'accepted' &&
-          res['damageReportId'] != null) {
-        final damageReportId = res['damageReportId'].toString();
+      if (res is Map && res['kind'] == 'accepted') {
+        final valMap = res['value'] is Map ? res['value'] as Map : null;
+        final damageReportId =
+            (res['damageReportId'] ??
+                    valMap?['damageReportId'] ??
+                    valMap?['damage']?['damageReportId'])
+                ?.toString();
 
-        // Match verdict
-        final matchingVerdict = allVerdicts.firstWhereOrNull(
-          (v) => v.photoLocalPaths.isNotEmpty,
-        );
+        if (damageReportId != null && damageReportId.isNotEmpty) {
+          final clientLineId = res['clientLineId']?.toString() ?? '';
 
-        if (matchingVerdict != null &&
-            matchingVerdict.photoLocalPaths.isNotEmpty) {
-          for (final path in matchingVerdict.photoLocalPaths) {
-            await uploadDamagePhoto(
-              damageRecordId: damageReportId,
-              filePath: path,
+          ItemVerdict? matchingVerdict;
+          if (clientLineId.isNotEmpty) {
+            matchingVerdict = allVerdicts.firstWhereOrNull(
+              (v) =>
+                  clientLineId.contains(v.sanitizedId) &&
+                  v.photoLocalPaths.isNotEmpty,
             );
+          }
+          matchingVerdict ??= allVerdicts.firstWhereOrNull(
+            (v) => v.photoLocalPaths.isNotEmpty,
+          );
+
+          if (matchingVerdict != null &&
+              matchingVerdict.photoLocalPaths.isNotEmpty) {
+            final pathsToUpload = List<String>.from(
+              matchingVerdict.photoLocalPaths,
+            );
+            matchingVerdict.photoLocalPaths.clear();
+
+            for (final path in pathsToUpload) {
+              log(
+                '📸 Uploading damage photo ($path) for damageRecordId: $damageReportId',
+              );
+              final uploadedId = await uploadDamagePhoto(
+                damageRecordId: damageReportId,
+                filePath: path,
+              );
+              if (uploadedId != null) {
+                matchingVerdict.uploadedPhotoIds.add(uploadedId);
+                log('✅ Damage photo uploaded. Evidence ID: $uploadedId');
+              } else {
+                log('⚠️ Damage photo upload failed for path: $path');
+              }
+            }
           }
         }
       }

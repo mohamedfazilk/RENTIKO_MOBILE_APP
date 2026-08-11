@@ -1,6 +1,9 @@
 import 'dart:developer';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:uuid/uuid.dart';
+import '../../../core/dialog/app_snackbar.dart';
 import '../../data/models/rental_history_model.dart';
 import '../../data/services/api.dart';
 import '../../data/services/urls.dart';
@@ -19,6 +22,9 @@ class RentalHistoryController extends GetxController {
   final RxBool isLoading = true.obs;
   final RxBool isLoadingMore = false.obs;
   final RxBool hasMore = false.obs;
+  final RxBool isUploadingPhoto = false.obs;
+  final Rx<String?> uploadingDamageReportId = Rx<String?>(null);
+  final Rx<String?> deletingPhotoId = Rx<String?>(null);
   final Rx<String?> nextCursor = Rx<String?>(null);
 
   @override
@@ -82,8 +88,11 @@ class RentalHistoryController extends GetxController {
         final items = data['items'];
         if (items is List) {
           final parsed = items
-              .map((e) => RentalHistoryOperation.fromJson(
-                  Map<String, dynamic>.from(e as Map)))
+              .map(
+                (e) => RentalHistoryOperation.fromJson(
+                  Map<String, dynamic>.from(e as Map),
+                ),
+              )
               .toList();
           operations.addAll(parsed);
         }
@@ -111,5 +120,66 @@ class RentalHistoryController extends GetxController {
   @override
   Future<void> refresh() async {
     await fetchHistory(isRefresh: true);
+  }
+
+  Future<void> addPhotoToDamageRecord(
+    String damageReportId, {
+    ImageSource source = ImageSource.gallery,
+  }) async {
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(source: source, imageQuality: 80);
+      if (picked == null) return;
+
+      isUploadingPhoto.value = true;
+      uploadingDamageReportId.value = damageReportId;
+      final clientEvidenceId = const Uuid().v4();
+
+      final response = await _api.uploadMultipart(
+        endPoint: damageRecordPhotosUrl(siteId, damageReportId),
+        filePath: picked.path,
+        clientEvidenceId: clientEvidenceId,
+      );
+
+      if (response.success) {
+        showToast('Damage photo uploaded successfully!');
+        await refresh();
+      } else {
+        showToast(
+          response.message.isNotEmpty
+              ? response.message
+              : 'Failed to upload photo',
+          isError: true,
+        );
+      }
+    } catch (e) {
+      log('Error uploading damage photo: $e');
+      showToast('Error uploading photo', isError: true);
+    } finally {
+      isUploadingPhoto.value = false;
+      uploadingDamageReportId.value = null;
+    }
+  }
+
+  Future<void> deleteDamagePhoto(String damageReportId, String photoId) async {
+    if (photoId.isEmpty) return;
+    deletingPhotoId.value = photoId;
+    try {
+      final response = await _api.call(
+        endPoint: removeDamagePhotoUrl(siteId, damageReportId, photoId),
+        method: Method.delete,
+        isShowToast: true,
+      );
+
+      if (response.success) {
+        showToast('Photo removed successfully!');
+        await refresh();
+      }
+    } catch (e) {
+      log('Error deleting damage photo: $e');
+      showToast('Failed to delete photo', isError: true);
+    } finally {
+      deletingPhotoId.value = null;
+    }
   }
 }

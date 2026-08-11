@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart' hide Response;
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import '../../../core/storage/shared_pref.dart';
 import '../../../core/dialog/app_snackbar.dart';
 import 'urls.dart';
@@ -127,7 +128,19 @@ class Api {
 
       final file = File(filePath);
       if (await file.exists()) {
-        request.files.add(await http.MultipartFile.fromPath('file', filePath));
+        final ext = filePath.split('.').last.toLowerCase();
+        String mimeType = 'image/jpeg';
+        if (ext == 'png') mimeType = 'image/png';
+        if (ext == 'webp') mimeType = 'image/webp';
+        final parts = mimeType.split('/');
+
+        request.files.add(
+          await http.MultipartFile.fromPath(
+            'file',
+            filePath,
+            contentType: MediaType(parts[0], parts[1]),
+          ),
+        );
       } else {
         log('⚠️ File does not exist: $filePath');
         return ApiResponse(

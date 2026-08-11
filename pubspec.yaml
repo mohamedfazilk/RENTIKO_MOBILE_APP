@@ -30,6 +30,7 @@ dependencies:
   audioplayers: ^6.1.0
   cached_network_image: ^3.4.1
   flutter_native_contact_picker: ^0.0.11
+  http_parser: ^4.1.2
 
 dev_dependencies:
   flutter_test:

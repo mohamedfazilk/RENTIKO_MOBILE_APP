@@ -1,8 +1,10 @@
 import 'dart:io';
+import 'dart:developer';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:rentiko/app/data/models/rental_workspace_model.dart';
 import 'package:rentiko/core/dialog/app_snackbar.dart';
 import 'package:rentiko/core/extensions/localization_extension.dart';
@@ -739,16 +741,16 @@ class _VerificationItemCard extends StatelessWidget {
                               color: const Color(0xFFC2410C),
                             ),
                           ),
-                          if (verdict.issue?.damageDescription != null &&
-                              verdict.issue!.damageDescription!
-                                  .trim()
-                                  .isNotEmpty) ...[
+                          if (verdict.issue != null &&
+                              ((verdict.issue!.damageDescription != null &&
+                                      verdict.issue!.damageDescription!
+                                          .trim()
+                                          .isNotEmpty) ||
+                                  verdict.issue!.damageEvidence.isNotEmpty)) ...[
                             4.hBox,
                             Container(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 8.w,
-                                vertical: 4.h,
-                              ),
+                              width: double.infinity,
+                              padding: EdgeInsets.all(8.w),
                               decoration: BoxDecoration(
                                 color: const Color(0xFFFFF7ED),
                                 borderRadius: BorderRadius.circular(6.r),
@@ -756,27 +758,119 @@ class _VerificationItemCard extends StatelessWidget {
                                   color: const Color(0xFFFFEDD5),
                                 ),
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Icon(
-                                    Icons.info_outline_rounded,
-                                    size: 12.sp,
-                                    color: const Color(0xFFC2410C),
-                                  ),
-                                  4.wBox,
-                                  Expanded(
-                                    child: Text(
-                                      verdict.issue!.damageDescription!.trim(),
-                                      style: TextStyle(
-                                        fontSize: 10.5.sp,
-                                        color: const Color(0xFF9A3412),
-                                        fontFamily: context.fontRegular,
-                                      ),
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
+                                  if (verdict.issue!.damageDescription != null &&
+                                      verdict.issue!.damageDescription!
+                                          .trim()
+                                          .isNotEmpty) ...[
+                                    Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Icon(
+                                          Icons.info_outline_rounded,
+                                          size: 12.sp,
+                                          color: const Color(0xFFC2410C),
+                                        ),
+                                        4.wBox,
+                                        Expanded(
+                                          child: Text(
+                                            verdict.issue!.damageDescription!
+                                                .trim(),
+                                            style: TextStyle(
+                                              fontSize: 10.5.sp,
+                                              color: const Color(0xFF9A3412),
+                                              fontFamily: context.fontRegular,
+                                            ),
+                                            maxLines: 3,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                  ),
+                                  ],
+                                  if (verdict.issue!.damageEvidence.isNotEmpty) ...[
+                                    4.hBox,
+                                    Text(
+                                      '${verdict.issue!.damageEvidence.length} damage photo${verdict.issue!.damageEvidence.length != 1 ? 's' : ''} recorded',
+                                      style: TextStyle(
+                                        fontSize: 9.5.sp,
+                                        fontWeight: FontWeight.w600,
+                                        color: const Color(0xFFEA580C),
+                                      ),
+                                    ),
+                                    6.hBox,
+                                    Wrap(
+                                      spacing: 6.w,
+                                      runSpacing: 6.h,
+                                      children: List.generate(
+                                        verdict.issue!.damageEvidence.length,
+                                        (imgIndex) {
+                                          final imgUrl =
+                                              verdict.issue!.damageEvidence[
+                                                  imgIndex];
+                                          return GestureDetector(
+                                            onTap: () => _openImageViewer(
+                                              context,
+                                              verdict.issue!.damageEvidence,
+                                              imgIndex,
+                                            ),
+                                            child: ClipRRect(
+                                              borderRadius:
+                                                  BorderRadius.circular(6.r),
+                                              child: CachedNetworkImage(
+                                                imageUrl: imgUrl,
+                                                width: 48.w,
+                                                height: 48.w,
+                                                fit: BoxFit.cover,
+                                                placeholder:
+                                                    (context, url) =>
+                                                        Container(
+                                                  width: 48.w,
+                                                  height: 48.w,
+                                                  color: const Color(
+                                                    0xFFFED7AA,
+                                                  ).withValues(alpha: 0.3),
+                                                  child: const Center(
+                                                    child: SizedBox(
+                                                      width: 14,
+                                                      height: 14,
+                                                      child:
+                                                          CircularProgressIndicator(
+                                                        strokeWidth: 2,
+                                                        color: Color(
+                                                          0xFFEA580C,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                                errorWidget:
+                                                    (context, url, error) =>
+                                                        Container(
+                                                  width: 48.w,
+                                                  height: 48.w,
+                                                  color: const Color(
+                                                    0xFFFED7AA,
+                                                  ).withValues(alpha: 0.5),
+                                                  child: Icon(
+                                                    Icons
+                                                        .broken_image_outlined,
+                                                    size: 18.w,
+                                                    color: const Color(
+                                                      0xFFEA580C,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),
@@ -836,6 +930,71 @@ class _VerificationItemCard extends StatelessWidget {
               ),
             ),
 
+            // ── Box Contents Accordion / Toggle ─────────────────────────────
+            if (verdict.item.contents.isNotEmpty) ...[
+              const Divider(height: 1, color: Color(0xFFF1F5F9)),
+              InkWell(
+                onTap: () => verdict.showContents.toggle(),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 14.w,
+                    vertical: 10.h,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        verdict.showContents.value
+                            ? Icons.keyboard_arrow_down_rounded
+                            : Icons.keyboard_arrow_right_rounded,
+                        size: 20.sp,
+                        color: const Color(0xFF2563EB),
+                      ),
+                      4.wBox,
+                      Text(
+                        'Contents (${verdict.item.contents.length})',
+                        style: TextStyle(
+                          fontSize: 12.sp,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF2563EB),
+                        ),
+                      ),
+                      const Spacer(),
+                      if (verdict.overrideCount > 0)
+                        Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 8.w,
+                            vertical: 2.h,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF2F2),
+                            borderRadius: BorderRadius.circular(10.r),
+                            border: Border.all(color: const Color(0xFFFCA5A5)),
+                          ),
+                          child: Text(
+                            '${verdict.overrideCount} override${verdict.overrideCount != 1 ? 's' : ''}',
+                            style: TextStyle(
+                              fontSize: 10.sp,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFFDC2626),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              if (verdict.showContents.value)
+                Container(
+                  color: const Color(0xFFF8FAFC),
+                  padding: EdgeInsets.fromLTRB(12.w, 4.h, 12.w, 10.h),
+                  child: Column(
+                    children: verdict.boxContentVerdicts.map((cv) {
+                      return _buildBoxContentCard(context, cv);
+                    }).toList(),
+                  ),
+                ),
+            ],
+
             // ── Expanded Form (Recovered / Damaged / Missing Details) ─────
             if (isExpanded) ...[
               const Divider(height: 1, color: Color(0xFFF1F5F9)),
@@ -847,6 +1006,215 @@ class _VerificationItemCard extends StatelessWidget {
                     : (result == VerdictResult.damaged
                           ? _buildDamagedForm(context)
                           : _buildMissingForm(context)),
+              ),
+            ],
+          ],
+        ),
+      );
+    });
+  }
+
+  Widget _buildBoxContentCard(BuildContext context, BoxContentVerdict cv) {
+    return Obx(() {
+      final currentRes = cv.result.value;
+      return Container(
+        margin: EdgeInsets.only(bottom: 8.h),
+        padding: EdgeInsets.all(10.w),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(8.r),
+          border: Border.all(
+            color: currentRes != null
+                ? const Color(0xFF93C5FD)
+                : const Color(0xFFE2E8F0),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        cv.content.name,
+                        style: TextStyle(
+                          fontSize: 11.5.sp,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textH1,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      2.hBox,
+                      Row(
+                        children: [
+                          if (cv.content.unitCode != null &&
+                              cv.content.unitCode!.isNotEmpty) ...[
+                            Container(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 4.w,
+                                vertical: 1.h,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF1F5F9),
+                                borderRadius: BorderRadius.circular(4.r),
+                                border: Border.all(
+                                  color: const Color(0xFFE2E8F0),
+                                ),
+                              ),
+                              child: Text(
+                                cv.content.unitCode!,
+                                style: TextStyle(
+                                  fontSize: 9.sp,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textH2,
+                                ),
+                              ),
+                            ),
+                            4.wBox,
+                          ],
+                          Text(
+                            'Qty: ${cv.content.quantity}',
+                            style: TextStyle(
+                              fontSize: 10.sp,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                if (currentRes != null)
+                  InkWell(
+                    onTap: () => cv.result.value = null,
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 4.w,
+                        vertical: 2.h,
+                      ),
+                      child: Text(
+                        'Clear override',
+                        style: TextStyle(
+                          fontSize: 10.5.sp,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF2563EB),
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  Text(
+                    'Follows box',
+                    style: TextStyle(
+                      fontSize: 10.sp,
+                      color: AppColors.textCaption,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+              ],
+            ),
+            8.hBox,
+            Row(
+              children: [
+                _MiniVerdictBtn(
+                  label: 'OK',
+                  icon: Icons.check_circle_outline_rounded,
+                  isSelected: currentRes == VerdictResult.ok,
+                  bgColor: const Color(0xFFDCFCE7),
+                  fgColor: const Color(0xFF15803D),
+                  onTap: () => cv.result.value = VerdictResult.ok,
+                ),
+                6.wBox,
+                _MiniVerdictBtn(
+                  label: 'Dmg',
+                  icon: Icons.warning_amber_rounded,
+                  isSelected: currentRes == VerdictResult.damaged,
+                  bgColor: const Color(0xFFFEF3C7),
+                  fgColor: const Color(0xFFB45309),
+                  onTap: () => cv.result.value = VerdictResult.damaged,
+                ),
+                6.wBox,
+                _MiniVerdictBtn(
+                  label: 'Miss',
+                  icon: Icons.cancel_outlined,
+                  isSelected: currentRes == VerdictResult.missing,
+                  bgColor: const Color(0xFFFEE2E2),
+                  fgColor: const Color(0xFFB91C1C),
+                  onTap: () => cv.result.value = VerdictResult.missing,
+                ),
+              ],
+            ),
+            if (currentRes == VerdictResult.damaged) ...[
+              8.hBox,
+              Row(
+                children: [
+                  AppText(
+                    'Quantity',
+                    size: 11,
+                    color: AppColors.textH2,
+                    weight: FontWeight.w600,
+                  ),
+                  const Spacer(),
+                  _QtyCounter(
+                    value: cv.damagedQty,
+                    maxVal: cv.content.quantity,
+                  ),
+                ],
+              ),
+              6.hBox,
+              TextField(
+                onChanged: (val) => cv.damageDescription.value = val,
+                maxLines: 2,
+                style: TextStyle(fontSize: 12.sp),
+                onTapOutside: (_) =>
+                    FocusManager.instance.primaryFocus?.unfocus(),
+                decoration: InputDecoration(
+                  hintText: 'Describe the damage...',
+                  hintStyle: TextStyle(
+                    fontSize: 12.sp,
+                    color: AppColors.textCaption,
+                  ),
+                  filled: true,
+                  fillColor: const Color(0xFFF8FAFC),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8.r),
+                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8.r),
+                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8.r),
+                    borderSide: const BorderSide(color: Color(0xFF2563EB)),
+                  ),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 10.w,
+                    vertical: 8.h,
+                  ),
+                ),
+              ),
+            ],
+            if (currentRes == VerdictResult.missing) ...[
+              8.hBox,
+              Row(
+                children: [
+                  AppText(
+                    'Quantity',
+                    size: 11,
+                    color: AppColors.textH2,
+                    weight: FontWeight.w600,
+                  ),
+                  const Spacer(),
+                  _QtyCounter(
+                    value: cv.missingQty,
+                    maxVal: cv.content.quantity,
+                  ),
+                ],
               ),
             ],
           ],
@@ -1020,7 +1388,11 @@ class _VerificationItemCard extends StatelessWidget {
                           top: 2.h,
                           right: 2.w,
                           child: InkWell(
-                            onTap: () => ctrl.removePhoto(index, pIdx),
+                            onTap: () => ctrl.removePhoto(
+                              index,
+                              pIdx,
+                              isIssue: isIssueCard,
+                            ),
                             child: Container(
                               padding: EdgeInsets.all(2.w),
                               decoration: const BoxDecoration(
@@ -1139,18 +1511,16 @@ class _VerificationItemCard extends StatelessWidget {
 
   void _captureFromCamera() async {
     try {
-      // Using image_picker package
       final ImagePicker picker = ImagePicker();
       final XFile? image = await picker.pickImage(
         source: ImageSource.camera,
-        maxWidth: 1200,
-        maxHeight: 1200,
-        imageQuality: 85,
+        imageQuality: 80,
       );
       if (image != null) {
-        ctrl.addPhotoPath(index, image.path);
+        ctrl.addPhotoPath(index, image.path, isIssue: isIssueCard);
       }
     } catch (e) {
+      log('Error capturing photo from camera: $e');
       showToast('Failed to capture photo', isError: true);
     }
   }
@@ -1160,15 +1530,14 @@ class _VerificationItemCard extends StatelessWidget {
       final ImagePicker picker = ImagePicker();
       final XFile? image = await picker.pickImage(
         source: ImageSource.gallery,
-        maxWidth: 1200,
-        maxHeight: 1200,
-        imageQuality: 85,
+        imageQuality: 80,
       );
       if (image != null) {
-        ctrl.addPhotoPath(index, image.path);
+        ctrl.addPhotoPath(index, image.path, isIssue: isIssueCard);
       }
     } catch (e) {
-      showToast('Failed to pick photo', isError: true);
+      log('Error picking photo from gallery: $e');
+      showToast('Failed to pick photo from gallery', isError: true);
     }
   }
 
@@ -1303,4 +1672,152 @@ class _QtyCounter extends StatelessWidget {
       ),
     );
   }
+}
+
+class _MiniVerdictBtn extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool isSelected;
+  final Color bgColor;
+  final Color fgColor;
+  final VoidCallback onTap;
+
+  const _MiniVerdictBtn({
+    required this.label,
+    required this.icon,
+    required this.isSelected,
+    required this.bgColor,
+    required this.fgColor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          padding: EdgeInsets.symmetric(vertical: 5.h),
+          decoration: BoxDecoration(
+            color: isSelected ? bgColor : const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(6.r),
+            border: Border.all(
+              color: isSelected ? fgColor : const Color(0xFFE2E8F0),
+              width: isSelected ? 1.2 : 0.8,
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 11.sp,
+                color: isSelected ? fgColor : AppColors.textCaption,
+              ),
+              3.wBox,
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 10.sp,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                  color: isSelected ? fgColor : AppColors.textCaption,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+void _openImageViewer(
+  BuildContext context,
+  List<String> images,
+  int initialIndex,
+) {
+  showDialog(
+    context: context,
+    builder: (ctx) {
+      final pageController = PageController(initialPage: initialIndex);
+      final currentIdx = initialIndex.obs;
+
+      return Dialog(
+        backgroundColor: Colors.black.withValues(alpha: 0.95),
+        insetPadding: EdgeInsets.zero,
+        child: Stack(
+          children: [
+            PageView.builder(
+              controller: pageController,
+              itemCount: images.length,
+              onPageChanged: (idx) => currentIdx.value = idx,
+              itemBuilder: (context, index) {
+                return InteractiveViewer(
+                  minScale: 0.5,
+                  maxScale: 4.0,
+                  child: Center(
+                    child: CachedNetworkImage(
+                      imageUrl: images[index],
+                      fit: BoxFit.contain,
+                      placeholder: (context, url) => const Center(
+                        child: CircularProgressIndicator(color: Colors.white),
+                      ),
+                      errorWidget: (context, url, error) => const Center(
+                        child: Icon(
+                          Icons.broken_image_outlined,
+                          color: Colors.white,
+                          size: 48,
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+            Positioned(
+              top: 40.h,
+              right: 16.w,
+              child: IconButton(
+                icon: const Icon(
+                  Icons.close_rounded,
+                  color: Colors.white,
+                  size: 28,
+                ),
+                onPressed: () => Navigator.of(ctx).pop(),
+              ),
+            ),
+            if (images.length > 1)
+              Positioned(
+                bottom: 30.h,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: Obx(
+                    () => Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 14.w,
+                        vertical: 6.h,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.6),
+                        borderRadius: BorderRadius.circular(20.r),
+                      ),
+                      child: Text(
+                        '${currentIdx.value + 1} / ${images.length}',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 13.sp,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    },
+  );
 }

@@ -23,25 +23,50 @@ class RentalUnitItem {
 
 class RentalBoxContent {
   final String kind;
-  final String productId;
+  final String boxContentId;
+  final String? boxUnitId;
+  final String? productId;
   final String name;
   final String code;
+  final String? unitCode;
   final int quantity;
 
   RentalBoxContent({
     required this.kind,
-    required this.productId,
+    required this.boxContentId,
+    this.boxUnitId,
+    this.productId,
     required this.name,
     required this.code,
+    this.unitCode,
     this.quantity = 1,
   });
 
   factory RentalBoxContent.fromJson(Map<String, dynamic> json) {
+    final subject = json['subject'] is Map
+        ? Map<String, dynamic>.from(json['subject'])
+        : <String, dynamic>{};
+    final display = json['display'] is Map
+        ? Map<String, dynamic>.from(json['display'])
+        : <String, dynamic>{};
+
     return RentalBoxContent(
-      kind: json['kind']?.toString() ?? 'product',
-      productId: json['productId']?.toString() ?? '',
-      name: json['name']?.toString() ?? 'Unnamed Product',
-      code: json['code']?.toString() ?? '',
+      kind: subject['kind']?.toString() ?? json['kind']?.toString() ?? 'box_content',
+      boxContentId: subject['boxContentId']?.toString() ??
+          json['boxContentId']?.toString() ??
+          json['id']?.toString() ??
+          '',
+      boxUnitId: subject['boxUnitId']?.toString() ?? json['boxUnitId']?.toString(),
+      productId: subject['productId']?.toString() ?? json['productId']?.toString(),
+      name: display['productName']?.toString() ??
+          json['name']?.toString() ??
+          json['productName']?.toString() ??
+          'Content Item',
+      code: display['productCode']?.toString() ??
+          json['code']?.toString() ??
+          json['productCode']?.toString() ??
+          '',
+      unitCode: display['unitCode']?.toString() ?? json['unitCode']?.toString(),
       quantity: (json['quantity'] as num?)?.toInt() ?? 1,
     );
   }
@@ -83,23 +108,27 @@ class RentalAtSiteItem {
   final String kind; // 'product', 'unit_product', 'unit', 'box'
   final String productId;
   final String? unitId;
+  final String? boxUnitId;
   final String name;
   final String code;
   final String? unitCode;
   final int quantity;
   final List<RentalUnitItem> units;
   final List<RentalBoxItem> boxes;
+  final List<RentalBoxContent> contents;
 
   RentalAtSiteItem({
     required this.kind,
     required this.productId,
     this.unitId,
+    this.boxUnitId,
     required this.name,
     required this.code,
     this.unitCode,
     this.quantity = 1,
     this.units = const [],
     this.boxes = const [],
+    this.contents = const [],
   });
 
   factory RentalAtSiteItem.fromJson(Map<String, dynamic> json) {
@@ -120,6 +149,8 @@ class RentalAtSiteItem {
         '';
 
     final uId = subject['unitId']?.toString() ?? json['unitId']?.toString();
+    final bUnitId =
+        subject['boxUnitId']?.toString() ?? json['boxUnitId']?.toString();
     final uCode =
         display['unitCode']?.toString() ?? json['unitCode']?.toString();
 
@@ -156,12 +187,24 @@ class RentalAtSiteItem {
       return [];
     }
 
+    List<RentalBoxContent> parseContents(dynamic list) {
+      if (list is List) {
+        return list
+            .map((e) => RentalBoxContent.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
+      }
+      return [];
+    }
+
     final parsedUnits = parseUnits(json['units']);
+    final parsedBoxes = parseBoxes(json['boxes']);
+    final parsedContents = parseContents(json['contents']);
 
     return RentalAtSiteItem(
       kind: kindStr,
       productId: pId,
       unitId: uId,
+      boxUnitId: bUnitId,
       name: nameStr,
       code: codeStr,
       unitCode: uCode ?? (parsedUnits.isNotEmpty ? parsedUnits.first.code : null),
@@ -169,7 +212,8 @@ class RentalAtSiteItem {
           (json['quantity'] as num?)?.toInt() ??
           ((json['units'] as List?)?.length ?? 1),
       units: parsedUnits,
-      boxes: parseBoxes(json['boxes']),
+      boxes: parsedBoxes,
+      contents: parsedContents,
     );
   }
 
@@ -202,6 +246,8 @@ class RentalIssueItem {
   final String openedAt;
   final String issueKind; // 'damaged', 'missing'
   final String? damageDescription;
+  final String? damageReportId;
+  final List<String> damageEvidence;
 
   RentalIssueItem({
     required this.issueId,
@@ -216,6 +262,8 @@ class RentalIssueItem {
     required this.openedAt,
     required this.issueKind,
     this.damageDescription,
+    this.damageReportId,
+    this.damageEvidence = const [],
   });
 
   factory RentalIssueItem.fromJson(Map<String, dynamic> json) {
@@ -232,6 +280,21 @@ class RentalIssueItem {
     final uId = subject['unitId']?.toString() ?? json['unitId']?.toString();
     final uCode =
         display['unitCode']?.toString() ?? json['unitCode']?.toString();
+
+    final evidenceList = <String>[];
+    if (damage != null && damage['evidence'] is List) {
+      for (final e in (damage['evidence'] as List)) {
+        if (e is Map) {
+          final url = e['imageUrl']?.toString() ??
+              e['url']?.toString() ??
+              e['image']?.toString() ??
+              '';
+          if (url.isNotEmpty) evidenceList.add(url);
+        } else if (e is String && e.isNotEmpty) {
+          evidenceList.add(e);
+        }
+      }
+    }
 
     return RentalIssueItem(
       issueId: json['issueId']?.toString() ?? json['id']?.toString() ?? '',
@@ -256,6 +319,8 @@ class RentalIssueItem {
       openedAt: json['openedAt']?.toString() ?? '',
       issueKind: json['issueKind']?.toString() ?? 'damaged',
       damageDescription: damage?['description']?.toString(),
+      damageReportId: damage?['damageReportId']?.toString(),
+      damageEvidence: evidenceList,
     );
   }
 

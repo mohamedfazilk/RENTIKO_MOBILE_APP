@@ -142,25 +142,52 @@ class RentalHistoryLine {
   }
 }
 
+class DamageEvidence {
+  final String evidenceId;
+  final String imageUrl;
+
+  DamageEvidence({required this.evidenceId, required this.imageUrl});
+
+  factory DamageEvidence.fromJson(dynamic json) {
+    if (json is Map) {
+      return DamageEvidence(
+        evidenceId:
+            json['evidenceId']?.toString() ??
+            json['photoId']?.toString() ??
+            json['id']?.toString() ??
+            '',
+        imageUrl:
+            json['imageUrl']?.toString() ??
+            json['url']?.toString() ??
+            json['image']?.toString() ??
+            '',
+      );
+    }
+    return DamageEvidence(evidenceId: '', imageUrl: json?.toString() ?? '');
+  }
+}
+
 class DamageRecord {
   final String damageReportId;
   final String description;
-  final List<String> evidence;
+  final List<DamageEvidence> evidenceItems;
 
   DamageRecord({
     required this.damageReportId,
     required this.description,
-    this.evidence = const [],
+    this.evidenceItems = const [],
   });
+
+  List<String> get evidence => evidenceItems.map((e) => e.imageUrl).toList();
 
   factory DamageRecord.fromJson(Map<String, dynamic> json) {
     return DamageRecord(
       damageReportId: json['damageReportId']?.toString() ?? '',
       description: json['description']?.toString() ?? '',
-      evidence: (json['evidence'] is List)
+      evidenceItems: (json['evidence'] is List)
           ? (json['evidence'] as List)
-                .map((e) => e?.toString() ?? '')
-                .where((e) => e.isNotEmpty)
+                .map((e) => DamageEvidence.fromJson(e))
+                .where((e) => e.imageUrl.isNotEmpty)
                 .toList()
           : [],
     );

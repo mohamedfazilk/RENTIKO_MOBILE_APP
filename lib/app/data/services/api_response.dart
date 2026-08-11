@@ -16,11 +16,14 @@ class ApiResponse<T> {
   });
 
   factory ApiResponse.fromHttpResponse(http.Response response) {
-    final isSuccess =
-        response.statusCode == 200 || response.statusCode == 201;
+    final isSuccess = response.statusCode >= 200 && response.statusCode < 300;
     final rawBody = response.body;
 
     log('📥 Response [${response.statusCode}]: $rawBody');
+
+    if (response.statusCode == 204 || rawBody.trim().isEmpty) {
+      return ApiResponse(success: isSuccess, message: 'Success', data: null);
+    }
 
     try {
       final decoded = json.decode(rawBody);
@@ -47,17 +50,9 @@ class ApiResponse<T> {
         data = decoded;
       }
 
-      return ApiResponse(
-        data: data,
-        success: isSuccess,
-        message: message,
-      );
+      return ApiResponse(data: data, success: isSuccess, message: message);
     } catch (e) {
-      return ApiResponse(
-        success: isSuccess,
-        message: rawBody,
-        data: rawBody,
-      );
+      return ApiResponse(success: isSuccess, message: rawBody, data: rawBody);
     }
   }
 }
