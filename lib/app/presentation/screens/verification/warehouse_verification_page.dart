@@ -84,225 +84,290 @@ class WarehouseVerificationPage extends StatelessWidget {
         }
 
         final ws = ctrl.workspace.value!;
+        final isSubmitting = ctrl.isSubmitting.value;
 
-        return Column(
+        return Stack(
           children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 16.h),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // ── Site Info Header Card ──────────────────────────────
-                    _buildSiteHeaderCard(context, ws, ctrl),
-                    16.hBox,
+            Column(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 16.w,
+                      vertical: 16.h,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // ── Site Info Header Card ──────────────────────────────
+                        _buildSiteHeaderCard(context, ws, ctrl),
+                        16.hBox,
 
-                    // ── Summary Badges ────────────────────────────────────
-                    _buildSummaryBadges(context, ctrl),
-                    16.hBox,
+                        // ── Summary Badges ────────────────────────────────────
+                        _buildSummaryBadges(context, ctrl),
+                        16.hBox,
 
-                    // ── Info Banner ────────────────────────────────────────
-                    Container(
-                      padding: EdgeInsets.all(12.w),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEFF6FF),
-                        borderRadius: BorderRadius.circular(10.r),
-                        border: Border.all(
-                          color: const Color(0xFF2563EB).withValues(alpha: 0.2),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.info_outline_rounded,
-                            size: 18.w,
-                            color: const Color(0xFF2563EB),
-                          ),
-                          10.wBox,
-                          Expanded(
-                            child: Text(
-                              'Verify items as they arrive at the warehouse. '
-                              'Settling the last item will close the rental.',
-                              style: TextStyle(
-                                fontSize: 12.sp,
-                                color: const Color(0xFF1D4ED8),
-                                height: 1.4,
-                              ),
+                        // ── Info Banner ────────────────────────────────────────
+                        Container(
+                          padding: EdgeInsets.all(12.w),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEFF6FF),
+                            borderRadius: BorderRadius.circular(10.r),
+                            border: Border.all(
+                              color: const Color(
+                                0xFF2563EB,
+                              ).withValues(alpha: 0.2),
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                    // ── Open Issues Section ──────────────────────────────────
-                    Obx(() {
-                      if (ctrl.issueVerdicts.isEmpty)
-                        return const SizedBox.shrink();
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          10.hBox,
-                          Row(
+                          child: Row(
                             children: [
-                              Container(
+                              Icon(
+                                Icons.info_outline_rounded,
+                                size: 18.w,
+                                color: const Color(0xFF2563EB),
+                              ),
+                              10.wBox,
+                              Expanded(
+                                child: Text(
+                                  'Verify items as they arrive at the warehouse. '
+                                  'Settling the last item will close the rental.',
+                                  style: TextStyle(
+                                    fontSize: 12.sp,
+                                    color: const Color(0xFF1D4ED8),
+                                    height: 1.4,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        // ── Open Issues Section ──────────────────────────────────
+                        Obx(() {
+                          if (ctrl.issueVerdicts.isEmpty)
+                            return const SizedBox.shrink();
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              10.hBox,
+                              Row(
+                                children: [
+                                  Container(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 6.w,
+                                      vertical: 2.h,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFEFF6FF),
+                                      borderRadius: BorderRadius.circular(4.r),
+                                    ),
+                                    child: Text(
+                                      'OPEN ISSUES',
+                                      style: TextStyle(
+                                        fontSize: 10.sp,
+                                        fontWeight: FontWeight.w700,
+                                        color: const Color(0xFF2563EB),
+                                        letterSpacing: 0.5,
+                                      ),
+                                    ),
+                                  ),
+                                  6.wBox,
+                                  Container(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 7.w,
+                                      vertical: 1.h,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primary,
+                                      borderRadius: BorderRadius.circular(10.r),
+                                    ),
+                                    child: Text(
+                                      '${ctrl.issueVerdicts.length}',
+                                      style: TextStyle(
+                                        fontSize: 10.sp,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              10.hBox,
+                              ListView.separated(
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                itemCount: ctrl.issueVerdicts.length,
+                                separatorBuilder: (_, __) => 10.hBox,
+                                itemBuilder: (ctx, index) {
+                                  return _WarehouseVerificationItemCard(
+                                    verdict: ctrl.issueVerdicts[index],
+                                    index: index,
+                                    ctrl: ctrl,
+                                    isIssueCard: true,
+                                  );
+                                },
+                              ),
+                              16.hBox,
+                            ],
+                          );
+                        }),
+                        10.hBox,
+                        // ── Items Label ────────────────────────────────────────
+                        Row(
+                          children: [
+                            AppText(
+                              'IN-TRANSIT ITEMS',
+                              size: 11,
+                              color: AppColors.textCaption,
+                              weight: FontWeight.w700,
+                              family: context.fontBold,
+                              letterSpacing: 1.2,
+                            ),
+                            8.wBox,
+                            Obx(
+                              () => Container(
                                 padding: EdgeInsets.symmetric(
-                                  horizontal: 6.w,
+                                  horizontal: 8.w,
                                   vertical: 2.h,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFEFF6FF),
-                                  borderRadius: BorderRadius.circular(4.r),
-                                ),
-                                child: Text(
-                                  'OPEN ISSUES',
-                                  style: TextStyle(
-                                    fontSize: 10.sp,
-                                    fontWeight: FontWeight.w700,
-                                    color: const Color(0xFF2563EB),
-                                    letterSpacing: 0.5,
-                                  ),
-                                ),
-                              ),
-                              6.wBox,
-                              Container(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: 7.w,
-                                  vertical: 1.h,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.primary,
+                                  color: const Color(0xFF6B21A8),
                                   borderRadius: BorderRadius.circular(10.r),
                                 ),
-                                child: Text(
-                                  '${ctrl.issueVerdicts.length}',
-                                  style: TextStyle(
-                                    fontSize: 10.sp,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
-                                  ),
+                                child: AppText(
+                                  '${ctrl.verdicts.length}',
+                                  size: 10,
+                                  color: Colors.white,
+                                  weight: FontWeight.w700,
+                                  family: context.fontBold,
                                 ),
                               ),
-                            ],
-                          ),
-                          10.hBox,
-                          ListView.separated(
+                            ),
+                          ],
+                        ),
+                        12.hBox,
+
+                        // ── Item Verdicts List / Empty State ───────────────────
+                        Obx(() {
+                          if (ctrl.verdicts.isEmpty) {
+                            return Container(
+                              width: double.infinity,
+                              padding: EdgeInsets.symmetric(
+                                vertical: 32.h,
+                                horizontal: 16.w,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(16.r),
+                                border: Border.all(color: AppColors.divider),
+                              ),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Container(
+                                    padding: EdgeInsets.all(10.w),
+                                    decoration: const BoxDecoration(
+                                      color: Color(0xFFF8FAFC),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Icon(
+                                      Icons.inventory_2_outlined,
+                                      size: 28.w,
+                                      color: AppColors.textCaption,
+                                    ),
+                                  ),
+                                  10.hBox,
+                                  Text(
+                                    'No in-transit items right now.',
+                                    style: TextStyle(
+                                      fontSize: 13.sp,
+                                      color: AppColors.textMuted,
+                                      fontFamily: context.fontRegular,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }
+
+                          return ListView.separated(
                             shrinkWrap: true,
                             physics: const NeverScrollableScrollPhysics(),
-                            itemCount: ctrl.issueVerdicts.length,
+                            itemCount: ctrl.verdicts.length,
                             separatorBuilder: (_, __) => 10.hBox,
                             itemBuilder: (ctx, index) {
                               return _WarehouseVerificationItemCard(
-                                verdict: ctrl.issueVerdicts[index],
+                                verdict: ctrl.verdicts[index],
                                 index: index,
                                 ctrl: ctrl,
-                                isIssueCard: true,
                               );
                             },
-                          ),
-                          16.hBox,
-                        ],
-                      );
-                    }),
-                    10.hBox,
-                    // ── Items Label ────────────────────────────────────────
-                    Row(
-                      children: [
-                        AppText(
-                          'IN-TRANSIT ITEMS',
-                          size: 11,
-                          color: AppColors.textCaption,
-                          weight: FontWeight.w700,
-                          family: context.fontBold,
-                          letterSpacing: 1.2,
-                        ),
-                        8.wBox,
-                        Obx(
-                          () => Container(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: 8.w,
-                              vertical: 2.h,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF6B21A8),
-                              borderRadius: BorderRadius.circular(10.r),
-                            ),
-                            child: AppText(
-                              '${ctrl.verdicts.length}',
-                              size: 10,
-                              color: Colors.white,
-                              weight: FontWeight.w700,
-                              family: context.fontBold,
-                            ),
-                          ),
-                        ),
+                          );
+                        }),
+                        24.hBox,
                       ],
                     ),
-                    12.hBox,
+                  ),
+                ),
 
-                    // ── Item Verdicts List / Empty State ───────────────────
-                    Obx(() {
-                      if (ctrl.verdicts.isEmpty) {
-                        return Container(
-                          width: double.infinity,
-                          padding: EdgeInsets.symmetric(
-                            vertical: 32.h,
-                            horizontal: 16.w,
+                // ── Bottom Submit Button ─────────────────────────────────────────
+                _buildBottomSubmitBar(context, ctrl),
+              ],
+            ),
+            if (isSubmitting)
+              Positioned.fill(
+                child: Container(
+                  color: Colors.black.withValues(alpha: 0.55),
+                  child: Center(
+                    child: Container(
+                      margin: EdgeInsets.symmetric(horizontal: 16.w),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 16.w,
+                        vertical: 16.h,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(20.r),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.15),
+                            blurRadius: 20,
+                            offset: const Offset(0, 10),
                           ),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(16.r),
-                            border: Border.all(color: AppColors.divider),
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Container(
-                                padding: EdgeInsets.all(10.w),
-                                decoration: const BoxDecoration(
-                                  color: Color(0xFFF8FAFC),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(
-                                  Icons.inventory_2_outlined,
-                                  size: 28.w,
-                                  color: AppColors.textCaption,
-                                ),
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            padding: EdgeInsets.all(16.w),
+                            decoration: const BoxDecoration(
+                              color: Color(0xFFF3E8FF),
+                              shape: BoxShape.circle,
+                            ),
+                            child: SizedBox(
+                              width: 16.w,
+                              height: 16.w,
+                              child: const CircularProgressIndicator(
+                                color: Color(0xFF6B21A8),
+                                strokeWidth: 3.5,
                               ),
-                              10.hBox,
-                              Text(
-                                'No in-transit items right now.',
-                                style: TextStyle(
-                                  fontSize: 13.sp,
-                                  color: AppColors.textMuted,
-                                  fontFamily: context.fontRegular,
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
-                        );
-                      }
-
-                      return ListView.separated(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: ctrl.verdicts.length,
-                        separatorBuilder: (_, __) => 10.hBox,
-                        itemBuilder: (ctx, index) {
-                          return _WarehouseVerificationItemCard(
-                            verdict: ctrl.verdicts[index],
-                            index: index,
-                            ctrl: ctrl,
-                          );
-                        },
-                      );
-                    }),
-                    24.hBox,
-                  ],
+                          18.hBox,
+                          Text(
+                            'Submitting Warehouse Verification',
+                            style: TextStyle(
+                              fontSize: 14.sp,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textH1,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
-
-            // ── Bottom Submit Button ─────────────────────────────────────
-            _buildBottomSubmitBar(context, ctrl),
           ],
         );
       }),
@@ -542,13 +607,27 @@ class WarehouseVerificationPage extends StatelessWidget {
                     elevation: 0,
                   ),
                   child: isSubmitting
-                      ? SizedBox(
-                          width: 22.w,
-                          height: 22.w,
-                          child: const CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2.5,
-                          ),
+                      ? Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            SizedBox(
+                              width: 20.w,
+                              height: 20.w,
+                              child: const CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2.5,
+                              ),
+                            ),
+                            10.wBox,
+                            Text(
+                              'Submitting Verification...',
+                              style: TextStyle(
+                                fontSize: 15.sp,
+                                fontFamily: context.fontBold,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
                         )
                       : Text(
                           'Confirm Warehouse Verification',
@@ -778,7 +857,10 @@ class _WarehouseVerificationItemCard extends StatelessWidget {
                                       verdict.issue!.damageDescription!
                                           .trim()
                                           .isNotEmpty) ||
-                                  verdict.issue!.damageEvidence.isNotEmpty)) ...[
+                                  verdict
+                                      .issue!
+                                      .damageEvidence
+                                      .isNotEmpty)) ...[
                             4.hBox,
                             Container(
                               width: double.infinity,
@@ -793,7 +875,8 @@ class _WarehouseVerificationItemCard extends StatelessWidget {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  if (verdict.issue!.damageDescription != null &&
+                                  if (verdict.issue!.damageDescription !=
+                                          null &&
                                       verdict.issue!.damageDescription!
                                           .trim()
                                           .isNotEmpty) ...[
@@ -823,7 +906,10 @@ class _WarehouseVerificationItemCard extends StatelessWidget {
                                       ],
                                     ),
                                   ],
-                                  if (verdict.issue!.damageEvidence.isNotEmpty) ...[
+                                  if (verdict
+                                      .issue!
+                                      .damageEvidence
+                                      .isNotEmpty) ...[
                                     4.hBox,
                                     Text(
                                       '${verdict.issue!.damageEvidence.length} damage photo${verdict.issue!.damageEvidence.length != 1 ? 's' : ''} recorded',
@@ -840,9 +926,9 @@ class _WarehouseVerificationItemCard extends StatelessWidget {
                                       children: List.generate(
                                         verdict.issue!.damageEvidence.length,
                                         (imgIndex) {
-                                          final imgUrl =
-                                              verdict.issue!.damageEvidence[
-                                                  imgIndex];
+                                          final imgUrl = verdict
+                                              .issue!
+                                              .damageEvidence[imgIndex];
                                           return GestureDetector(
                                             onTap: () => _openImageViewer(
                                               context,
@@ -857,45 +943,47 @@ class _WarehouseVerificationItemCard extends StatelessWidget {
                                                 width: 48.w,
                                                 height: 48.w,
                                                 fit: BoxFit.cover,
-                                                placeholder:
-                                                    (context, url) =>
-                                                        Container(
-                                                  width: 48.w,
-                                                  height: 48.w,
-                                                  color: const Color(
-                                                    0xFFFED7AA,
-                                                  ).withValues(alpha: 0.3),
-                                                  child: const Center(
-                                                    child: SizedBox(
-                                                      width: 14,
-                                                      height: 14,
-                                                      child:
-                                                          CircularProgressIndicator(
-                                                        strokeWidth: 2,
-                                                        color: Color(
+                                                placeholder: (context, url) =>
+                                                    Container(
+                                                      width: 48.w,
+                                                      height: 48.w,
+                                                      color: const Color(
+                                                        0xFFFED7AA,
+                                                      ).withValues(alpha: 0.3),
+                                                      child: const Center(
+                                                        child: SizedBox(
+                                                          width: 14,
+                                                          height: 14,
+                                                          child:
+                                                              CircularProgressIndicator(
+                                                                strokeWidth: 2,
+                                                                color: Color(
+                                                                  0xFFEA580C,
+                                                                ),
+                                                              ),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                errorWidget:
+                                                    (
+                                                      context,
+                                                      url,
+                                                      error,
+                                                    ) => Container(
+                                                      width: 48.w,
+                                                      height: 48.w,
+                                                      color: const Color(
+                                                        0xFFFED7AA,
+                                                      ).withValues(alpha: 0.5),
+                                                      child: Icon(
+                                                        Icons
+                                                            .broken_image_outlined,
+                                                        size: 18.w,
+                                                        color: const Color(
                                                           0xFFEA580C,
                                                         ),
                                                       ),
                                                     ),
-                                                  ),
-                                                ),
-                                                errorWidget:
-                                                    (context, url, error) =>
-                                                        Container(
-                                                  width: 48.w,
-                                                  height: 48.w,
-                                                  color: const Color(
-                                                    0xFFFED7AA,
-                                                  ).withValues(alpha: 0.5),
-                                                  child: Icon(
-                                                    Icons
-                                                        .broken_image_outlined,
-                                                    size: 18.w,
-                                                    color: const Color(
-                                                      0xFFEA580C,
-                                                    ),
-                                                  ),
-                                                ),
                                               ),
                                             ),
                                           );
@@ -968,7 +1056,10 @@ class _WarehouseVerificationItemCard extends StatelessWidget {
               InkWell(
                 onTap: () => verdict.showContents.toggle(),
                 child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 14.w,
+                    vertical: 10.h,
+                  ),
                   child: Row(
                     children: [
                       Icon(
@@ -990,7 +1081,10 @@ class _WarehouseVerificationItemCard extends StatelessWidget {
                       const Spacer(),
                       if (verdict.overrideCount > 0)
                         Container(
-                          padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 2.h),
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 8.w,
+                            vertical: 2.h,
+                          ),
                           decoration: BoxDecoration(
                             color: const Color(0xFFFEF2F2),
                             borderRadius: BorderRadius.circular(10.r),
@@ -1087,8 +1181,9 @@ class _WarehouseVerificationItemCard extends StatelessWidget {
                               decoration: BoxDecoration(
                                 color: const Color(0xFFF1F5F9),
                                 borderRadius: BorderRadius.circular(4.r),
-                                border:
-                                    Border.all(color: const Color(0xFFE2E8F0)),
+                                border: Border.all(
+                                  color: const Color(0xFFE2E8F0),
+                                ),
                               ),
                               child: Text(
                                 cv.content.unitCode!,
@@ -1117,7 +1212,10 @@ class _WarehouseVerificationItemCard extends StatelessWidget {
                   InkWell(
                     onTap: () => cv.result.value = null,
                     child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 2.h),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 4.w,
+                        vertical: 2.h,
+                      ),
                       child: Text(
                         'Clear override',
                         style: TextStyle(
@@ -1181,7 +1279,10 @@ class _WarehouseVerificationItemCard extends StatelessWidget {
                     weight: FontWeight.w600,
                   ),
                   const Spacer(),
-                  _QtyCounter(value: cv.damagedQty, maxVal: cv.content.quantity),
+                  _QtyCounter(
+                    value: cv.damagedQty,
+                    maxVal: cv.content.quantity,
+                  ),
                 ],
               ),
               6.hBox,
@@ -1189,10 +1290,14 @@ class _WarehouseVerificationItemCard extends StatelessWidget {
                 onChanged: (val) => cv.damageDescription.value = val,
                 maxLines: 2,
                 style: TextStyle(fontSize: 12.sp),
-                onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+                onTapOutside: (_) =>
+                    FocusManager.instance.primaryFocus?.unfocus(),
                 decoration: InputDecoration(
                   hintText: 'Describe the damage...',
-                  hintStyle: TextStyle(fontSize: 12.sp, color: AppColors.textCaption),
+                  hintStyle: TextStyle(
+                    fontSize: 12.sp,
+                    color: AppColors.textCaption,
+                  ),
                   filled: true,
                   fillColor: const Color(0xFFF8FAFC),
                   border: OutlineInputBorder(
@@ -1225,7 +1330,10 @@ class _WarehouseVerificationItemCard extends StatelessWidget {
                     weight: FontWeight.w600,
                   ),
                   const Spacer(),
-                  _QtyCounter(value: cv.missingQty, maxVal: cv.content.quantity),
+                  _QtyCounter(
+                    value: cv.missingQty,
+                    maxVal: cv.content.quantity,
+                  ),
                 ],
               ),
             ],

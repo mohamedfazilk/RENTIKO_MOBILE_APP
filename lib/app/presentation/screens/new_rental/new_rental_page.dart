@@ -43,213 +43,294 @@ class NewRentalPage extends StatelessWidget {
         ),
       ),
       body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 20.h),
-                child: Form(
-                  key: ctrl.formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Selected Site & Customer Info Card (Display Only)
-                      Obx(
-                        () => _buildSiteInfoCard(
-                          context,
-                          ctrl.selectedSite.value,
+        child: Obx(() {
+          final isSubmitting = ctrl.isSubmitting.value;
+          return Stack(
+            children: [
+              Column(
+                children: [
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 20.w,
+                        vertical: 20.h,
+                      ),
+                      child: Form(
+                        key: ctrl.formKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Selected Site & Customer Info Card (Display Only)
+                            Obx(
+                              () => _buildSiteInfoCard(
+                                context,
+                                ctrl.selectedSite.value,
+                              ),
+                            ),
+                            20.hBox,
+
+                            // Scanned Products Header
+                            Row(
+                              children: [
+                                AppText(
+                                  'SCANNED PRODUCTS',
+                                  size: 11,
+                                  color: AppColors.textCaption,
+                                  weight: FontWeight.w700,
+                                  family: context.fontBold,
+                                  letterSpacing: 1.2,
+                                ),
+                                8.wBox,
+                                Obx(
+                                  () => Container(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 8.w,
+                                      vertical: 2.h,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primary,
+                                      borderRadius: BorderRadius.circular(10.r),
+                                    ),
+                                    child: AppText(
+                                      '${ctrl.scannedItems.length}',
+                                      size: 10,
+                                      color: Colors.white,
+                                      weight: FontWeight.w700,
+                                      family: context.fontBold,
+                                    ),
+                                  ),
+                                ),
+                                const Spacer(),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.swipe_left_rounded,
+                                      size: 14.w,
+                                      color: AppColors.textCaption,
+                                    ),
+                                    4.wBox,
+                                    AppText(
+                                      'Swipe left to remove',
+                                      size: 11,
+                                      color: AppColors.textCaption,
+                                      family: context.fontRegular,
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                            12.hBox,
+
+                            // Scanned Products List
+                            Obx(() {
+                              if (ctrl.isLoadingWorkspace.value) {
+                                return Column(
+                                  children: [
+                                    _buildScanningShimmer(),
+                                    12.hBox,
+                                    _buildScanningShimmer(),
+                                  ],
+                                );
+                              }
+                              if (ctrl.isScanning.value &&
+                                  ctrl.scannedItems.isEmpty) {
+                                return _buildScanningShimmer();
+                              }
+                              if (ctrl.scannedItems.isEmpty) {
+                                return _buildEmptyScanState(context, ctrl);
+                              }
+                              return Column(
+                                children: [
+                                  ListView.builder(
+                                    shrinkWrap: true,
+                                    physics:
+                                        const NeverScrollableScrollPhysics(),
+                                    itemCount: ctrl.scannedItems.length,
+                                    itemBuilder: (ctx, index) {
+                                      final item = ctrl.scannedItems[index];
+                                      return ScannedProductCard(
+                                        item: item,
+                                        index: index,
+                                        ctrl: ctrl,
+                                      );
+                                    },
+                                  ),
+                                  if (ctrl.isScanning.value)
+                                    Padding(
+                                      padding: EdgeInsets.only(top: 12.h),
+                                      child: _buildScanningShimmer(),
+                                    ),
+                                ],
+                              );
+                            }),
+
+                            // Scan More Button
+                            Obx(
+                              () =>
+                                  ctrl.scannedItems.isNotEmpty &&
+                                      !ctrl.isScanning.value
+                                  ? _buildScanMoreBtn(context, ctrl)
+                                  : const SizedBox(),
+                            ),
+                            24.hBox,
+                          ],
                         ),
                       ),
-                      20.hBox,
+                    ),
+                  ),
 
-                      // Scanned Products Header
-                      Row(
-                        children: [
-                          AppText(
-                            'SCANNED PRODUCTS',
+                  // Bottom Submit Bar
+                  Container(
+                    padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 16.h),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.05),
+                          blurRadius: 10,
+                          offset: const Offset(0, -5),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Obx(() {
+                          final canSubmit =
+                              ctrl.scannedItems.isNotEmpty ||
+                              ctrl.removedWorkspaceItems.isNotEmpty;
+
+                          return SizedBox(
+                            width: double.infinity,
+                            height: 52.h,
+                            child: ElevatedButton(
+                              onPressed: isSubmitting
+                                  ? null
+                                  : () => ctrl.submitLoadOut(),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: canSubmit
+                                    ? AppColors.primary
+                                    : AppColors.primary.withValues(alpha: 0.4),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12.r),
+                                ),
+                                elevation: 0,
+                              ),
+                              child: isSubmitting
+                                  ? Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        SizedBox(
+                                          width: 20.w,
+                                          height: 20.w,
+                                          child:
+                                              const CircularProgressIndicator(
+                                                color: Colors.white,
+                                                strokeWidth: 2.5,
+                                              ),
+                                        ),
+                                        10.wBox,
+                                        Text(
+                                          'Submitting...',
+                                          style: TextStyle(
+                                            fontSize: 15.sp,
+                                            fontFamily: context.fontBold,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ],
+                                    )
+                                  : Text(
+                                      ctrl.hasNewItems || !ctrl.isEditMode.value
+                                          ? 'Commit Load-Out'
+                                          : 'Update Rental',
+                                      style: TextStyle(
+                                        fontSize: 16.sp,
+                                        fontFamily: context.fontBold,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                            ),
+                          );
+                        }),
+                        8.hBox,
+                        Obx(
+                          () => AppText(
+                            ctrl.hasNewItems || !ctrl.isEditMode.value
+                                ? 'Submits scanned items for the selected site'
+                                : 'Updates rental items for the selected site',
                             size: 11,
                             color: AppColors.textCaption,
-                            weight: FontWeight.w700,
-                            family: context.fontBold,
-                            letterSpacing: 1.2,
+                            family: context.fontRegular,
                           ),
-                          8.wBox,
-                          Obx(
-                            () => Container(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 8.w,
-                                vertical: 2.h,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.primary,
-                                borderRadius: BorderRadius.circular(10.r),
-                              ),
-                              child: AppText(
-                                '${ctrl.scannedItems.length}',
-                                size: 10,
-                                color: Colors.white,
-                                weight: FontWeight.w700,
-                                family: context.fontBold,
-                              ),
-                            ),
-                          ),
-                          const Spacer(),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.swipe_left_rounded,
-                                size: 14.w,
-                                color: AppColors.textCaption,
-                              ),
-                              4.wBox,
-                              Text(
-                                'Swipe left to remove',
-                                style: TextStyle(
-                                  fontSize: 10.sp,
-                                  color: AppColors.textCaption,
-                                  fontFamily: context.fontRegular,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                      16.hBox,
-
-                      // Scanned Products List
-                      Obx(() {
-                        if (ctrl.isLoadingWorkspace.value) {
-                          return Column(
-                            children: [
-                              _buildScanningShimmer(),
-                              12.hBox,
-                              _buildScanningShimmer(),
-                            ],
-                          );
-                        }
-                        if (ctrl.isScanning.value &&
-                            ctrl.scannedItems.isEmpty) {
-                          return _buildScanningShimmer();
-                        }
-                        if (ctrl.scannedItems.isEmpty) {
-                          return _buildEmptyScanState(context, ctrl);
-                        }
-                        return Column(
-                          children: [
-                            ListView.builder(
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                              itemCount: ctrl.scannedItems.length,
-                              itemBuilder: (ctx, index) {
-                                final item = ctrl.scannedItems[index];
-                                return ScannedProductCard(
-                                  item: item,
-                                  index: index,
-                                  ctrl: ctrl,
-                                );
-                              },
-                            ),
-                            if (ctrl.isScanning.value)
-                              Padding(
-                                padding: EdgeInsets.only(top: 12.h),
-                                child: _buildScanningShimmer(),
-                              ),
-                          ],
-                        );
-                      }),
-
-                      // Scan More Button
-                      Obx(
-                        () =>
-                            ctrl.scannedItems.isNotEmpty &&
-                                !ctrl.isScanning.value
-                            ? _buildScanMoreBtn(context, ctrl)
-                            : const SizedBox(),
-                      ),
-                      24.hBox,
-                    ],
-                  ),
-                ),
-              ),
-            ),
-
-            // Bottom Commit Load-Out Button
-            Container(
-              padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 24.h),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, -5),
-                  ),
-                ],
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Obx(() {
-                    final canSubmit =
-                        ctrl.scannedItems.isNotEmpty ||
-                        ctrl.removedWorkspaceItems.isNotEmpty;
-                    final isSubmitting = ctrl.isSubmitting.value;
-
-                    return SizedBox(
-                      width: double.infinity,
-                      height: 52.h,
-                      child: ElevatedButton(
-                        onPressed: isSubmitting
-                            ? null
-                            : () => ctrl.submitLoadOut(),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: canSubmit
-                              ? AppColors.primary
-                              : AppColors.primary.withValues(alpha: 0.4),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12.r),
-                          ),
-                          elevation: 0,
                         ),
-                        child: isSubmitting
-                            ? SizedBox(
-                                width: 22.w,
-                                height: 22.w,
-                                child: const CircularProgressIndicator(
-                                  color: Colors.white,
-                                  strokeWidth: 2.5,
-                                ),
-                              )
-                            : Text(
-                                ctrl.hasNewItems || !ctrl.isEditMode.value
-                                    ? 'Commit Load-Out'
-                                    : 'Update Rental',
-                                style: TextStyle(
-                                  fontSize: 16.sp,
-                                  fontFamily: context.fontBold,
-                                  color: Colors.white,
-                                ),
-                              ),
-                      ),
-                    );
-                  }),
-                  8.hBox,
-                  Obx(
-                    () => AppText(
-                      ctrl.hasNewItems || !ctrl.isEditMode.value
-                          ? 'Submits scanned items for the selected site'
-                          : 'Updates rental items for the selected site',
-                      size: 11,
-                      color: AppColors.textCaption,
-                      family: context.fontRegular,
+                      ],
                     ),
                   ),
                 ],
               ),
-            ),
-          ],
-        ),
+              if (isSubmitting)
+                Positioned.fill(
+                  child: Container(
+                    color: Colors.black.withValues(alpha: 0.55),
+                    child: Center(
+                      child: Container(
+                        margin: EdgeInsets.symmetric(horizontal: 16.w),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 16.w,
+                          vertical: 16.h,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(20.r),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.15),
+                              blurRadius: 20,
+                              offset: const Offset(0, 10),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              padding: EdgeInsets.all(16.w),
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFEFF6FF),
+                                shape: BoxShape.circle,
+                              ),
+                              child: SizedBox(
+                                width: 16.w,
+                                height: 16.w,
+                                child: const CircularProgressIndicator(
+                                  color: AppColors.primary,
+                                  strokeWidth: 3.5,
+                                ),
+                              ),
+                            ),
+                            18.hBox,
+                            Text(
+                              ctrl.hasNewItems || !ctrl.isEditMode.value
+                                  ? 'Committing Load-Out'
+                                  : 'Updating Rental Items',
+                              style: TextStyle(
+                                fontSize: 14.sp,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textH1,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        }),
       ),
     );
   }
