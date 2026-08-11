@@ -547,7 +547,9 @@ class NewRentalPage extends StatelessWidget {
                 padding: EdgeInsets.symmetric(horizontal: 20.w),
                 child: InkWell(
                   onTap: () {
-                    Get.back();
+                    if (Get.isBottomSheetOpen == true) {
+                      Get.back();
+                    }
                     _openScanner(context, ctrl);
                   },
                   borderRadius: BorderRadius.circular(16.r),
@@ -613,7 +615,9 @@ class NewRentalPage extends StatelessWidget {
                 padding: EdgeInsets.symmetric(horizontal: 20.w),
                 child: InkWell(
                   onTap: () {
-                    Get.back();
+                    if (Get.isBottomSheetOpen == true) {
+                      Get.back();
+                    }
                     _showManualEntrySheet(context, ctrl);
                   },
                   borderRadius: BorderRadius.circular(16.r),
@@ -685,6 +689,7 @@ class NewRentalPage extends StatelessWidget {
 
   // ── QR/Barcode Scanner Bottom Sheet ────────────────────────────────────────
   void _openScanner(BuildContext context, NewRentalController ctrl) {
+    bool isHandled = false;
     Get.bottomSheet(
       Container(
         height: 450.h,
@@ -708,7 +713,11 @@ class NewRentalPage extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    onPressed: () => Get.back(),
+                    onPressed: () {
+                      if (Get.isBottomSheetOpen == true) {
+                        Get.back();
+                      }
+                    },
                     icon: const Icon(Icons.close_rounded, color: Colors.white),
                   ),
                 ],
@@ -717,11 +726,17 @@ class NewRentalPage extends StatelessWidget {
             Expanded(
               child: MobileScanner(
                 onDetect: (capture) {
+                  if (isHandled) return;
                   final barcodes = capture.barcodes;
                   if (barcodes.isNotEmpty && barcodes.first.rawValue != null) {
                     final code = barcodes.first.rawValue!;
-                    Get.back();
-                    ctrl.handleScan(code);
+                    if (code.trim().isNotEmpty) {
+                      isHandled = true;
+                      if (Get.isBottomSheetOpen == true) {
+                        Get.back();
+                      }
+                      ctrl.handleScan(code);
+                    }
                   }
                 },
               ),
@@ -871,7 +886,9 @@ class NewRentalPage extends StatelessWidget {
                   onSubmitted: (val) {
                     final trimmed = val.trim();
                     if (trimmed.isNotEmpty) {
-                      Get.back();
+                      if (Get.isBottomSheetOpen == true) {
+                        Get.back();
+                      }
                       ctrl.handleScan(trimmed);
                     }
                   },
@@ -884,7 +901,9 @@ class NewRentalPage extends StatelessWidget {
                     onPressed: () {
                       final val = textController.text.trim();
                       if (val.isNotEmpty) {
-                        Get.back();
+                        if (Get.isBottomSheetOpen == true) {
+                          Get.back();
+                        }
                         ctrl.handleScan(val);
                       }
                     },

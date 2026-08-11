@@ -28,7 +28,6 @@ class DeveloperModeChecker {
               barrierDismissible: false,
               builder: (_) => const DevMdoeWarning(),
             );
-
           }
         });
       }
