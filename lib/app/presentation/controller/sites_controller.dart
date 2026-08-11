@@ -24,6 +24,8 @@ class SitesController extends GetxController {
   final RxString selectedFilter = 'all'.obs;
   final RxString searchQuery = ''.obs;
 
+  List<SiteModel> get filteredSites => sites;
+
   // ── Quick Create Form ──────────────────────────────────────────────────────
   final createFormKey = GlobalKey<FormState>();
   final createSiteNameCtrl = TextEditingController();

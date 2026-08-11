@@ -7,6 +7,8 @@ import '../../../../core/dialog/app_snackbar.dart';
 import '../../data/models/rental_workspace_model.dart';
 import '../../data/services/api.dart';
 import '../../data/services/urls.dart';
+import 'rentals_controller.dart';
+import 'sites_controller.dart';
 
 // ── Verdict Types ──────────────────────────────────────────────────────────────
 enum VerdictResult { ok, damaged, missing }
@@ -14,7 +16,10 @@ enum VerdictResult { ok, damaged, missing }
 // ── Per-item Verdict State ─────────────────────────────────────────────────────
 class ItemVerdict {
   final RentalAtSiteItem item;
+  final bool isIssue;
+  final RentalIssueItem? issue;
   final Rx<VerdictResult> result;
+  final RxInt okQty;
   final RxInt damagedQty;
   final RxString damageDescription;
   final RxInt missingQty;
@@ -23,15 +28,16 @@ class ItemVerdict {
   final RxList<String> uploadedPhotoIds; // server photoIds after upload
   final RxBool isExpanded;
 
-  ItemVerdict({required this.item})
+  ItemVerdict({required this.item, this.isIssue = false, this.issue})
     : result = VerdictResult.ok.obs,
+      okQty = item.quantity.obs,
       damagedQty = 0.obs,
       damageDescription = ''.obs,
       missingQty = 0.obs,
       missingNotes = ''.obs,
       photoLocalPaths = <String>[].obs,
       uploadedPhotoIds = <String>[].obs,
-      isExpanded = false.obs;
+      isExpanded = isIssue.obs;
 
   int get totalQty => item.effectiveTotalQuantity;
 }
@@ -47,6 +53,7 @@ class VerificationController extends GetxController {
   // ── Data ───────────────────────────────────────────────────────────────────
   final Rx<RentalWorkspaceModel?> workspace = Rx<RentalWorkspaceModel?>(null);
   final RxList<ItemVerdict> verdicts = <ItemVerdict>[].obs;
+  final RxList<ItemVerdict> issueVerdicts = <ItemVerdict>[].obs;
 
   // ── State ──────────────────────────────────────────────────────────────────
   final RxBool isLoading = true.obs;
@@ -86,12 +93,20 @@ class VerificationController extends GetxController {
         );
         workspace.value = ws;
 
-        final itemsToVerify =
-            (verificationType == 'warehouse' && ws.inTransit.isNotEmpty)
+        final itemsToVerify = verificationType == 'warehouse'
             ? ws.inTransit
-            : (ws.atSite.isNotEmpty ? ws.atSite : ws.inTransit);
+            : ws.atSite;
 
-        _buildVerdicts(itemsToVerify);
+        final issuesToVerify = ws.issuesList.where((issue) {
+          final cp = issue.checkpoint.toLowerCase();
+          if (verificationType == 'warehouse') {
+            return cp == 'warehouse' || cp == 'godown';
+          } else {
+            return cp == 'return' || cp == 'site' || cp.isEmpty;
+          }
+        }).toList();
+
+        _buildVerdicts(itemsToVerify, issuesToVerify);
       }
     } catch (e) {
       log('Error fetching workspace: $e');
@@ -101,13 +116,27 @@ class VerificationController extends GetxController {
     }
   }
 
-  void _buildVerdicts(List<RentalAtSiteItem> items) {
+  void _buildVerdicts(
+    List<RentalAtSiteItem> items,
+    List<RentalIssueItem> issues,
+  ) {
     verdicts.assignAll(items.map((item) => ItemVerdict(item: item)).toList());
+    issueVerdicts.assignAll(
+      issues
+          .map(
+            (issue) => ItemVerdict(
+              item: issue.toAtSiteItem(),
+              isIssue: true,
+              issue: issue,
+            ),
+          )
+          .toList(),
+    );
   }
 
   // ── Set Verdict ──────────────────────────────────────────────────────────
-  void setVerdict(int index, VerdictResult result) {
-    final v = verdicts[index];
+  void setVerdict(int index, VerdictResult result, {bool isIssue = false}) {
+    final v = isIssue ? issueVerdicts[index] : verdicts[index];
     v.result.value = result;
 
     if (result == VerdictResult.ok) {
@@ -115,7 +144,7 @@ class VerificationController extends GetxController {
       v.damageDescription.value = '';
       v.missingQty.value = 0;
       v.missingNotes.value = '';
-      v.isExpanded.value = false;
+      v.isExpanded.value = isIssue;
     } else {
       v.isExpanded.value = true;
       if (result == VerdictResult.damaged && v.damagedQty.value == 0) {
@@ -126,6 +155,7 @@ class VerificationController extends GetxController {
       }
     }
     verdicts.refresh();
+    issueVerdicts.refresh();
   }
 
   // ── Photo Management ─────────────────────────────────────────────────────
@@ -147,17 +177,18 @@ class VerificationController extends GetxController {
     required String damageRecordId,
     required String filePath,
   }) async {
-    final clientPhotoId = const Uuid().v4();
+    final clientEvidenceId = const Uuid().v4();
     final response = await _api.uploadMultipart(
       endPoint: damageRecordPhotosUrl(siteId, damageRecordId),
       filePath: filePath,
-      clientPhotoId: clientPhotoId,
+      clientEvidenceId: clientEvidenceId,
     );
 
     if (response.success && response.data != null) {
       final data = response.data;
-      if (data is Map && data['photoId'] != null) {
-        return data['photoId'].toString();
+      if (data is Map) {
+        return (data['evidenceId'] ?? data['photoId'] ?? data['id'])
+            ?.toString();
       }
     }
     return null;
@@ -165,74 +196,173 @@ class VerificationController extends GetxController {
 
   // ── Summary Counts ───────────────────────────────────────────────────────
   int get okCount =>
-      verdicts.where((v) => v.result.value == VerdictResult.ok).length;
+      verdicts.where((v) => v.result.value == VerdictResult.ok).length +
+      issueVerdicts.where((v) => v.result.value == VerdictResult.ok).length;
   int get damagedCount =>
-      verdicts.where((v) => v.result.value == VerdictResult.damaged).length;
+      verdicts.where((v) => v.result.value == VerdictResult.damaged).length +
+      issueVerdicts
+          .where((v) => v.result.value == VerdictResult.damaged)
+          .length;
   int get missingCount =>
-      verdicts.where((v) => v.result.value == VerdictResult.missing).length;
+      verdicts.where((v) => v.result.value == VerdictResult.missing).length +
+      issueVerdicts
+          .where((v) => v.result.value == VerdictResult.missing)
+          .length;
 
-  // ── Helper to build verdict payload matching backend DTO ───────────────────
-  List<Map<String, dynamic>> _buildVerdictsPayload() {
-    final verdictPayload = <Map<String, dynamic>>[];
+  // ── Helper to build lines payload matching OpenAPI return-verification spec ──
+  List<Map<String, dynamic>> _buildVerdictsLinesPayload() {
+    final lines = <Map<String, dynamic>>[];
+    final allVerdicts = [...verdicts, ...issueVerdicts];
 
-    for (final v in verdicts) {
-      final totalQty = v.totalQty;
-      int okQty = totalQty;
-      final damagedList = <Map<String, dynamic>>[];
-      final missingMap = <String, dynamic>{'quantity': 0};
+    for (final v in allVerdicts) {
+      final totalQty = v.isIssue ? v.okQty.value : v.totalQty;
+      final rawKind = v.item.kind;
+      final String kindStr = rawKind == 'unit_product' ? 'unit' : rawKind;
 
-      if (v.result.value == VerdictResult.damaged) {
+      final String targetId;
+      final String idKey;
+      if (kindStr == 'unit') {
+        final uId = (v.item.unitId != null && v.item.unitId!.isNotEmpty)
+            ? v.item.unitId!
+            : (v.item.units.isNotEmpty ? v.item.units.first.id : '');
+        targetId = uId.isNotEmpty ? uId : v.item.productId;
+        idKey = 'unitId';
+      } else if (kindStr == 'box') {
+        final bId = v.item.boxes.isNotEmpty
+            ? v.item.boxes.first.id
+            : v.item.productId;
+        targetId = bId;
+        idKey = 'boxUnitId';
+      } else {
+        targetId = v.item.productId;
+        idKey = 'productId';
+      }
+
+      final String sanitizedId = targetId.isNotEmpty
+          ? targetId
+          : const Uuid().v4();
+
+      if (v.result.value == VerdictResult.ok) {
+        lines.add({
+          'kind': kindStr,
+          'clientLineId': 'card-$kindStr-$sanitizedId-okay',
+          idKey: sanitizedId,
+          'quantity': totalQty,
+          'verdict': 'okay',
+        });
+      } else if (v.result.value == VerdictResult.damaged) {
         final dmgQty = v.damagedQty.value > 0 ? v.damagedQty.value : 1;
-        okQty = (totalQty - dmgQty).clamp(0, totalQty);
-        damagedList.add({
+        final okQty = (totalQty - dmgQty).clamp(0, totalQty);
+        final description = v.damageDescription.value.trim().isNotEmpty
+            ? v.damageDescription.value.trim()
+            : 'Damaged item reported during return verification';
+
+        if (okQty > 0) {
+          lines.add({
+            'kind': kindStr,
+            'clientLineId': 'card-$kindStr-$sanitizedId-okay',
+            idKey: sanitizedId,
+            'quantity': okQty,
+            'verdict': 'okay',
+          });
+        }
+
+        lines.add({
+          'kind': kindStr,
+          'clientLineId': 'card-$kindStr-$sanitizedId-damaged',
+          idKey: sanitizedId,
           'quantity': dmgQty,
-          'description': v.damageDescription.value,
-          'clientDamageId': const Uuid().v4(),
+          'verdict': 'damaged',
+          'damage': {'description': description},
         });
       } else if (v.result.value == VerdictResult.missing) {
         final missQty = v.missingQty.value > 0 ? v.missingQty.value : 1;
-        okQty = (totalQty - missQty).clamp(0, totalQty);
-        missingMap['quantity'] = missQty;
-        if (v.missingNotes.value.isNotEmpty) {
-          missingMap['notes'] = v.missingNotes.value;
+        final okQty = (totalQty - missQty).clamp(0, totalQty);
+
+        if (okQty > 0) {
+          lines.add({
+            'kind': kindStr,
+            'clientLineId': 'card-$kindStr-$sanitizedId-okay',
+            idKey: sanitizedId,
+            'quantity': okQty,
+            'verdict': 'okay',
+          });
         }
+
+        lines.add({
+          'kind': kindStr,
+          'clientLineId': 'card-$kindStr-$sanitizedId-missing',
+          idKey: sanitizedId,
+          'quantity': missQty,
+          'verdict': 'missing',
+        });
       }
-
-      final String kindStr = v.item.kind == 'unit_product'
-          ? 'unit'
-          : v.item.kind;
-
-      final entry = <String, dynamic>{
-        'kind': kindStr,
-        'ok': okQty,
-        'damaged': damagedList,
-        'missing': missingMap,
-      };
-
-      if (kindStr == 'unit' && v.item.units.isNotEmpty) {
-        entry['unitId'] = v.item.units.first.id;
-      } else if (kindStr == 'box' && v.item.boxes.isNotEmpty) {
-        entry['boxId'] = v.item.boxes.first.id;
-      } else {
-        entry['productId'] = v.item.productId;
-      }
-
-      verdictPayload.add(entry);
     }
 
-    return verdictPayload;
+    return lines;
+  }
+
+  // ── Helper to upload pending damage photos ──────────────────────────────
+  Future<void> _uploadPendingPhotosForResults(dynamic responseData) async {
+    if (responseData is! Map || responseData['results'] is! List) return;
+    final results = responseData['results'] as List;
+
+    final allVerdicts = [...verdicts, ...issueVerdicts];
+    for (final res in results) {
+      if (res is Map &&
+          res['kind'] == 'accepted' &&
+          res['damageReportId'] != null) {
+        final damageReportId = res['damageReportId'].toString();
+
+        // Match verdict
+        final matchingVerdict = allVerdicts.firstWhereOrNull(
+          (v) => v.photoLocalPaths.isNotEmpty,
+        );
+
+        if (matchingVerdict != null &&
+            matchingVerdict.photoLocalPaths.isNotEmpty) {
+          for (final path in matchingVerdict.photoLocalPaths) {
+            await uploadDamagePhoto(
+              damageRecordId: damageReportId,
+              filePath: path,
+            );
+          }
+        }
+      }
+    }
   }
 
   // ── Submit Site Verification (return-verification) ───────────────────────
   Future<void> submitSiteVerification() async {
     if (isSubmitting.value) return;
+    if (verdicts.isEmpty && issueVerdicts.isEmpty) {
+      showToast('No items available for verification.');
+      return;
+    }
+
+    // Validate damage description for damaged items
+    final allVerdicts = [...verdicts, ...issueVerdicts];
+    for (final v in allVerdicts) {
+      if (v.result.value == VerdictResult.damaged) {
+        if (v.damageDescription.value.trim().isEmpty) {
+          showToast(
+            'Please enter a damage description for ${v.item.name}.',
+            isError: true,
+          );
+          return;
+        }
+      }
+    }
+
     isSubmitting.value = true;
 
     try {
       final body = {
-        'idempotencyKey': siteId,
-        'verdicts': _buildVerdictsPayload(),
+        'idempotencyKey': const Uuid().v4(),
+        'lines': _buildVerdictsLinesPayload(),
       };
+
+      log('📤 Submitting site verification body: $body');
 
       final response = await _api.call(
         endPoint: siteReturnVerificationUrl(siteId),
@@ -242,15 +372,37 @@ class VerificationController extends GetxController {
       );
 
       if (response.success) {
+        await _uploadPendingPhotosForResults(response.data);
         showToast('Site verification submitted successfully!');
+        if (Get.isRegistered<RentalsController>()) {
+          Get.find<RentalsController>().fetchRentals(isRefresh: true);
+        }
+        if (Get.isRegistered<SitesController>()) {
+          Get.find<SitesController>().fetchSites(isRefresh: true);
+        }
         Get.back(result: true);
       } else if (response.data is Map &&
           response.data['error'] == 'ConflictException') {
         _showConflictDialog();
+      } else if (!response.success ||
+          (response.data is Map &&
+              (response.data['code'] == 'ReturnAllLinesRejected' ||
+                  response.data['code'] == 'WarehouseAllLinesRejected'))) {
+        String msg = 'No items could be saved. Fix marked items and retry.';
+        if (response.data is Map && response.data['results'] is List) {
+          final resultsList = response.data['results'] as List;
+          if (resultsList.isNotEmpty && resultsList.first is Map) {
+            final firstErr = resultsList.first['error'];
+            if (firstErr is Map && firstErr['message'] != null) {
+              msg = firstErr['message'].toString();
+            }
+          }
+        }
+        showToast(msg, isError: true);
       }
     } catch (e) {
       log('Error submitting site verification: $e');
-      showToast('Failed to submit verification', isError: true);
+      showToast('Failed to submit verification: $e', isError: true);
     } finally {
       isSubmitting.value = false;
     }
@@ -259,13 +411,34 @@ class VerificationController extends GetxController {
   // ── Submit Warehouse Verification (warehouse-verification) ───────────────
   Future<void> submitWarehouseVerification() async {
     if (isSubmitting.value) return;
+    if (verdicts.isEmpty && issueVerdicts.isEmpty) {
+      showToast('No items available for verification.');
+      return;
+    }
+
+    // Validate damage description for damaged items
+    final allVerdicts = [...verdicts, ...issueVerdicts];
+    for (final v in allVerdicts) {
+      if (v.result.value == VerdictResult.damaged) {
+        if (v.damageDescription.value.trim().isEmpty) {
+          showToast(
+            'Please enter a damage description for ${v.item.name}.',
+            isError: true,
+          );
+          return;
+        }
+      }
+    }
+
     isSubmitting.value = true;
 
     try {
       final body = {
-        'idempotencyKey': siteId,
-        'verdicts': _buildVerdictsPayload(),
+        'idempotencyKey': const Uuid().v4(),
+        'lines': _buildVerdictsLinesPayload(),
       };
+
+      log('📤 Submitting warehouse verification body: $body');
 
       final response = await _api.call(
         endPoint: siteWarehouseVerificationUrl(siteId),
@@ -275,20 +448,42 @@ class VerificationController extends GetxController {
       );
 
       if (response.success) {
+        await _uploadPendingPhotosForResults(response.data);
         final data = response.data;
         if (data is Map && data['siteCompleted'] == true) {
           showToast('Warehouse verification complete — site closed!');
         } else {
           showToast('Warehouse verification submitted successfully!');
         }
+        if (Get.isRegistered<RentalsController>()) {
+          Get.find<RentalsController>().fetchRentals(isRefresh: true);
+        }
+        if (Get.isRegistered<SitesController>()) {
+          Get.find<SitesController>().fetchSites(isRefresh: true);
+        }
         Get.back(result: true);
       } else if (response.data is Map &&
           response.data['error'] == 'ConflictException') {
         _showConflictDialog();
+      } else if (!response.success ||
+          (response.data is Map &&
+              (response.data['code'] == 'ReturnAllLinesRejected' ||
+                  response.data['code'] == 'WarehouseAllLinesRejected'))) {
+        String msg = 'No items could be saved. Fix marked items and retry.';
+        if (response.data is Map && response.data['results'] is List) {
+          final resultsList = response.data['results'] as List;
+          if (resultsList.isNotEmpty && resultsList.first is Map) {
+            final firstErr = resultsList.first['error'];
+            if (firstErr is Map && firstErr['message'] != null) {
+              msg = firstErr['message'].toString();
+            }
+          }
+        }
+        showToast(msg, isError: true);
       }
     } catch (e) {
       log('Error submitting warehouse verification: $e');
-      showToast('Failed to submit verification', isError: true);
+      showToast('Failed to submit warehouse verification: $e', isError: true);
     } finally {
       isSubmitting.value = false;
     }

@@ -38,3 +38,5 @@ String removeDamagePhotoUrl(
   String damageRecordId,
   String photoId,
 ) => 'api/tenant/sites/$siteId/damage-records/$damageRecordId/photos/$photoId';
+String siteRentalHistoryUrl(String siteId) =>
+    'api/tenant/sites/$siteId/rental/history';

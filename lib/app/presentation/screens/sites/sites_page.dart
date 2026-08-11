@@ -40,12 +40,14 @@ class SitesPage extends StatelessWidget {
                     return _SitesShimmerList();
                   }
 
-                  if (ctrl.sites.isEmpty) {
+                  final displaySites = ctrl.filteredSites;
+
+                  if (displaySites.isEmpty) {
                     return _EmptySitesView(ctrl: ctrl);
                   }
 
                   final itemCount =
-                      ctrl.sites.length + (ctrl.isLoadingMore.value ? 1 : 0);
+                      displaySites.length + (ctrl.isLoadingMore.value ? 1 : 0);
 
                   return ListView.separated(
                     controller: ctrl.scrollController,
@@ -53,7 +55,7 @@ class SitesPage extends StatelessWidget {
                     itemCount: itemCount,
                     separatorBuilder: (_, __) => 14.hBox,
                     itemBuilder: (context, index) {
-                      if (index == ctrl.sites.length) {
+                      if (index == displaySites.length) {
                         return Padding(
                           padding: EdgeInsets.symmetric(vertical: 16.h),
                           child: const Center(
@@ -64,7 +66,7 @@ class SitesPage extends StatelessWidget {
                           ),
                         );
                       }
-                      final site = ctrl.sites[index];
+                      final site = displaySites[index];
                       return _SiteCard(site: site, ctrl: ctrl);
                     },
                   );

@@ -6,4 +6,5 @@ class AppRoutes {
   static const categoryProducts = '/categoryProducts';
   static const siteVerification = '/siteVerification';
   static const warehouseVerification = '/warehouseVerification';
+  static const rentalHistory = '/rentalHistory';
 }

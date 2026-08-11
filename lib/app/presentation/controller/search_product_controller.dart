@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../data/models/product_model.dart';
@@ -49,9 +50,16 @@ class SearchProductController extends GetxController {
 
     if (response.success && response.data != null) {
       try {
-        final List data = response.data;
-        products.value = data.map((e) => ProductModel.fromJson(e)).toList();
-      } catch (e) {
+        final List rawList = response.data is List
+            ? (response.data as List)
+            : (response.data is Map && response.data['items'] is List
+                ? (response.data['items'] as List)
+                : (response.data is Map && response.data['data'] is List
+                    ? (response.data['data'] as List)
+                    : []));
+        products.value = rawList.map((e) => ProductModel.fromJson(e)).toList();
+      } catch (e, stack) {
+        log('Error parsing products: $e\n$stack');
         error.value = 'Failed to parse products';
       }
     } else {

@@ -30,6 +30,7 @@ class SearchProductPage extends StatelessWidget {
           controller: ctrl.searchController,
           focusNode: ctrl.searchFocusNode,
           autofocus: true,
+          onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
           decoration: InputDecoration(
             hintText: 'Search by name or code...',
             hintStyle: TextStyle(
@@ -162,7 +163,7 @@ class SearchProductPage extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       AppText(
-                        '₹${product.dailyRentalPrice.toStringAsFixed(2)}/day',
+                        '₹${product.formattedPrice}/day',
                         size: 14,
                         weight: FontWeight.w600,
                         family: context.fontSemiBold,

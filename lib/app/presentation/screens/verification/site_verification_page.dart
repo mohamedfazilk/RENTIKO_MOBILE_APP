@@ -43,7 +43,7 @@ class SiteVerificationPage extends StatelessWidget {
       body: Obx(() {
         if (ctrl.isLoading.value) {
           return const Center(
-            child: CircularProgressIndicator(color: Color(0xFFFF6B00)),
+            child: CircularProgressIndicator(color: AppColors.primary),
           );
         }
 
@@ -52,8 +52,11 @@ class SiteVerificationPage extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.error_outline_rounded,
-                    size: 48.w, color: AppColors.textCaption),
+                Icon(
+                  Icons.error_outline_rounded,
+                  size: 48.w,
+                  color: AppColors.textCaption,
+                ),
                 12.hBox,
                 AppText(
                   'Failed to load workspace',
@@ -65,7 +68,7 @@ class SiteVerificationPage extends StatelessWidget {
                 ElevatedButton(
                   onPressed: () => ctrl.fetchWorkspace(),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFFF6B00),
+                    backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10.r),
@@ -96,6 +99,76 @@ class SiteVerificationPage extends StatelessWidget {
                     _buildSummaryBadges(context, ctrl),
                     16.hBox,
 
+                    // ── Open Issues Section ──────────────────────────────────
+                    Obx(() {
+                      if (ctrl.issueVerdicts.isEmpty)
+                        return const SizedBox.shrink();
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          10.hBox,
+                          Row(
+                            children: [
+                              Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 6.w,
+                                  vertical: 2.h,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEFF6FF),
+                                  borderRadius: BorderRadius.circular(4.r),
+                                ),
+                                child: Text(
+                                  'OPEN ISSUES',
+                                  style: TextStyle(
+                                    fontSize: 10.sp,
+                                    fontWeight: FontWeight.w700,
+                                    color: const Color(0xFF2563EB),
+                                    letterSpacing: 0.5,
+                                  ),
+                                ),
+                              ),
+                              6.wBox,
+                              Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 7.w,
+                                  vertical: 1.h,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primary,
+                                  borderRadius: BorderRadius.circular(10.r),
+                                ),
+                                child: Text(
+                                  '${ctrl.issueVerdicts.length}',
+                                  style: TextStyle(
+                                    fontSize: 10.sp,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          10.hBox,
+                          ListView.separated(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            itemCount: ctrl.issueVerdicts.length,
+                            separatorBuilder: (_, __) => 10.hBox,
+                            itemBuilder: (ctx, index) {
+                              return _VerificationItemCard(
+                                verdict: ctrl.issueVerdicts[index],
+                                index: index,
+                                ctrl: ctrl,
+                                isIssueCard: true,
+                              );
+                            },
+                          ),
+                          16.hBox,
+                        ],
+                      );
+                    }),
+
                     // ── Items Label ────────────────────────────────────────────
                     Row(
                       children: [
@@ -108,41 +181,86 @@ class SiteVerificationPage extends StatelessWidget {
                           letterSpacing: 1.2,
                         ),
                         8.wBox,
-                        Container(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 8.w,
-                            vertical: 2.h,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.primary,
-                            borderRadius: BorderRadius.circular(10.r),
-                          ),
-                          child: AppText(
-                            '${ctrl.verdicts.length}',
-                            size: 10,
-                            color: Colors.white,
-                            weight: FontWeight.w700,
-                            family: context.fontBold,
+                        Obx(
+                          () => Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 8.w,
+                              vertical: 2.h,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.primary,
+                              borderRadius: BorderRadius.circular(10.r),
+                            ),
+                            child: AppText(
+                              '${ctrl.verdicts.length}',
+                              size: 10,
+                              color: Colors.white,
+                              weight: FontWeight.w700,
+                              family: context.fontBold,
+                            ),
                           ),
                         ),
                       ],
                     ),
                     12.hBox,
 
-                    // ── Item Verdicts List ─────────────────────────────────────
-                    Obx(() => ListView.separated(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: ctrl.verdicts.length,
-                          separatorBuilder: (_, __) => 10.hBox,
-                          itemBuilder: (ctx, index) {
-                            return _VerificationItemCard(
-                              verdict: ctrl.verdicts[index],
-                              index: index,
-                              ctrl: ctrl,
-                            );
-                          },
-                        )),
+                    // ── Item Verdicts List / Empty State ───────────────────────
+                    Obx(() {
+                      if (ctrl.verdicts.isEmpty) {
+                        return Container(
+                          width: double.infinity,
+                          padding: EdgeInsets.symmetric(
+                            vertical: 32.h,
+                            horizontal: 16.w,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16.r),
+                            border: Border.all(color: AppColors.divider),
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                padding: EdgeInsets.all(10.w),
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFFF8FAFC),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  Icons.inventory_2_outlined,
+                                  size: 28.w,
+                                  color: AppColors.textCaption,
+                                ),
+                              ),
+                              10.hBox,
+                              Text(
+                                'No items are at the site right now.',
+                                style: TextStyle(
+                                  fontSize: 13.sp,
+                                  color: AppColors.textMuted,
+                                  fontFamily: context.fontRegular,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }
+
+                      return ListView.separated(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: ctrl.verdicts.length,
+                        separatorBuilder: (_, __) => 10.hBox,
+                        itemBuilder: (ctx, index) {
+                          return _VerificationItemCard(
+                            verdict: ctrl.verdicts[index],
+                            index: index,
+                            ctrl: ctrl,
+                          );
+                        },
+                      );
+                    }),
                     24.hBox,
                   ],
                 ),
@@ -194,8 +312,11 @@ class SiteVerificationPage extends StatelessWidget {
                     color: AppColors.primary.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(10.r),
                   ),
-                  child: Icon(Icons.verified_user_outlined,
-                      color: AppColors.primary, size: 20.w),
+                  child: Icon(
+                    Icons.verified_user_outlined,
+                    color: AppColors.primary,
+                    size: 20.w,
+                  ),
                 ),
                 12.wBox,
                 Expanded(
@@ -228,8 +349,11 @@ class SiteVerificationPage extends StatelessWidget {
             padding: EdgeInsets.all(14.w),
             child: Row(
               children: [
-                Icon(Icons.calendar_today_outlined,
-                    size: 14.w, color: AppColors.textCaption),
+                Icon(
+                  Icons.calendar_today_outlined,
+                  size: 14.w,
+                  color: AppColors.textCaption,
+                ),
                 6.wBox,
                 AppText(
                   site.displayDates,
@@ -239,8 +363,11 @@ class SiteVerificationPage extends StatelessWidget {
                 ),
                 const Spacer(),
                 if (site.mobile != null && site.mobile!.isNotEmpty) ...[
-                  Icon(Icons.phone_outlined,
-                      size: 14.w, color: AppColors.textCaption),
+                  Icon(
+                    Icons.phone_outlined,
+                    size: 14.w,
+                    color: AppColors.textCaption,
+                  ),
                   6.wBox,
                   AppText(
                     site.mobile!,
@@ -262,27 +389,27 @@ class SiteVerificationPage extends StatelessWidget {
     Color fg;
     String text;
 
-    switch (stage.toLowerCase()) {
-      case 'closed':
-        bg = const Color(0xFFDCFCE7);
-        fg = const Color(0xFF15803D);
-        text = 'Completed';
-        break;
-      case 'rented':
-        bg = const Color(0xFFDBEAFE);
-        fg = const Color(0xFF1D4ED8);
-        text = 'Ongoing';
-        break;
-      case 'return_verified':
-        bg = const Color(0xFFF3E8FF);
-        fg = const Color(0xFF6B21A8);
-        text = 'Return Verified';
-        break;
-      default:
-        bg = const Color(0xFFE0F2FE);
-        fg = const Color(0xFF0369A1);
-        text = 'Upcoming';
-        break;
+    final s = stage.toLowerCase();
+    if (s == 'inventory_settled') {
+      bg = const Color(0xFFDCFCE7);
+      fg = const Color(0xFF15803D);
+      text = 'Inventory Settled';
+    } else if (s == 'closed' || s == 'completed') {
+      bg = const Color(0xFFDCFCE7);
+      fg = const Color(0xFF15803D);
+      text = 'Closed';
+    } else if (s == 'return_verified' || s == 'return_verification') {
+      bg = const Color(0xFFF3E8FF);
+      fg = const Color(0xFF6B21A8);
+      text = 'Return Verified';
+    } else if (s == 'ongoing' || s == 'rented' || s == 'active') {
+      bg = const Color(0xFFDBEAFE);
+      fg = const Color(0xFF1D4ED8);
+      text = 'Ongoing';
+    } else {
+      bg = const Color(0xFFE0F2FE);
+      fg = const Color(0xFF0369A1);
+      text = 'Upcoming';
     }
 
     return Container(
@@ -304,31 +431,36 @@ class SiteVerificationPage extends StatelessWidget {
   }
 
   // ── Summary Badges ─────────────────────────────────────────────────────────
-  Widget _buildSummaryBadges(BuildContext context, VerificationController ctrl) {
-    return Obx(() => Row(
-          children: [
-            _SummaryChip(
-              icon: Icons.check_circle_outline_rounded,
-              label: '${ctrl.okCount} OK',
-              bgColor: const Color(0xFFDCFCE7),
-              fgColor: const Color(0xFF15803D),
-            ),
-            8.wBox,
-            _SummaryChip(
-              icon: Icons.warning_amber_rounded,
-              label: '${ctrl.damagedCount} Damaged',
-              bgColor: const Color(0xFFFEF3C7),
-              fgColor: const Color(0xFFB45309),
-            ),
-            8.wBox,
-            _SummaryChip(
-              icon: Icons.cancel_outlined,
-              label: '${ctrl.missingCount} Missing',
-              bgColor: const Color(0xFFFEE2E2),
-              fgColor: const Color(0xFFB91C1C),
-            ),
-          ],
-        ));
+  Widget _buildSummaryBadges(
+    BuildContext context,
+    VerificationController ctrl,
+  ) {
+    return Obx(
+      () => Row(
+        children: [
+          _SummaryChip(
+            icon: Icons.check_circle_outline_rounded,
+            label: '${ctrl.okCount} OK',
+            bgColor: const Color(0xFFDCFCE7),
+            fgColor: const Color(0xFF15803D),
+          ),
+          8.wBox,
+          _SummaryChip(
+            icon: Icons.warning_amber_rounded,
+            label: '${ctrl.damagedCount} Damaged',
+            bgColor: const Color(0xFFFEF3C7),
+            fgColor: const Color(0xFFB45309),
+          ),
+          8.wBox,
+          _SummaryChip(
+            icon: Icons.cancel_outlined,
+            label: '${ctrl.missingCount} Missing',
+            bgColor: const Color(0xFFFEE2E2),
+            fgColor: const Color(0xFFB91C1C),
+          ),
+        ],
+      ),
+    );
   }
 
   // ── Bottom Submit Bar ──────────────────────────────────────────────────────
@@ -336,36 +468,44 @@ class SiteVerificationPage extends StatelessWidget {
     BuildContext context,
     VerificationController ctrl,
   ) {
-    return Container(
-      padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 24.h),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, -5),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Obx(() => SizedBox(
+    return SafeArea(
+      child: Container(
+        padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 0.h),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.05),
+              blurRadius: 10,
+              offset: const Offset(0, -5),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Obx(() {
+              final canSubmit =
+                  ctrl.verdicts.isNotEmpty || ctrl.issueVerdicts.isNotEmpty;
+              final isSubmitting = ctrl.isSubmitting.value;
+
+              return SizedBox(
                 width: double.infinity,
                 height: 52.h,
                 child: ElevatedButton(
-                  onPressed: ctrl.isSubmitting.value
+                  onPressed: isSubmitting
                       ? null
                       : () => ctrl.submitSiteVerification(),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFFF6B00),
+                    backgroundColor: canSubmit
+                        ? AppColors.primary
+                        : AppColors.primary.withValues(alpha: 0.4),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12.r),
                     ),
                     elevation: 0,
                   ),
-                  child: ctrl.isSubmitting.value
+                  child: isSubmitting
                       ? SizedBox(
                           width: 22.w,
                           height: 22.w,
@@ -383,15 +523,17 @@ class SiteVerificationPage extends StatelessWidget {
                           ),
                         ),
                 ),
-              )),
-          8.hBox,
-          AppText(
-            'Verify all items returned from the venue',
-            size: 11,
-            color: AppColors.textCaption,
-            family: context.fontRegular,
-          ),
-        ],
+              );
+            }),
+            8.hBox,
+            AppText(
+              'Verify all items returned from the venue',
+              size: 11,
+              color: AppColors.textCaption,
+              family: context.fontRegular,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -448,11 +590,13 @@ class _VerificationItemCard extends StatelessWidget {
   final ItemVerdict verdict;
   final int index;
   final VerificationController ctrl;
+  final bool isIssueCard;
 
   const _VerificationItemCard({
     required this.verdict,
     required this.index,
     required this.ctrl,
+    this.isIssueCard = false,
   });
 
   @override
@@ -494,17 +638,25 @@ class _VerificationItemCard extends StatelessWidget {
               padding: EdgeInsets.fromLTRB(14.w, 12.h, 14.w, 10.h),
               child: Row(
                 children: [
-                  // Product icon
+                  // Product image
                   Container(
-                    padding: EdgeInsets.all(8.w),
+                    width: 42.w,
+                    height: 42.w,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(10.r),
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(12.r),
+                      border: Border.all(color: AppColors.divider),
                     ),
-                    child: Icon(
-                      _getItemIcon(verdict.item.kind),
-                      size: 18.w,
-                      color: AppColors.textH2,
+                    child: Center(
+                      child: Text(
+                        verdict.item.kind == 'box'
+                            ? '📦'
+                            : (verdict.item.kind == 'unit' ||
+                                      verdict.item.kind == 'unit_product'
+                                  ? '🔌'
+                                  : '📦'),
+                        style: TextStyle(fontSize: 20.sp),
+                      ),
                     ),
                   ),
                   10.wBox,
@@ -524,6 +676,31 @@ class _VerificationItemCard extends StatelessWidget {
                         2.hBox,
                         Row(
                           children: [
+                            if (verdict.item.effectiveUnitCode != null &&
+                                verdict.item.effectiveUnitCode!.isNotEmpty) ...[
+                              Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 6.w,
+                                  vertical: 1.h,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF1F5F9),
+                                  borderRadius: BorderRadius.circular(4.r),
+                                  border: Border.all(
+                                    color: const Color(0xFFE2E8F0),
+                                  ),
+                                ),
+                                child: Text(
+                                  verdict.item.effectiveUnitCode!,
+                                  style: TextStyle(
+                                    fontSize: 10.sp,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textH1,
+                                  ),
+                                ),
+                              ),
+                              6.wBox,
+                            ],
                             Text(
                               verdict.item.code,
                               style: TextStyle(
@@ -552,6 +729,59 @@ class _VerificationItemCard extends StatelessWidget {
                             ),
                           ],
                         ),
+                        if (verdict.isIssue) ...[
+                          4.hBox,
+                          Text(
+                            'Reported ${verdict.issue?.issueKind ?? "damaged"} · ${verdict.issue?.openedAt.split("T").first ?? ""}',
+                            style: TextStyle(
+                              fontSize: 10.sp,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFFC2410C),
+                            ),
+                          ),
+                          if (verdict.issue?.damageDescription != null &&
+                              verdict.issue!.damageDescription!
+                                  .trim()
+                                  .isNotEmpty) ...[
+                            4.hBox,
+                            Container(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 8.w,
+                                vertical: 4.h,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFF7ED),
+                                borderRadius: BorderRadius.circular(6.r),
+                                border: Border.all(
+                                  color: const Color(0xFFFFEDD5),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.info_outline_rounded,
+                                    size: 12.sp,
+                                    color: const Color(0xFFC2410C),
+                                  ),
+                                  4.wBox,
+                                  Expanded(
+                                    child: Text(
+                                      verdict.issue!.damageDescription!.trim(),
+                                      style: TextStyle(
+                                        fontSize: 10.5.sp,
+                                        color: const Color(0xFF9A3412),
+                                        fontFamily: context.fontRegular,
+                                      ),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
                       ],
                     ),
                   ),
@@ -570,7 +800,11 @@ class _VerificationItemCard extends StatelessWidget {
                     isSelected: result == VerdictResult.ok,
                     bgColor: const Color(0xFFDCFCE7),
                     fgColor: const Color(0xFF15803D),
-                    onTap: () => ctrl.setVerdict(index, VerdictResult.ok),
+                    onTap: () => ctrl.setVerdict(
+                      index,
+                      VerdictResult.ok,
+                      isIssue: isIssueCard,
+                    ),
                   ),
                   8.wBox,
                   _VerdictButton(
@@ -579,7 +813,11 @@ class _VerificationItemCard extends StatelessWidget {
                     isSelected: result == VerdictResult.damaged,
                     bgColor: const Color(0xFFFEF3C7),
                     fgColor: const Color(0xFFB45309),
-                    onTap: () => ctrl.setVerdict(index, VerdictResult.damaged),
+                    onTap: () => ctrl.setVerdict(
+                      index,
+                      VerdictResult.damaged,
+                      isIssue: isIssueCard,
+                    ),
                   ),
                   8.wBox,
                   _VerdictButton(
@@ -588,21 +826,27 @@ class _VerificationItemCard extends StatelessWidget {
                     isSelected: result == VerdictResult.missing,
                     bgColor: const Color(0xFFFEE2E2),
                     fgColor: const Color(0xFFB91C1C),
-                    onTap: () => ctrl.setVerdict(index, VerdictResult.missing),
+                    onTap: () => ctrl.setVerdict(
+                      index,
+                      VerdictResult.missing,
+                      isIssue: isIssueCard,
+                    ),
                   ),
                 ],
               ),
             ),
 
-            // ── Expanded Form (Damaged / Missing Details) ─────────────────
+            // ── Expanded Form (Recovered / Damaged / Missing Details) ─────
             if (isExpanded) ...[
               const Divider(height: 1, color: Color(0xFFF1F5F9)),
               AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
                 padding: EdgeInsets.all(14.w),
-                child: result == VerdictResult.damaged
-                    ? _buildDamagedForm(context)
-                    : _buildMissingForm(context),
+                child: result == VerdictResult.ok
+                    ? _buildRecoveredForm(context)
+                    : (result == VerdictResult.damaged
+                          ? _buildDamagedForm(context)
+                          : _buildMissingForm(context)),
               ),
             ],
           ],
@@ -611,49 +855,75 @@ class _VerificationItemCard extends StatelessWidget {
     });
   }
 
+  // ── Recovered Form ────────────────────────────────────────────────────────
+  Widget _buildRecoveredForm(BuildContext context) {
+    if (verdict.totalQty <= 1) return const SizedBox.shrink();
+    return Row(
+      children: [
+        AppText(
+          'Recovered Qty',
+          size: 12,
+          color: AppColors.textH2,
+          weight: FontWeight.w600,
+          family: context.fontSemiBold,
+        ),
+        const Spacer(),
+        _QtyCounter(value: verdict.okQty, maxVal: verdict.totalQty),
+      ],
+    );
+  }
+
   // ── Damaged Form ─────────────────────────────────────────────────────────
   Widget _buildDamagedForm(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Damaged Quantity
+        if (verdict.totalQty > 1) ...[
+          // Damaged Quantity
+          Row(
+            children: [
+              AppText(
+                'Damaged Qty',
+                size: 12,
+                color: AppColors.textH2,
+                weight: FontWeight.w600,
+                family: context.fontSemiBold,
+              ),
+              const Spacer(),
+              _QtyCounter(value: verdict.damagedQty, maxVal: verdict.totalQty),
+            ],
+          ),
+          12.hBox,
+        ],
+
+        // Damage Description
         Row(
           children: [
             AppText(
-              'Damaged Qty',
+              'Damage Description',
               size: 12,
               color: AppColors.textH2,
               weight: FontWeight.w600,
               family: context.fontSemiBold,
             ),
-            const Spacer(),
-            _QtyCounter(
-              value: verdict.damagedQty,
-              maxVal: verdict.totalQty,
+            AppText(
+              ' *',
+              size: 12,
+              color: const Color(0xFFDC2626),
+              weight: FontWeight.w600,
+              family: context.fontSemiBold,
             ),
           ],
-        ),
-        12.hBox,
-
-        // Damage Description
-        AppText(
-          'Damage Description',
-          size: 12,
-          color: AppColors.textH2,
-          weight: FontWeight.w600,
-          family: context.fontSemiBold,
         ),
         6.hBox,
         TextField(
           onChanged: (val) => verdict.damageDescription.value = val,
           maxLines: 2,
           style: TextStyle(fontSize: 13.sp),
+          onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
           decoration: InputDecoration(
             hintText: 'Describe the damage...',
-            hintStyle: TextStyle(
-              fontSize: 13.sp,
-              color: AppColors.textCaption,
-            ),
+            hintStyle: TextStyle(fontSize: 13.sp, color: AppColors.textCaption),
             filled: true,
             fillColor: const Color(0xFFF8FAFC),
             border: OutlineInputBorder(
@@ -666,10 +936,12 @@ class _VerificationItemCard extends StatelessWidget {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10.r),
-              borderSide: const BorderSide(color: Color(0xFFFF6B00)),
+              borderSide: const BorderSide(color: AppColors.primary),
             ),
-            contentPadding:
-                EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+            contentPadding: EdgeInsets.symmetric(
+              horizontal: 12.w,
+              vertical: 10.h,
+            ),
           ),
         ),
         12.hBox,
@@ -682,6 +954,7 @@ class _VerificationItemCard extends StatelessWidget {
 
   // ── Missing Form ─────────────────────────────────────────────────────────
   Widget _buildMissingForm(BuildContext context) {
+    if (verdict.totalQty <= 1) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -695,48 +968,8 @@ class _VerificationItemCard extends StatelessWidget {
               family: context.fontSemiBold,
             ),
             const Spacer(),
-            _QtyCounter(
-              value: verdict.missingQty,
-              maxVal: verdict.totalQty,
-            ),
+            _QtyCounter(value: verdict.missingQty, maxVal: verdict.totalQty),
           ],
-        ),
-        12.hBox,
-        AppText(
-          'Notes',
-          size: 12,
-          color: AppColors.textH2,
-          weight: FontWeight.w600,
-          family: context.fontSemiBold,
-        ),
-        6.hBox,
-        TextField(
-          onChanged: (val) => verdict.missingNotes.value = val,
-          maxLines: 2,
-          style: TextStyle(fontSize: 13.sp),
-          decoration: InputDecoration(
-            hintText: 'Reason or notes...',
-            hintStyle: TextStyle(
-              fontSize: 13.sp,
-              color: AppColors.textCaption,
-            ),
-            filled: true,
-            fillColor: const Color(0xFFF8FAFC),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10.r),
-              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10.r),
-              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10.r),
-              borderSide: const BorderSide(color: Color(0xFFFF6B00)),
-            ),
-            contentPadding:
-                EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
-          ),
         ),
       ],
     );
@@ -755,90 +988,98 @@ class _VerificationItemCard extends StatelessWidget {
           family: context.fontSemiBold,
         ),
         8.hBox,
-        Obx(() => SizedBox(
-              height: 72.h,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  // Existing photos
-                  ...List.generate(verdict.photoLocalPaths.length, (pIdx) {
-                    final path = verdict.photoLocalPaths[pIdx];
-                    return Padding(
-                      padding: EdgeInsets.only(right: 8.w),
-                      child: Stack(
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(10.r),
-                            child: Image.file(
-                              File(path),
+        Obx(
+          () => SizedBox(
+            height: 72.h,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                // Existing photos
+                ...List.generate(verdict.photoLocalPaths.length, (pIdx) {
+                  final path = verdict.photoLocalPaths[pIdx];
+                  return Padding(
+                    padding: EdgeInsets.only(right: 8.w),
+                    child: Stack(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10.r),
+                          child: Image.file(
+                            File(path),
+                            width: 72.w,
+                            height: 72.h,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Container(
                               width: 72.w,
                               height: 72.h,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => Container(
-                                width: 72.w,
-                                height: 72.h,
-                                color: const Color(0xFFF1F5F9),
-                                child: const Icon(Icons.broken_image_outlined),
+                              color: const Color(0xFFF1F5F9),
+                              child: const Icon(Icons.broken_image_outlined),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          top: 2.h,
+                          right: 2.w,
+                          child: InkWell(
+                            onTap: () => ctrl.removePhoto(index, pIdx),
+                            child: Container(
+                              padding: EdgeInsets.all(2.w),
+                              decoration: const BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                Icons.close_rounded,
+                                size: 14.w,
+                                color: Colors.red,
                               ),
                             ),
                           ),
-                          Positioned(
-                            top: 2.h,
-                            right: 2.w,
-                            child: InkWell(
-                              onTap: () => ctrl.removePhoto(index, pIdx),
-                              child: Container(
-                                padding: EdgeInsets.all(2.w),
-                                decoration: const BoxDecoration(
-                                  color: Colors.white,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(Icons.close_rounded,
-                                    size: 14.w, color: Colors.red),
-                              ),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+
+                // Add photo button
+                if (verdict.photoLocalPaths.length < 5)
+                  InkWell(
+                    onTap: () => _pickImage(context),
+                    borderRadius: BorderRadius.circular(10.r),
+                    child: Container(
+                      width: 72.w,
+                      height: 72.h,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(10.r),
+                        border: Border.all(
+                          color: const Color(0xFFE2E8F0),
+                          style: BorderStyle.solid,
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.add_a_photo_outlined,
+                            size: 20.w,
+                            color: AppColors.textCaption,
+                          ),
+                          4.hBox,
+                          Text(
+                            'Add',
+                            style: TextStyle(
+                              fontSize: 10.sp,
+                              color: AppColors.textCaption,
                             ),
                           ),
                         ],
                       ),
-                    );
-                  }),
-
-                  // Add photo button
-                  if (verdict.photoLocalPaths.length < 5)
-                    InkWell(
-                      onTap: () => _pickImage(context),
-                      borderRadius: BorderRadius.circular(10.r),
-                      child: Container(
-                        width: 72.w,
-                        height: 72.h,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(10.r),
-                          border: Border.all(
-                            color: const Color(0xFFE2E8F0),
-                            style: BorderStyle.solid,
-                          ),
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.add_a_photo_outlined,
-                                size: 20.w, color: AppColors.textCaption),
-                            4.hBox,
-                            Text(
-                              'Add',
-                              style: TextStyle(
-                                fontSize: 10.sp,
-                                color: AppColors.textCaption,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
                     ),
-                ],
-              ),
-            )),
+                  ),
+              ],
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -852,38 +1093,45 @@ class _VerificationItemCard extends StatelessWidget {
           color: Colors.white,
           borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Add Damage Photo',
-              style: TextStyle(
-                fontSize: 16.sp,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textH1,
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Add Damage Photo',
+                style: TextStyle(
+                  fontSize: 16.sp,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textH1,
+                ),
               ),
-            ),
-            16.hBox,
-            ListTile(
-              leading: const Icon(Icons.camera_alt_outlined,
-                  color: Color(0xFFFF6B00)),
-              title: const Text('Take Photo'),
-              onTap: () {
-                Get.back();
-                _captureFromCamera();
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined,
-                  color: Color(0xFF2563EB)),
-              title: const Text('Choose from Gallery'),
-              onTap: () {
-                Get.back();
-                _pickFromGallery();
-              },
-            ),
-            8.hBox,
-          ],
+              16.hBox,
+              ListTile(
+                leading: const Icon(
+                  Icons.camera_alt_outlined,
+                  color: AppColors.primary,
+                ),
+                title: const Text('Take Photo'),
+                onTap: () {
+                  Get.back();
+                  _captureFromCamera();
+                },
+              ),
+              ListTile(
+                leading: const Icon(
+                  Icons.photo_library_outlined,
+                  color: Color(0xFF2563EB),
+                ),
+                title: const Text('Choose from Gallery'),
+                onTap: () {
+                  Get.back();
+                  _pickFromGallery();
+                },
+              ),
+              8.hBox,
+            ],
+          ),
         ),
       ),
     );
@@ -967,7 +1215,9 @@ class _VerdictButton extends StatelessWidget {
             color: isSelected ? bgColor : const Color(0xFFF8FAFC),
             borderRadius: BorderRadius.circular(10.r),
             border: Border.all(
-              color: isSelected ? fgColor.withValues(alpha: 0.4) : const Color(0xFFE2E8F0),
+              color: isSelected
+                  ? fgColor.withValues(alpha: 0.4)
+                  : const Color(0xFFE2E8F0),
               width: isSelected ? 1.5 : 1,
             ),
           ),
@@ -1001,42 +1251,41 @@ class _QtyCounter extends StatelessWidget {
   final RxInt value;
   final int maxVal;
 
-  const _QtyCounter({
-    required this.value,
-    required this.maxVal,
-  });
+  const _QtyCounter({required this.value, required this.maxVal});
 
   @override
   Widget build(BuildContext context) {
-    return Obx(() => Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _counterBtn(
-              icon: Icons.remove_rounded,
-              onTap: () {
-                if (value.value > 1) value.value--;
-              },
-            ),
-            Container(
-              width: 40.w,
-              alignment: Alignment.center,
-              child: Text(
-                '${value.value}',
-                style: TextStyle(
-                  fontSize: 14.sp,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textH1,
-                ),
+    return Obx(
+      () => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _counterBtn(
+            icon: Icons.remove_rounded,
+            onTap: () {
+              if (value.value > 1) value.value--;
+            },
+          ),
+          Container(
+            width: 40.w,
+            alignment: Alignment.center,
+            child: Text(
+              '${value.value}',
+              style: TextStyle(
+                fontSize: 14.sp,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textH1,
               ),
             ),
-            _counterBtn(
-              icon: Icons.add_rounded,
-              onTap: () {
-                if (value.value < maxVal) value.value++;
-              },
-            ),
-          ],
-        ));
+          ),
+          _counterBtn(
+            icon: Icons.add_rounded,
+            onTap: () {
+              if (value.value < maxVal) value.value++;
+            },
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _counterBtn({required IconData icon, required VoidCallback onTap}) {

@@ -1,13 +1,16 @@
 import 'dart:developer';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:uuid/uuid.dart';
 import '../../../../core/dialog/app_snackbar.dart';
+import '../../../../shared/utils/fan.dart';
 import '../../data/models/product_model.dart';
 import '../../data/models/scan_result_model.dart';
 import '../../data/models/site_model.dart';
 import '../../data/services/api.dart';
 import '../../data/services/urls.dart';
-
+import 'rentals_controller.dart';
+import 'sites_controller.dart';
 
 class ScannedItem {
   final ProductModel product;
@@ -45,6 +48,7 @@ class NewRentalController extends GetxController {
   final RxList<ScannedItem> removedWorkspaceItems = <ScannedItem>[].obs;
   final RxBool isScanning = false.obs;
   final RxBool isEditMode = false.obs;
+  final RxBool isLoadingWorkspace = false.obs;
 
   bool get hasNewItems =>
       scannedItems.any((item) => !item.isFromExistingWorkspace);
@@ -62,6 +66,8 @@ class NewRentalController extends GetxController {
   Future<void> loadExistingWorkspace(String siteId) async {
     if (siteId.isEmpty) return;
 
+    isLoadingWorkspace.value = true;
+
     try {
       final response = await _api.call(
         endPoint: siteRentalWorkspaceUrl(siteId),
@@ -71,19 +77,100 @@ class NewRentalController extends GetxController {
 
       if (response.success && response.data != null) {
         final data = response.data is Map<String, dynamic> ? response.data : {};
-        final atSite = data['atSite'];
 
-        if (atSite is List && atSite.isNotEmpty) {
+        final siteMap = data['site'] is Map
+            ? Map<String, dynamic>.from(data['site'])
+            : <String, dynamic>{};
+        final customerMap = data['customer'] is Map
+            ? Map<String, dynamic>.from(data['customer'])
+            : null;
+        final stageStr = data['stage']?.toString() ?? 'upcoming';
+
+        if (data.containsKey('site') ||
+            data.containsKey('customer') ||
+            data.containsKey('stage')) {
+          final cur = selectedSite.value;
+          final siteIdFromApi =
+              siteMap['siteId']?.toString() ?? cur?.id ?? siteId;
+          final siteNameFromApi =
+              siteMap['siteName']?.toString() ?? cur?.name ?? 'Unnamed Site';
+          final eventDateFromApi =
+              siteMap['eventDate']?.toString() ?? cur?.date;
+          final eventEndDateFromApi =
+              siteMap['eventEndDate']?.toString() ?? cur?.eventEndDate;
+
+          final customerObj = customerMap != null
+              ? SiteCustomerModel.fromJson({
+                  'contactName': customerMap['contactName'],
+                  'companyName': customerMap['companyName'],
+                  'mobile': customerMap['mobile'],
+                  'id': customerMap['partyId'],
+                })
+              : cur?.customer;
+
+          final mobileFromApi =
+              customerMap?['mobile']?.toString() ?? cur?.mobile;
+
+          selectedSite.value = SiteModel(
+            id: siteIdFromApi,
+            name: siteNameFromApi,
+            customer: customerObj,
+            mobile: mobileFromApi,
+            date: eventDateFromApi,
+            eventEndDate: eventEndDateFromApi,
+            eventDays: cur?.eventDays ?? const [],
+            status: stageStr,
+            stage: stageStr,
+            notes: cur?.notes,
+            programStartTime: cur?.programStartTime,
+            programEndTime: cur?.programEndTime,
+          );
+        }
+
+        final rawItems =
+            (data['rentalItems'] is List &&
+                (data['rentalItems'] as List).isNotEmpty)
+            ? data['rentalItems']
+            : data['atSite'];
+
+        if (rawItems is List && rawItems.isNotEmpty) {
           isEditMode.value = true;
           scannedItems.clear();
           removedWorkspaceItems.clear();
-          for (var raw in atSite) {
+
+          for (var raw in rawItems) {
             if (raw is Map) {
               final map = Map<String, dynamic>.from(raw);
-              final kind = map['kind']?.toString() ?? 'product';
-              final pId = map['productId']?.toString() ?? '';
-              final name = map['name']?.toString() ?? 'Item';
-              final code = map['code']?.toString() ?? '';
+
+              final subject = map['subject'] is Map
+                  ? Map<String, dynamic>.from(map['subject'])
+                  : <String, dynamic>{};
+              final display = map['display'] is Map
+                  ? Map<String, dynamic>.from(map['display'])
+                  : <String, dynamic>{};
+
+              final kind =
+                  subject['kind']?.toString() ??
+                  map['kind']?.toString() ??
+                  'product';
+              final pId =
+                  subject['productId']?.toString() ??
+                  map['productId']?.toString() ??
+                  map['id']?.toString() ??
+                  '';
+
+              final name =
+                  display['productName']?.toString() ??
+                  map['productName']?.toString() ??
+                  map['name']?.toString() ??
+                  'Item';
+
+              final code =
+                  display['productCode']?.toString() ??
+                  map['productCode']?.toString() ??
+                  map['code']?.toString() ??
+                  '';
+
               final qty = (map['quantity'] as num?)?.toInt() ?? 1;
 
               final unitsList = <ProductUnitModel>[];
@@ -94,7 +181,10 @@ class NewRentalController extends GetxController {
                       ProductUnitModel(
                         id: u['id']?.toString() ?? '',
                         productId: pId,
-                        unitCode: u['code']?.toString() ?? '',
+                        unitCode:
+                            u['code']?.toString() ??
+                            u['unitCode']?.toString() ??
+                            '',
                         unitStatus: u['status']?.toString() ?? 'in_service',
                         custodyStatus: 'at_site',
                         purchasePrice: 0,
@@ -105,6 +195,47 @@ class NewRentalController extends GetxController {
                 }
               }
 
+              if (unitsList.isEmpty && map['unit'] is Map) {
+                final u = map['unit'] as Map;
+                unitsList.add(
+                  ProductUnitModel(
+                    id: u['id']?.toString() ?? map['unitId']?.toString() ?? '',
+                    productId: pId,
+                    unitCode:
+                        u['code']?.toString() ??
+                        u['unitCode']?.toString() ??
+                        '',
+                    unitStatus: u['status']?.toString() ?? 'in_service',
+                    custodyStatus: 'at_site',
+                    purchasePrice: 0,
+                    qrPayload: u['code']?.toString(),
+                  ),
+                );
+              } else if (unitsList.isEmpty &&
+                  (map['unitId'] != null || subject['unitId'] != null)) {
+                final uId =
+                    subject['unitId']?.toString() ??
+                    map['unitId']?.toString() ??
+                    '';
+                final uCode =
+                    display['unitCode']?.toString() ??
+                    map['unitCode']?.toString() ??
+                    code;
+                if (uId.isNotEmpty) {
+                  unitsList.add(
+                    ProductUnitModel(
+                      id: uId,
+                      productId: pId,
+                      unitCode: uCode,
+                      unitStatus: 'in_service',
+                      custodyStatus: 'at_site',
+                      purchasePrice: 0,
+                      qrPayload: uCode,
+                    ),
+                  );
+                }
+              }
+
               final product = ProductModel(
                 id: pId,
                 tenantId: '',
@@ -112,7 +243,7 @@ class NewRentalController extends GetxController {
                 name: name,
                 purchasePrice: 0,
                 dailyRentalPrice: 0,
-                trackingMode: kind == 'unit_product'
+                trackingMode: kind == 'unit_product' || kind == 'unit'
                     ? 'individual'
                     : 'quantity',
                 stockQuantity: qty > 10 ? qty : 50,
@@ -123,27 +254,46 @@ class NewRentalController extends GetxController {
                 qrPayload: code,
               );
 
-              final normalizedKind = kind == 'unit_product' ? 'unit' : kind;
+              final normalizedKind = kind == 'unit_product' || kind == 'unit'
+                  ? 'unit'
+                  : kind;
               final effectiveQty = unitsList.isNotEmpty
                   ? unitsList.length
                   : qty;
 
-              scannedItems.add(
-                ScannedItem(
-                  product: product,
-                  initialQuantity: effectiveQty,
-                  initialUnits: unitsList,
-                  kind: normalizedKind,
-                  isFromExistingWorkspace: true,
-                  originalQuantity: effectiveQty,
-                ),
-              );
+              if (normalizedKind == 'unit' && unitsList.isNotEmpty) {
+                for (var u in unitsList) {
+                  scannedItems.add(
+                    ScannedItem(
+                      product: product,
+                      initialQuantity: 1,
+                      initialUnits: [u],
+                      kind: 'unit',
+                      isFromExistingWorkspace: true,
+                      originalQuantity: 1,
+                    ),
+                  );
+                }
+              } else {
+                scannedItems.add(
+                  ScannedItem(
+                    product: product,
+                    initialQuantity: effectiveQty,
+                    initialUnits: unitsList,
+                    kind: normalizedKind,
+                    isFromExistingWorkspace: true,
+                    originalQuantity: effectiveQty,
+                  ),
+                );
+              }
             }
           }
         }
       }
     } catch (e) {
       log('Error loading workspace items: $e');
+    } finally {
+      isLoadingWorkspace.value = false;
     }
   }
 
@@ -179,37 +329,51 @@ class NewRentalController extends GetxController {
   }
 
   void _addProduct(ProductModel newProduct, {ProductUnitModel? unit}) {
-    final existingIndex = scannedItems.indexWhere(
-      (item) => item.product.id == newProduct.id,
-    );
+    // If unit is scanned, keep each unit separate in scannedItems
+    if (unit != null) {
+      final alreadyScanned = scannedItems.any(
+        (item) => item.units.any(
+          (u) =>
+              (u.id.isNotEmpty && u.id == unit.id) ||
+              (u.unitCode.isNotEmpty && u.unitCode == unit.unitCode),
+        ),
+      );
 
-    final kindStr = unit != null
-        ? 'unit'
-        : (newProduct.isBox ? 'box' : 'product');
-
-    final maxAvailable = newProduct.maxAvailableStock;
-
-    if (existingIndex >= 0) {
-      final item = scannedItems[existingIndex];
-
-      if (unit != null && item.units.any((u) => u.id == unit.id)) {
+      if (alreadyScanned) {
         if (!Get.isSnackbarOpen) {
           showToast('Unit ${unit.unitCode} is already added.', isError: true);
         }
         return;
       }
 
+      scannedItems.add(
+        ScannedItem(
+          product: newProduct,
+          initialQuantity: 1,
+          initialUnits: [unit],
+          kind: 'unit',
+        ),
+      );
+      vibrateFnSound();
+      return;
+    }
+
+    // For bulk products / boxes
+    final existingIndex = scannedItems.indexWhere(
+      (item) => item.product.id == newProduct.id && item.kind != 'unit',
+    );
+
+    final maxAvailable = newProduct.maxAvailableStock;
+
+    if (existingIndex >= 0) {
+      final item = scannedItems[existingIndex];
+
       if (item.quantity.value < maxAvailable) {
         item.quantity.value++;
-        if (unit != null) {
-          item.units.add(unit);
-        }
+        vibrateFnSound();
       } else {
         if (!Get.isSnackbarOpen) {
-          showToast(
-            'Only $maxAvailable available in stock.',
-            isError: true,
-          );
+          showToast('Only $maxAvailable available in stock.', isError: true);
         }
       }
     } else {
@@ -217,10 +381,10 @@ class NewRentalController extends GetxController {
         ScannedItem(
           product: newProduct,
           initialQuantity: 1,
-          initialUnits: unit != null ? [unit] : null,
-          kind: kindStr,
+          kind: newProduct.isBox ? 'box' : 'product',
         ),
       );
+      vibrateFn();
     }
   }
 
@@ -232,10 +396,7 @@ class NewRentalController extends GetxController {
       item.quantity.value++;
     } else {
       if (!Get.isSnackbarOpen) {
-        showToast(
-          'Max Stock: Only $maxAvailable available.',
-          isError: true,
-        );
+        showToast('Max Stock: Only $maxAvailable available.', isError: true);
       }
     }
   }
@@ -293,19 +454,48 @@ class NewRentalController extends GetxController {
       return;
     }
 
+    // ── Pre-check: Detect if user made any edits ─────────────────────────────
+    final hasNoEdits =
+        removedWorkspaceItems.isEmpty &&
+        scannedItems.every(
+          (item) =>
+              item.isFromExistingWorkspace &&
+              item.quantity.value == item.originalQuantity,
+        );
+
+    if (hasNoEdits && isEditMode.value) {
+      showToast('No changes detected in rental load-out.', isError: false);
+      Get.back(result: false);
+      return;
+    }
+
     isSubmitting.value = true;
 
     try {
       final lines = <Map<String, dynamic>>[];
-      int lineCounter = 0;
+      final usedLineIds = <String>{};
 
       String generateClientLineId(String codeOrId) {
-        lineCounter++;
         final cleaned = codeOrId.isNotEmpty
             ? codeOrId.toLowerCase().replaceAll(RegExp(r'[^a-z0-9-]'), '-')
-            : 'line-$lineCounter';
-        final result = 'card-$cleaned';
-        return result.length > 100 ? result.substring(0, 100) : result;
+            : 'item';
+        var candidate = 'card-$cleaned';
+        if (candidate.length > 100) {
+          candidate = candidate.substring(0, 100);
+        }
+
+        if (!usedLineIds.contains(candidate)) {
+          usedLineIds.add(candidate);
+          return candidate;
+        }
+
+        int suffix = 1;
+        while (usedLineIds.contains('$candidate-$suffix')) {
+          suffix++;
+        }
+        final finalId = '$candidate-$suffix';
+        usedLineIds.add(finalId);
+        return finalId;
       }
 
       // 1. Scanned / updated items
@@ -313,31 +503,21 @@ class NewRentalController extends GetxController {
         final codeOrId = item.product.productCode.isNotEmpty
             ? item.product.productCode
             : item.product.id;
-        final clientLineId = generateClientLineId(codeOrId);
 
-        if (item.kind == 'unit') {
-          if (item.units.isNotEmpty) {
-            for (var u in item.units) {
-              final unitCodeOrId = u.unitCode.isNotEmpty ? u.unitCode : u.id;
-              lines.add({
-                "kind": "unit",
-                "clientLineId": generateClientLineId(unitCodeOrId),
-                "unitId": u.id.isNotEmpty ? u.id : item.product.id,
-                "quantity": 1,
-              });
-            }
-          } else {
+        if (item.kind == 'unit' && item.units.isNotEmpty) {
+          for (var u in item.units) {
+            final unitCodeOrId = u.unitCode.isNotEmpty ? u.unitCode : u.id;
             lines.add({
               "kind": "unit",
-              "clientLineId": clientLineId,
-              "unitId": item.product.id,
+              "clientLineId": generateClientLineId(unitCodeOrId),
+              "unitId": u.id,
               "quantity": 1,
             });
           }
         } else if (item.kind == 'box') {
           lines.add({
             "kind": "box",
-            "clientLineId": clientLineId,
+            "clientLineId": generateClientLineId(codeOrId),
             "boxUnitId": item.product.id,
             "quantity": 1,
           });
@@ -345,7 +525,7 @@ class NewRentalController extends GetxController {
           // product
           lines.add({
             "kind": "product",
-            "clientLineId": clientLineId,
+            "clientLineId": generateClientLineId(codeOrId),
             "productId": item.product.id,
             "quantity": item.quantity.value,
           });
@@ -357,50 +537,86 @@ class NewRentalController extends GetxController {
         final codeOrId = item.product.productCode.isNotEmpty
             ? item.product.productCode
             : item.product.id;
-        final clientLineId = generateClientLineId(codeOrId);
 
-        if (item.kind == 'unit') {
-          lines.add({
-            "kind": "unit",
-            "clientLineId": clientLineId,
-            "unitId": item.units.isNotEmpty ? item.units.first.id : item.product.id,
-            "quantity": 0,
-          });
+        if (item.kind == 'unit' && item.units.isNotEmpty) {
+          for (var u in item.units) {
+            final unitCodeOrId = u.unitCode.isNotEmpty ? u.unitCode : u.id;
+            lines.add({
+              "kind": "unit",
+              "clientLineId": generateClientLineId(unitCodeOrId),
+              "unitId": u.id,
+              "quantity": 0,
+            });
+          }
         } else if (item.kind == 'box') {
           lines.add({
             "kind": "box",
-            "clientLineId": clientLineId,
+            "clientLineId": generateClientLineId(codeOrId),
             "boxUnitId": item.product.id,
             "quantity": 0,
           });
         } else {
           lines.add({
             "kind": "product",
-            "clientLineId": clientLineId,
+            "clientLineId": generateClientLineId(codeOrId),
             "productId": item.product.id,
             "quantity": 0,
           });
         }
       }
 
-      final body = {
-        "idempotencyKey": site.id,
-        "lines": lines,
-      };
+      final body = {"idempotencyKey": const Uuid().v4(), "lines": lines};
 
       log('📤 Calling load-out API: $body');
       final response = await _api.call(
         endPoint: siteLoadOutUrl(site.id),
         method: Method.post,
         body: body,
-        isShowToast: true,
+        isShowToast: false,
       );
 
       if (response.success) {
-        showToast('Rental load-out committed successfully!');
+        showToast('Rental items updated successfully!', isError: false);
         scannedItems.clear();
         removedWorkspaceItems.clear();
-        Get.back();
+
+        if (Get.isRegistered<RentalsController>()) {
+          Get.find<RentalsController>().fetchRentals(isRefresh: true);
+        }
+        if (Get.isRegistered<SitesController>()) {
+          Get.find<SitesController>().fetchSites(isRefresh: true);
+        }
+
+        Get.back(result: true);
+      } else {
+        final dataMap = response.data is Map
+            ? Map<String, dynamic>.from(response.data)
+            : <String, dynamic>{};
+        final errCode = dataMap['code']?.toString() ?? response.message;
+
+        final statusCode = (dataMap['statusCode'] as num?)?.toInt() ?? 0;
+
+        if (errCode == 'RentalItemsAllLinesRejected' || statusCode == 422) {
+          showToast('Rental items are already up to date!', isError: false);
+          scannedItems.clear();
+          removedWorkspaceItems.clear();
+
+          if (Get.isRegistered<RentalsController>()) {
+            Get.find<RentalsController>().fetchRentals(isRefresh: true);
+          }
+          if (Get.isRegistered<SitesController>()) {
+            Get.find<SitesController>().fetchSites(isRefresh: true);
+          }
+
+          Get.back(result: true);
+        } else {
+          showToast(
+            response.message.isNotEmpty
+                ? response.message
+                : 'Failed to update rental items.',
+            isError: true,
+          );
+        }
       }
     } catch (e) {
       log('Error submitting rental items: $e');

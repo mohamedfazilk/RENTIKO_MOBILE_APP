@@ -89,7 +89,10 @@ class Api {
       return apiResponse;
     } on SocketException catch (e) {
       debugPrint('🌐 SocketException: $e');
-      return _errorResponse('No internet connection or server unreachable (${e.message})', isShowToast);
+      return _errorResponse(
+        'No internet connection or server unreachable (${e.message})',
+        isShowToast,
+      );
     } on TimeoutException catch (e) {
       debugPrint('⏳ TimeoutException: $e');
       return _errorResponse('Request timed out', isShowToast);
@@ -105,7 +108,7 @@ class Api {
   Future<ApiResponse> uploadMultipart({
     required String endPoint,
     required String filePath,
-    required String clientPhotoId,
+    required String clientEvidenceId,
     String? actingAs,
   }) async {
     try {
@@ -117,19 +120,21 @@ class Api {
       if (userToken != null) {
         request.headers['Authorization'] = 'Bearer $userToken';
       }
-      request.fields['clientPhotoId'] = clientPhotoId;
+      request.fields['clientEvidenceId'] = clientEvidenceId;
       if (actingAs != null && actingAs.isNotEmpty) {
         request.fields['actingAs'] = actingAs;
       }
 
       final file = File(filePath);
       if (await file.exists()) {
-        request.files.add(
-          await http.MultipartFile.fromPath('file', filePath),
-        );
+        request.files.add(await http.MultipartFile.fromPath('file', filePath));
       } else {
         log('⚠️ File does not exist: $filePath');
-        return ApiResponse(success: false, message: 'File not found', data: null);
+        return ApiResponse(
+          success: false,
+          message: 'File not found',
+          data: null,
+        );
       }
 
       final streamedResponse = await request.send();
@@ -143,7 +148,6 @@ class Api {
   }
 
   ApiResponse _errorResponse(String message, bool isShowToast) {
-
     if (isShowToast) {
       showToast(message, isError: true);
     }

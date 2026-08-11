@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:rentiko/core/extensions/string_ext.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:rentiko/app/data/models/site_model.dart';
 import 'package:rentiko/core/extensions/localization_extension.dart';
@@ -10,7 +12,6 @@ import 'package:rentiko/core/theme/colors.dart';
 import 'package:rentiko/shared/widgets/app_text.dart';
 import '../../controller/new_rental_controller.dart';
 import 'widgets/scanned_product_card.dart';
-
 
 class NewRentalPage extends StatelessWidget {
   const NewRentalPage({super.key});
@@ -53,7 +54,12 @@ class NewRentalPage extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // Selected Site & Customer Info Card (Display Only)
-                      Obx(() => _buildSiteInfoCard(context, ctrl.selectedSite.value)),
+                      Obx(
+                        () => _buildSiteInfoCard(
+                          context,
+                          ctrl.selectedSite.value,
+                        ),
+                      ),
                       20.hBox,
 
                       // Scanned Products Header
@@ -87,12 +93,41 @@ class NewRentalPage extends StatelessWidget {
                               ),
                             ),
                           ),
+                          const Spacer(),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.swipe_left_rounded,
+                                size: 14.w,
+                                color: AppColors.textCaption,
+                              ),
+                              4.wBox,
+                              Text(
+                                'Swipe left to remove',
+                                style: TextStyle(
+                                  fontSize: 10.sp,
+                                  color: AppColors.textCaption,
+                                  fontFamily: context.fontRegular,
+                                ),
+                              ),
+                            ],
+                          ),
                         ],
                       ),
                       16.hBox,
 
                       // Scanned Products List
                       Obx(() {
+                        if (ctrl.isLoadingWorkspace.value) {
+                          return Column(
+                            children: [
+                              _buildScanningShimmer(),
+                              12.hBox,
+                              _buildScanningShimmer(),
+                            ],
+                          );
+                        }
                         if (ctrl.isScanning.value &&
                             ctrl.scannedItems.isEmpty) {
                           return _buildScanningShimmer();
@@ -128,9 +163,9 @@ class NewRentalPage extends StatelessWidget {
                       Obx(
                         () =>
                             ctrl.scannedItems.isNotEmpty &&
-                                    !ctrl.isScanning.value
-                                ? _buildScanMoreBtn(context, ctrl)
-                                : const SizedBox(),
+                                !ctrl.isScanning.value
+                            ? _buildScanMoreBtn(context, ctrl)
+                            : const SizedBox(),
                       ),
                       24.hBox,
                     ],
@@ -156,21 +191,28 @@ class NewRentalPage extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Obx(() {
+                    final canSubmit =
+                        ctrl.scannedItems.isNotEmpty ||
+                        ctrl.removedWorkspaceItems.isNotEmpty;
+                    final isSubmitting = ctrl.isSubmitting.value;
+
                     return SizedBox(
                       width: double.infinity,
                       height: 52.h,
                       child: ElevatedButton(
-                        onPressed: ctrl.isSubmitting.value
+                        onPressed: isSubmitting
                             ? null
                             : () => ctrl.submitLoadOut(),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
+                          backgroundColor: canSubmit
+                              ? AppColors.primary
+                              : AppColors.primary.withValues(alpha: 0.4),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12.r),
                           ),
                           elevation: 0,
                         ),
-                        child: ctrl.isSubmitting.value
+                        child: isSubmitting
                             ? SizedBox(
                                 width: 22.w,
                                 height: 22.w,
@@ -224,7 +266,11 @@ class NewRentalPage extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(Icons.info_outline_rounded, color: AppColors.textCaption, size: 20.w),
+            Icon(
+              Icons.info_outline_rounded,
+              color: AppColors.textCaption,
+              size: 20.w,
+            ),
             10.wBox,
             AppText(
               'No site selected',
@@ -268,7 +314,11 @@ class NewRentalPage extends StatelessWidget {
                     color: AppColors.primary.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(10.r),
                   ),
-                  child: Icon(Icons.domain_rounded, color: AppColors.primary, size: 20.w),
+                  child: Icon(
+                    Icons.domain_rounded,
+                    color: AppColors.primary,
+                    size: 20.w,
+                  ),
                 ),
                 12.wBox,
                 Expanded(
@@ -276,25 +326,21 @@ class NewRentalPage extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       AppText(
-                        site.name,
+                        site.name.upperFirst,
                         size: 16,
                         weight: FontWeight.w700,
                         family: context.fontBold,
                         color: AppColors.textH1,
-                      ),
-                      2.hBox,
-                      AppText(
-                        'Site ID: ${site.id.length > 12 ? "${site.id.substring(0, 12)}..." : site.id}',
-                        size: 11,
-                        color: AppColors.textMuted,
-                        family: context.fontRegular,
                       ),
                     ],
                   ),
                 ),
                 10.wBox,
                 Container(
-                  padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 10.w,
+                    vertical: 4.h,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFFEFF6FF),
                     borderRadius: BorderRadius.circular(12.r),
@@ -321,7 +367,7 @@ class NewRentalPage extends StatelessWidget {
                 _DetailRow(
                   icon: Icons.person_outline_rounded,
                   label: 'Customer',
-                  value: site.customer?.displayName ?? 'N/A',
+                  value: site.customer?.displayName.upperFirst ?? 'N/A',
                   color: const Color(0xFF2563EB),
                 ),
                 8.hBox,
@@ -585,7 +631,9 @@ class NewRentalPage extends StatelessWidget {
                         Container(
                           padding: EdgeInsets.all(12.w),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                            color: const Color(
+                              0xFF10B981,
+                            ).withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(12.r),
                           ),
                           child: Icon(
@@ -694,151 +742,171 @@ class NewRentalPage extends StatelessWidget {
           color: Colors.white,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
         ),
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(20.w, 0, 20.w, MediaQuery.of(context).viewInsets.bottom + 24.h),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Handle
-              Center(
-                child: Container(
-                  margin: EdgeInsets.only(top: 12.h),
-                  width: 40.w,
-                  height: 4.h,
-                  decoration: BoxDecoration(
-                    color: Colors.grey[300],
-                    borderRadius: BorderRadius.circular(2.r),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              20.w,
+              0,
+              20.w,
+              MediaQuery.of(context).viewInsets.bottom + 16.h,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Handle
+                Center(
+                  child: Container(
+                    margin: EdgeInsets.only(top: 12.h),
+                    width: 40.w,
+                    height: 4.h,
+                    decoration: BoxDecoration(
+                      color: Colors.grey[300],
+                      borderRadius: BorderRadius.circular(2.r),
+                    ),
                   ),
                 ),
-              ),
-              16.hBox,
-              Row(
-                children: [
-                  Container(
-                    padding: EdgeInsets.all(10.w),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF10B981).withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(10.r),
+                16.hBox,
+                Row(
+                  children: [
+                    Container(
+                      padding: EdgeInsets.all(10.w),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF10B981).withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(10.r),
+                      ),
+                      child: Icon(
+                        Icons.keyboard_alt_outlined,
+                        color: const Color(0xFF10B981),
+                        size: 20.w,
+                      ),
                     ),
-                    child: Icon(
-                      Icons.keyboard_alt_outlined,
-                      color: const Color(0xFF10B981),
+                    12.wBox,
+                    AppText(
+                      'Enter Item Code',
+                      size: 18,
+                      weight: FontWeight.w700,
+                      family: context.fontBold,
+                      color: AppColors.textH1,
+                    ),
+                    const Spacer(),
+                    GestureDetector(
+                      onTap: () => Get.back(),
+                      child: Container(
+                        padding: EdgeInsets.all(6.w),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.close_rounded,
+                          size: 18.w,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                8.hBox,
+                AppText(
+                  'Enter the product or unit code to add it to the load-out',
+                  size: 13,
+                  color: AppColors.textCaption,
+                  family: context.fontRegular,
+                ),
+                20.hBox,
+                // Text field
+                TextField(
+                  controller: textController,
+                  autofocus: true,
+                  onTapOutside: (_) =>
+                      FocusManager.instance.primaryFocus?.unfocus(),
+                  textCapitalization: TextCapitalization.characters,
+                  inputFormatters: [
+                    TextInputFormatter.withFunction(
+                      (oldValue, newValue) =>
+                          newValue.copyWith(text: newValue.text.toUpperCase()),
+                    ),
+                  ],
+                  style: TextStyle(
+                    fontSize: 15.sp,
+                    fontFamily: context.fontSemiBold,
+                    color: AppColors.textH1,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: 'e.g. RTK:P:LIGHT or RTK:U:CAM-01',
+                    hintStyle: TextStyle(
+                      fontSize: 14.sp,
+                      fontFamily: context.fontRegular,
+                      color: AppColors.textCaption,
+                    ),
+                    filled: true,
+                    fillColor: AppColors.surface,
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 16.w,
+                      vertical: 14.h,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12.r),
+                      borderSide: BorderSide(color: AppColors.divider),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12.r),
+                      borderSide: BorderSide(color: AppColors.divider),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12.r),
+                      borderSide: BorderSide(
+                        color: AppColors.primary,
+                        width: 1.5,
+                      ),
+                    ),
+                    prefixIcon: Icon(
+                      Icons.tag_rounded,
+                      color: AppColors.textCaption,
                       size: 20.w,
                     ),
                   ),
-                  12.wBox,
-                  AppText(
-                    'Enter Item Code',
-                    size: 18,
-                    weight: FontWeight.w700,
-                    family: context.fontBold,
-                    color: AppColors.textH1,
-                  ),
-                  const Spacer(),
-                  GestureDetector(
-                    onTap: () => Get.back(),
-                    child: Container(
-                      padding: EdgeInsets.all(6.w),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.close_rounded,
-                        size: 18.w,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              8.hBox,
-              AppText(
-                'Enter the product or unit code to add it to the load-out',
-                size: 13,
-                color: AppColors.textCaption,
-                family: context.fontRegular,
-              ),
-              20.hBox,
-              // Text field
-              TextField(
-                controller: textController,
-                autofocus: true,
-                style: TextStyle(
-                  fontSize: 15.sp,
-                  fontFamily: context.fontSemiBold,
-                  color: AppColors.textH1,
-                ),
-                decoration: InputDecoration(
-                  hintText: 'e.g. RTK:P:LIGHT or RTK:U:CAM-01',
-                  hintStyle: TextStyle(
-                    fontSize: 14.sp,
-                    fontFamily: context.fontRegular,
-                    color: AppColors.textCaption,
-                  ),
-                  filled: true,
-                  fillColor: AppColors.surface,
-                  contentPadding: EdgeInsets.symmetric(
-                    horizontal: 16.w,
-                    vertical: 14.h,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12.r),
-                    borderSide: BorderSide(color: AppColors.divider),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12.r),
-                    borderSide: BorderSide(color: AppColors.divider),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12.r),
-                    borderSide: BorderSide(color: AppColors.primary, width: 1.5),
-                  ),
-                  prefixIcon: Icon(
-                    Icons.tag_rounded,
-                    color: AppColors.textCaption,
-                    size: 20.w,
-                  ),
-                ),
-                onSubmitted: (val) {
-                  final trimmed = val.trim();
-                  if (trimmed.isNotEmpty) {
-                    Get.back();
-                    ctrl.handleScan(trimmed);
-                  }
-                },
-              ),
-              16.hBox,
-              SizedBox(
-                width: double.infinity,
-                height: 48.h,
-                child: ElevatedButton(
-                  onPressed: () {
-                    final val = textController.text.trim();
-                    if (val.isNotEmpty) {
+                  onSubmitted: (val) {
+                    final trimmed = val.trim();
+                    if (trimmed.isNotEmpty) {
                       Get.back();
-                      ctrl.handleScan(val);
+                      ctrl.handleScan(trimmed);
                     }
                   },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12.r),
+                ),
+                16.hBox,
+                SizedBox(
+                  width: double.infinity,
+                  height: 48.h,
+                  child: ElevatedButton(
+                    onPressed: () {
+                      final val = textController.text.trim();
+                      if (val.isNotEmpty) {
+                        Get.back();
+                        ctrl.handleScan(val);
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12.r),
+                      ),
+                      elevation: 0,
                     ),
-                    elevation: 0,
-                  ),
-                  child: Text(
-                    'Add Item',
-                    style: TextStyle(
-                      fontSize: 15.sp,
-                      fontFamily: context.fontBold,
-                      color: Colors.white,
+                    child: Text(
+                      'Add Item',
+                      style: TextStyle(
+                        fontSize: 15.sp,
+                        fontFamily: context.fontBold,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

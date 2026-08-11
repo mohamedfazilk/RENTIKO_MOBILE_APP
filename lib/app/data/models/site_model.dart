@@ -3,11 +3,7 @@ class SiteCustomerModel {
   final String? name;
   final String? company;
 
-  SiteCustomerModel({
-    this.partyId,
-    this.name,
-    this.company,
-  });
+  SiteCustomerModel({this.partyId, this.name, this.company});
 
   factory SiteCustomerModel.fromJson(dynamic json) {
     if (json == null) return SiteCustomerModel();
@@ -94,22 +90,30 @@ class SiteModel {
     final partyData = json['party'] ?? json['customer'] ?? siteMap['customer'];
 
     return SiteModel(
-      id: siteMap['siteId']?.toString() ??
+      id:
+          siteMap['siteId']?.toString() ??
           siteMap['id']?.toString() ??
           json['id']?.toString() ??
           json['siteId']?.toString() ??
           '',
-      name: siteMap['siteName']?.toString() ??
+      name:
+          siteMap['siteName']?.toString() ??
           siteMap['name']?.toString() ??
           json['name']?.toString() ??
           json['siteName']?.toString() ??
           'Unnamed Site',
-      customer: partyData != null ? SiteCustomerModel.fromJson(partyData) : null,
+      customer: partyData != null
+          ? SiteCustomerModel.fromJson(partyData)
+          : null,
       mobile: json['mobile']?.toString() ?? siteMap['mobile']?.toString(),
-      date: siteMap['eventDate']?.toString() ??
+      date:
+          siteMap['eventDate']?.toString() ??
           siteMap['date']?.toString() ??
+          json['eventDate']?.toString() ??
           json['date']?.toString(),
-      eventEndDate: siteMap['eventEndDate']?.toString() ??
+      eventEndDate:
+          siteMap['eventEndDate']?.toString() ??
+          siteMap['eventDateEnd']?.toString() ??
           json['eventEndDate']?.toString(),
       eventDays: parseDays(siteMap['eventDays'] ?? json['eventDays']),
       testDate: json['testDate']?.toString(),
@@ -118,7 +122,8 @@ class SiteModel {
       programStartTime: json['programStartTime']?.toString(),
       programEndTime: json['programEndTime']?.toString(),
       notes: json['notes']?.toString(),
-      status: json['status']?.toString() ?? json['stage']?.toString() ?? 'upcoming',
+      status:
+          json['status']?.toString() ?? json['stage']?.toString() ?? 'upcoming',
       stage: json['stage']?.toString() ?? json['status']?.toString(),
       createdAt: json['createdAt']?.toString(),
       updatedAt: json['updatedAt']?.toString(),
@@ -146,7 +151,11 @@ class SiteModel {
   }
 
   String get formattedStatus {
-    if (status.isEmpty) return 'Upcoming';
+    final s = status.toLowerCase();
+    if (s.isEmpty || s == 'upcoming' || s == 'ready') return 'Upcoming';
+    if (s == 'ongoing' || s == 'rented' || s == 'active') return 'Ongoing';
+    if (s == 'closed' || s == 'completed') return 'Completed';
+    if (s == 'inventory_settled') return 'Inventory Settled';
     return status[0].toUpperCase() + status.substring(1);
   }
 
@@ -156,7 +165,9 @@ class SiteModel {
       return '${eventDays.first} - ${eventDays.last} (${eventDays.length} days)';
     }
     if (date != null && date!.isNotEmpty) {
-      if (eventEndDate != null && eventEndDate!.isNotEmpty && eventEndDate != date) {
+      if (eventEndDate != null &&
+          eventEndDate!.isNotEmpty &&
+          eventEndDate != date) {
         return '$date to $eventEndDate';
       }
       return date!;
@@ -172,5 +183,39 @@ class SiteModel {
       return programTime!;
     }
     return 'Time not set';
+  }
+
+  bool get isTodayOrFuture {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    DateTime? parseDateOnly(String? dateStr) {
+      if (dateStr == null || dateStr.trim().isEmpty) return null;
+      final dt = DateTime.tryParse(dateStr);
+      if (dt == null) return null;
+      final local = dt.toLocal();
+      return DateTime(local.year, local.month, local.day);
+    }
+
+    if (eventDays.isNotEmpty) {
+      for (final dayStr in eventDays) {
+        final d = parseDateOnly(dayStr);
+        if (d != null && !d.isBefore(today)) {
+          return true;
+        }
+      }
+    }
+
+    final endD = parseDateOnly(eventEndDate);
+    if (endD != null && !endD.isBefore(today)) {
+      return true;
+    }
+
+    final startD = parseDateOnly(date);
+    if (startD != null) {
+      return !startD.isBefore(today);
+    }
+
+    return true;
   }
 }

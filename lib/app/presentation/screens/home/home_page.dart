@@ -13,7 +13,7 @@ import 'package:rentiko/core/dialog/app_snackbar.dart';
 import 'package:rentiko/app/presentation/screens/search/search_product_page.dart';
 import 'package:rentiko/app/presentation/screens/sites/sites_page.dart';
 import 'package:rentiko/app/presentation/screens/rentals/rentals_tab_view.dart';
-import 'package:rentiko/app/presentation/controller/sites_controller.dart';
+import 'package:rentiko/app/presentation/controller/rentals_controller.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  HomePage
@@ -36,8 +36,8 @@ class HomePage extends StatelessWidget {
                 case 1:
                   return const RentalsTabView();
 
-                case 2:
-                  return const SitesPage();
+                // case 2:
+                //   return const SitesPage();
                 case 0:
                 default:
                   return Column(
@@ -50,8 +50,8 @@ class HomePage extends StatelessWidget {
                           physics: const BouncingScrollPhysics(),
                           children: [
                             16.hBox,
-                            _QuickStats(ctrl: ctrl),
-                            16.hBox,
+                            // _QuickStats(ctrl: ctrl),
+                            // 16.hBox,
                             _ScanCTA(),
                             _SectionHeader(
                               title: 'CATEGORIES',
@@ -67,12 +67,12 @@ class HomePage extends StatelessWidget {
                                   : _CategoriesGrid(ctrl: ctrl),
                             ),
                             24.hBox,
-                            _SectionHeader(
-                              title: 'ACTIVE RENTALS',
-                              onViewAll: () {},
-                            ),
-                            16.hBox,
-                            _ActiveRentalsList(ctrl: ctrl),
+                            // _SectionHeader(
+                            //   title: 'ACTIVE RENTALS',
+                            //   onViewAll: () {},
+                            // ),
+                            // 16.hBox,
+                            // _ActiveRentalsList(ctrl: ctrl),
                             24.hBox,
                           ],
                         ),
@@ -960,8 +960,8 @@ class _BottomNav extends StatelessWidget {
   static const _items = [
     {'icon': Icons.home_rounded, 'label': 'Home'},
     {'icon': Icons.inventory_2_outlined, 'label': 'Rentals'},
-    {'icon': Icons.domain_rounded, 'label': 'Sites'},
-    {'icon': Icons.person_outline_rounded, 'label': 'Profile'},
+    // {'icon': Icons.domain_rounded, 'label': 'Sites'},
+    // {'icon': Icons.person_outline_rounded, 'label': 'Profile'},
   ];
 
   @override
@@ -997,7 +997,6 @@ class _BottomNav extends StatelessWidget {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          // icon with active background pill
                           AnimatedContainer(
                             duration: const Duration(milliseconds: 220),
                             padding: EdgeInsets.symmetric(
@@ -1046,171 +1045,251 @@ class _BottomNav extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-//  Select Site BottomSheet for QR Scan / Rental Creation
-// ─────────────────────────────────────────────────────────────────────────────
+// ── Select Site BottomSheet for QR Scan / Rental Creation ─────────────────────
 void _showSelectSiteBottomSheet(BuildContext context) {
-  final sitesCtrl = Get.isRegistered<SitesController>()
-      ? Get.find<SitesController>()
-      : Get.put(SitesController());
+  final rentalsCtrl = Get.isRegistered<RentalsController>()
+      ? Get.find<RentalsController>()
+      : Get.put(RentalsController());
 
-  if (sitesCtrl.selectedFilter.value != 'upcoming') {
-    sitesCtrl.selectedFilter.value = 'upcoming';
-  } else {
-    sitesCtrl.fetchSites(isRefresh: true);
-  }
+  rentalsCtrl.fetchRentals(isRefresh: true, overrideStageFilter: 'upcoming');
 
   Get.bottomSheet(
+    isScrollControlled: true,
     Container(
-      height: 520.h,
-      padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 16.h),
+      height: MediaQuery.of(context).size.height * 0.80,
+      padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 16.h),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: EdgeInsets.all(8.w),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(10.r),
-                    ),
-                    child: Icon(
-                      Icons.domain_rounded,
-                      color: AppColors.primary,
-                      size: 20.w,
-                    ),
-                  ),
-                  10.wBox,
-                  AppText(
-                    'Select Site for Rental',
-                    size: 18,
-                    weight: FontWeight.w700,
-                    family: context.fontBold,
-                    color: AppColors.textH1,
-                  ),
-                ],
-              ),
-              IconButton(
-                onPressed: () => Get.back(),
-                icon: const Icon(Icons.close_rounded),
-              ),
-            ],
-          ),
-          6.hBox,
-          AppText(
-            'Select a site to start load-out and scan equipment.',
-            size: 12,
-            color: AppColors.textMuted,
-            family: context.fontRegular,
-          ),
-          14.hBox,
-          Expanded(
-            child: Obx(() {
-              if (sitesCtrl.isLoading.value) {
-                return const Center(
-                  child: CircularProgressIndicator(color: AppColors.primary),
-                );
-              }
-
-              if (sitesCtrl.sites.isEmpty) {
-                return Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.location_off_rounded,
-                        size: 40.w,
-                        color: AppColors.textCaption,
-                      ),
-                      12.hBox,
-                      AppText(
-                        'No sites found',
-                        size: 14,
-                        color: AppColors.textMuted,
-                        family: context.fontSemiBold,
-                      ),
-                    ],
-                  ),
-                );
-              }
-
-              return ListView.separated(
-                itemCount: sitesCtrl.sites.length,
-                separatorBuilder: (_, __) => 10.hBox,
-                itemBuilder: (ctx, i) {
-                  final site = sitesCtrl.sites[i];
-                  return GestureDetector(
-                    onTap: () {
-                      Get.back();
-                      Get.toNamed(AppRoutes.newRental, arguments: site);
-                    },
-                    child: Container(
-                      padding: EdgeInsets.all(14.w),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Header Row
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: EdgeInsets.all(8.w),
                       decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(12.r),
-                        border: Border.all(color: AppColors.divider),
+                        color: AppColors.primary.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(10.r),
                       ),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: EdgeInsets.all(8.w),
-                            decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.1),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              Icons.domain_rounded,
-                              color: AppColors.primary,
+                      child: Icon(
+                        Icons.domain_rounded,
+                        color: AppColors.primary,
+                        size: 20.w,
+                      ),
+                    ),
+                    10.wBox,
+                    AppText(
+                      'Select Site for Rental',
+                      size: 18,
+                      weight: FontWeight.w700,
+                      family: context.fontBold,
+                      color: AppColors.textH1,
+                    ),
+                  ],
+                ),
+                IconButton(
+                  onPressed: () => Get.back(),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ],
+            ),
+            4.hBox,
+            AppText(
+              'Select an upcoming site to start load-out and scan equipment.',
+              size: 12,
+              color: AppColors.textMuted,
+              family: context.fontRegular,
+            ),
+            12.hBox,
+
+            // Search Input Bar
+            Container(
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(12.r),
+                border: Border.all(color: AppColors.divider),
+              ),
+              child: TextField(
+                controller: rentalsCtrl.searchInputCtrl,
+                onTapOutside: (_) =>
+                    FocusManager.instance.primaryFocus?.unfocus(),
+                onChanged: (val) {
+                  rentalsCtrl.searchQuery.value = val;
+                },
+                style: TextStyle(
+                  fontSize: 14.sp,
+                  color: AppColors.textH1,
+                  fontFamily: context.fontRegular,
+                ),
+                decoration: InputDecoration(
+                  hintText: 'Search site, customer, company...',
+                  hintStyle: TextStyle(
+                    fontSize: 13.sp,
+                    color: AppColors.textCaption,
+                    fontFamily: context.fontRegular,
+                  ),
+                  prefixIcon: Icon(
+                    Icons.search_rounded,
+                    color: AppColors.textCaption,
+                    size: 20.w,
+                  ),
+                  suffixIcon: Obx(
+                    () => rentalsCtrl.searchQuery.value.isNotEmpty
+                        ? IconButton(
+                            icon: Icon(
+                              Icons.clear_rounded,
                               size: 18.w,
+                              color: AppColors.textCaption,
                             ),
-                          ),
-                          12.wBox,
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                AppText(
-                                  site.name,
-                                  size: 14,
-                                  weight: FontWeight.w700,
-                                  family: context.fontBold,
-                                  color: AppColors.textH1,
-                                ),
-                                2.hBox,
-                                AppText(
-                                  'Customer: ${site.customer?.displayName ?? "N/A"} • ${site.displayDates}',
-                                  size: 11,
-                                  color: AppColors.textMuted,
-                                  family: context.fontRegular,
-                                ),
-                              ],
-                            ),
-                          ),
-                          Icon(
-                            Icons.arrow_forward_ios_rounded,
-                            size: 14.w,
-                            color: AppColors.textCaption,
-                          ),
-                        ],
-                      ),
+                            onPressed: () {
+                              rentalsCtrl.searchInputCtrl.clear();
+                              rentalsCtrl.searchQuery.value = '';
+                            },
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                  border: InputBorder.none,
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 14.w,
+                    vertical: 12.h,
+                  ),
+                ),
+              ),
+            ),
+            14.hBox,
+
+            // Rentals List
+            Expanded(
+              child: Obx(() {
+                if (rentalsCtrl.isLoading.value) {
+                  return const Center(
+                    child: CircularProgressIndicator(color: AppColors.primary),
+                  );
+                }
+
+                final displayRentals = rentalsCtrl.rentals;
+
+                if (displayRentals.isEmpty) {
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.location_off_rounded,
+                          size: 40.w,
+                          color: AppColors.textCaption,
+                        ),
+                        12.hBox,
+                        AppText(
+                          'No upcoming rentals found',
+                          size: 14,
+                          color: AppColors.textMuted,
+                          family: context.fontSemiBold,
+                        ),
+                      ],
                     ),
                   );
-                },
-              );
-            }),
-          ),
-        ],
+                }
+
+                final itemCount =
+                    displayRentals.length +
+                    (rentalsCtrl.isLoadingMore.value ? 1 : 0);
+
+                return ListView.separated(
+                  controller: rentalsCtrl.scrollController,
+                  itemCount: itemCount,
+                  separatorBuilder: (_, __) => 10.hBox,
+                  itemBuilder: (ctx, i) {
+                    if (i == displayRentals.length) {
+                      return Padding(
+                        padding: EdgeInsets.symmetric(vertical: 14.h),
+                        child: const Center(
+                          child: CircularProgressIndicator(
+                            color: AppColors.primary,
+                            strokeWidth: 2.5,
+                          ),
+                        ),
+                      );
+                    }
+
+                    final rental = displayRentals[i];
+                    final site = rental.toSiteModel();
+                    return GestureDetector(
+                      onTap: () {
+                        Get.back();
+                        Get.toNamed(AppRoutes.newRental, arguments: site);
+                      },
+                      child: Container(
+                        padding: EdgeInsets.all(14.w),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(12.r),
+                          border: Border.all(color: AppColors.divider),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: EdgeInsets.all(8.w),
+                              decoration: BoxDecoration(
+                                color: AppColors.primary.withValues(alpha: 0.1),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                Icons.domain_rounded,
+                                color: AppColors.primary,
+                                size: 18.w,
+                              ),
+                            ),
+                            12.wBox,
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  AppText(
+                                    rental.siteName,
+                                    size: 14,
+                                    weight: FontWeight.w700,
+                                    family: context.fontBold,
+                                    color: AppColors.textH1,
+                                  ),
+                                  2.hBox,
+                                  AppText(
+                                    'Customer: ${rental.customerName} • ${rental.displayDateRange}',
+                                    size: 11,
+                                    color: AppColors.textMuted,
+                                    family: context.fontRegular,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Icon(
+                              Icons.arrow_forward_ios_rounded,
+                              size: 14.w,
+                              color: AppColors.textCaption,
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                );
+              }),
+            ),
+          ],
+        ),
       ),
     ),
-    isScrollControlled: true,
-  );
+  ).then((_) {
+    rentalsCtrl.searchInputCtrl.clear();
+    rentalsCtrl.searchQuery.value = '';
+    rentalsCtrl.clearOverrideStageFilter();
+  });
 }

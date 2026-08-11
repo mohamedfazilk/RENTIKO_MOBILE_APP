@@ -18,6 +18,15 @@ class ProductModel {
   final ProductCategory? category;
   final List<ProductUnitModel> units;
 
+  double get effectivePrice =>
+      dailyRentalPrice > 0 ? dailyRentalPrice : purchasePrice;
+
+  String get formattedPrice {
+    final p = effectivePrice;
+    if (p <= 0) return '0';
+    return p % 1 == 0 ? p.toInt().toString() : p.toStringAsFixed(2);
+  }
+
   ProductModel({
     required this.id,
     required this.tenantId,

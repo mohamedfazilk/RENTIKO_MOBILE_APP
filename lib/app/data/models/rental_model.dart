@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+import 'package:rentiko/core/extensions/string_ext.dart';
 import 'site_model.dart';
 
 class RentalCustomerModel {
@@ -7,23 +8,20 @@ class RentalCustomerModel {
   final String? company;
   final String? mobile;
 
-  RentalCustomerModel({
-    this.partyId,
-    this.name,
-    this.company,
-    this.mobile,
-  });
+  RentalCustomerModel({this.partyId, this.name, this.company, this.mobile});
 
   factory RentalCustomerModel.fromJson(dynamic json) {
     if (json == null) return RentalCustomerModel();
     if (json is Map<String, dynamic>) {
       return RentalCustomerModel(
         partyId: json['partyId']?.toString() ?? json['id']?.toString(),
-        name: json['contactName']?.toString() ??
+        name:
+            json['contactName']?.toString() ??
             json['name']?.toString() ??
             json['displayName']?.toString() ??
             json['contact_name']?.toString(),
-        company: json['companyName']?.toString() ??
+        company:
+            json['companyName']?.toString() ??
             json['company']?.toString() ??
             json['company_name']?.toString(),
         mobile: json['mobile']?.toString() ?? json['phone']?.toString(),
@@ -33,11 +31,11 @@ class RentalCustomerModel {
   }
 
   Map<String, dynamic> toJson() => {
-        'partyId': partyId,
-        'name': name,
-        'company': company,
-        'mobile': mobile,
-      };
+    'partyId': partyId,
+    'name': name,
+    'company': company,
+    'mobile': mobile,
+  };
 
   String get displayName {
     if (name != null && name!.trim().isNotEmpty) return name!;
@@ -50,12 +48,13 @@ class RentalItemCounts {
   final int atSite;
   final int inTransit;
 
-  RentalItemCounts({
-    this.atSite = 0,
-    this.inTransit = 0,
-  });
+  RentalItemCounts({this.atSite = 0, this.inTransit = 0});
 
-  factory RentalItemCounts.fromJson(dynamic json, {int? atSiteCount, int? inTransitCount}) {
+  factory RentalItemCounts.fromJson(
+    dynamic json, {
+    int? atSiteCount,
+    int? inTransitCount,
+  }) {
     if (json is Map<String, dynamic>) {
       return RentalItemCounts(
         atSite: (json['atSite'] as num?)?.toInt() ?? atSiteCount ?? 0,
@@ -68,20 +67,14 @@ class RentalItemCounts {
     );
   }
 
-  Map<String, dynamic> toJson() => {
-        'atSite': atSite,
-        'inTransit': inTransit,
-      };
+  Map<String, dynamic> toJson() => {'atSite': atSite, 'inTransit': inTransit};
 }
 
 class RentalStageIssues {
   final int damaged;
   final int missing;
 
-  RentalStageIssues({
-    this.damaged = 0,
-    this.missing = 0,
-  });
+  RentalStageIssues({this.damaged = 0, this.missing = 0});
 
   factory RentalStageIssues.fromJson(dynamic json) {
     if (json is Map<String, dynamic>) {
@@ -93,10 +86,7 @@ class RentalStageIssues {
     return RentalStageIssues();
   }
 
-  Map<String, dynamic> toJson() => {
-        'damaged': damaged,
-        'missing': missing,
-      };
+  Map<String, dynamic> toJson() => {'damaged': damaged, 'missing': missing};
 }
 
 class RentalIssues {
@@ -130,13 +120,13 @@ class RentalIssues {
   }
 
   Map<String, dynamic> toJson() => {
-        'damaged': damaged,
-        'missing': missing,
-        'byStage': {
-          'returnVerification': returnVerification?.toJson(),
-          'warehouseVerification': warehouseVerification?.toJson(),
-        },
-      };
+    'damaged': damaged,
+    'missing': missing,
+    'byStage': {
+      'returnVerification': returnVerification?.toJson(),
+      'warehouseVerification': warehouseVerification?.toJson(),
+    },
+  };
 
   bool get hasIssues => damaged > 0 || missing > 0;
   bool get hasNoIssues => !hasIssues;
@@ -147,11 +137,7 @@ class RentalPageInfo {
   final bool hasMore;
   final int limit;
 
-  RentalPageInfo({
-    this.nextCursor,
-    this.hasMore = false,
-    this.limit = 50,
-  });
+  RentalPageInfo({this.nextCursor, this.hasMore = false, this.limit = 50});
 
   factory RentalPageInfo.fromJson(dynamic json) {
     if (json is Map<String, dynamic>) {
@@ -175,6 +161,7 @@ class RentalModel {
   final List<String> eventDays;
   final String stage;
   final String? nextAction;
+  final List<String> availableActions;
   final bool eventEnded;
   final RentalItemCounts? itemCounts;
   final RentalIssues? issues;
@@ -190,6 +177,7 @@ class RentalModel {
     this.eventDays = const [],
     this.stage = 'ready',
     this.nextAction,
+    this.availableActions = const [],
     this.eventEnded = false,
     this.itemCounts,
     this.issues,
@@ -216,46 +204,57 @@ class RentalModel {
         ? RentalCustomerModel.fromJson(customerMap)
         : null;
 
-    final String extractedSiteId = siteMap['siteId']?.toString() ??
+    final String extractedSiteId =
+        siteMap['siteId']?.toString() ??
         siteMap['id']?.toString() ??
         json['siteId']?.toString() ??
         json['id']?.toString() ??
         '';
 
-    final String extractedSiteName = siteMap['siteName']?.toString() ??
+    final String extractedSiteName =
+        siteMap['siteName']?.toString() ??
         siteMap['name']?.toString() ??
         json['siteName']?.toString() ??
         json['name']?.toString() ??
         'Unnamed Event';
 
-    final String? extractedDate = siteMap['eventDate']?.toString() ??
+    final String? extractedDate =
+        siteMap['eventDate']?.toString() ??
         siteMap['date']?.toString() ??
         json['eventDate']?.toString() ??
         json['date']?.toString();
 
-    final String? extractedEndDate = siteMap['eventEndDate']?.toString() ??
+    final String? extractedEndDate =
+        siteMap['eventEndDate']?.toString() ??
         siteMap['endDate']?.toString() ??
         json['eventEndDate']?.toString() ??
         json['event_end_date']?.toString();
 
-    final String? extractedMobile = customerObj?.mobile ??
+    final String? extractedMobile =
+        customerObj?.mobile ??
         customerMap?['mobile']?.toString() ??
         siteMap['mobile']?.toString() ??
         json['mobile']?.toString();
 
+    List<String> parsedAvailableActions = [];
+    if (json['availableActions'] is List) {
+      parsedAvailableActions = (json['availableActions'] as List)
+          .map((e) => e.toString())
+          .toList();
+    }
+
     String? extractedNextAction = json['nextAction']?.toString();
-    if (extractedNextAction == null && json['availableActions'] is List) {
-      final actions = (json['availableActions'] as List).map((e) => e.toString()).toList();
-      if (actions.isNotEmpty) {
-        extractedNextAction = actions.first;
-      }
+    if (extractedNextAction == null && parsedAvailableActions.isNotEmpty) {
+      extractedNextAction = parsedAvailableActions.first;
     }
 
     final atSiteCount = (json['atSiteCount'] as num?)?.toInt();
     final inTransitCount = (json['inTransitCount'] as num?)?.toInt();
 
     RentalItemCounts? itemCounts;
-    if (json['itemCounts'] != null || atSiteCount != null || inTransitCount != null) {
+    if (json['itemCounts'] != null ||
+        atSiteCount != null ||
+        inTransitCount != null) {
       itemCounts = RentalItemCounts.fromJson(
         json['itemCounts'],
         atSiteCount: atSiteCount,
@@ -273,6 +272,7 @@ class RentalModel {
       eventDays: parseDays(siteMap['eventDays'] ?? json['eventDays']),
       stage: json['stage']?.toString() ?? 'ready',
       nextAction: extractedNextAction,
+      availableActions: parsedAvailableActions,
       eventEnded: json['eventEnded'] == true,
       itemCounts: itemCounts,
       issues: json['issues'] != null
@@ -283,26 +283,28 @@ class RentalModel {
   }
 
   Map<String, dynamic> toJson() => {
-        'siteId': siteId,
-        'customer': customer?.toJson(),
-        'siteName': siteName,
-        'mobile': mobile,
-        'date': date,
-        'eventEndDate': eventEndDate,
-        'eventDays': eventDays,
-        'stage': stage,
-        'nextAction': nextAction,
-        'eventEnded': eventEnded,
-        'itemCounts': itemCounts?.toJson(),
-        'issues': issues?.toJson(),
-        'closedAt': closedAt,
-      };
+    'siteId': siteId,
+    'customer': customer?.toJson(),
+    'siteName': siteName,
+    'mobile': mobile,
+    'date': date,
+    'eventEndDate': eventEndDate,
+    'eventDays': eventDays,
+    'stage': stage,
+    'nextAction': nextAction,
+    'eventEnded': eventEnded,
+    'itemCounts': itemCounts?.toJson(),
+    'issues': issues?.toJson(),
+    'closedAt': closedAt,
+  };
 
   // ── Helper Getters ────────────────────────────────────────────────────────
-  bool get isClosed => stage == 'closed' || closedAt != null;
+  bool get isClosed =>
+      stage == 'closed' || stage == 'inventory_settled' || closedAt != null;
 
-  String get customerName => customer?.displayName ?? 'Unnamed Customer';
-  String? get companyName => customer?.company;
+  String get customerName =>
+      customer?.displayName.upperFirst ?? 'Unnamed Customer';
+  String? get companyName => customer?.company.toString().upperFirst;
 
   /// Returns month-year label like "JUL 2026" or "JUN 2026"
   String get monthGroupKey {
@@ -325,7 +327,9 @@ class RentalModel {
       final startDt = DateTime.parse(date!);
       final startStr = DateFormat('MMM d').format(startDt);
 
-      if (eventEndDate != null && eventEndDate!.isNotEmpty && eventEndDate != date) {
+      if (eventEndDate != null &&
+          eventEndDate!.isNotEmpty &&
+          eventEndDate != date) {
         final endDt = DateTime.parse(eventEndDate!);
         final endStr = DateFormat('MMM d, yyyy').format(endDt);
 
@@ -354,22 +358,31 @@ class RentalModel {
 
   /// Human friendly stage label
   String get stageBadgeText {
-    switch (stage.toLowerCase()) {
+    final s = stage.toLowerCase();
+    switch (s) {
       case 'closed':
+      case 'completed':
         return 'Completed';
+      case 'inventory_settled':
+        return 'Inventory Settled';
+      case 'ongoing':
       case 'rented':
+      case 'active':
         return 'Ongoing';
       case 'return_verified':
       case 'return_verification':
         return 'Return Verification';
+      case 'upcoming':
       case 'ready':
         return 'Upcoming';
       default:
         final formatted = stage.replaceAll('_', ' ');
         if (formatted.isEmpty) return stage;
-        return formatted[0].toUpperCase() + formatted.substring(1);
+        return formatted
+            .split(' ')
+            .map((w) => w.isNotEmpty ? w[0].toUpperCase() + w.substring(1) : '')
+            .join(' ');
     }
-
   }
 
   /// Next action display title
@@ -398,7 +411,7 @@ class RentalModel {
       date: date,
       eventEndDate: eventEndDate,
       eventDays: eventDays,
-      status: stage == 'closed' ? 'closed' : 'upcoming',
+      status: stage,
       stage: stage,
     );
   }

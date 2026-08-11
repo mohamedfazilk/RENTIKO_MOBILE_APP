@@ -6,6 +6,7 @@ import '../presentation/screens/new_rental/new_rental_page.dart';
 import '../presentation/screens/category_products/category_products_page.dart';
 import '../presentation/screens/verification/site_verification_page.dart';
 import '../presentation/screens/verification/warehouse_verification_page.dart';
+import '../presentation/screens/history/rental_history_page.dart';
 import 'app_routes.dart';
 
 class AppPages {
@@ -37,6 +38,10 @@ class AppPages {
     GetPage(
       name: AppRoutes.warehouseVerification,
       page: () => const WarehouseVerificationPage(),
+    ),
+    GetPage(
+      name: AppRoutes.rentalHistory,
+      page: () => const RentalHistoryPage(),
     ),
   ];
 }

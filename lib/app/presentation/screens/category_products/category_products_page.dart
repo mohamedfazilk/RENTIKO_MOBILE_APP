@@ -37,8 +37,14 @@ class CategoryProductsController extends GetxController {
     );
 
     if (response.success && response.data != null) {
-      final List data = response.data;
-      products.value = data.map((e) => ProductModel.fromJson(e)).toList();
+      final List rawList = response.data is List
+          ? (response.data as List)
+          : (response.data is Map && response.data['items'] is List
+              ? (response.data['items'] as List)
+              : (response.data is Map && response.data['data'] is List
+                  ? (response.data['data'] as List)
+                  : []));
+      products.value = rawList.map((e) => ProductModel.fromJson(e)).toList();
     }
     isLoading.value = false;
   }
@@ -244,7 +250,7 @@ class _ProductListItem extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               AppText(
-                '₹${product.dailyRentalPrice.toInt()}',
+                '₹${product.formattedPrice}',
                 size: 16,
                 color: AppColors.primary,
                 weight: FontWeight.w700,

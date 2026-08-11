@@ -2,6 +2,7 @@ import 'dart:developer';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import 'package:rentiko/core/theme/colors.dart';
 import '../../../../core/dialog/app_snackbar.dart';
 import '../../data/models/rental_model.dart';
 import '../../data/models/site_model.dart';
@@ -26,10 +27,13 @@ class RentalsController extends GetxController {
   final RxString searchQuery = ''.obs;
   final searchInputCtrl = TextEditingController();
 
-  // Filter options: 'all', 'ready', 'rented', 'return_verified', 'closed'
-  final RxString selectedStageFilter = 'all'.obs;
+  // Filter options: 'all', 'upcoming', 'ongoing', 'return_verified', 'inventory_settled'
+  final RxList<String> selectedStageFilters = <String>['all'].obs;
+  final Rx<String?> activeOverrideStageFilter = Rx<String?>(null);
 
-  // Sort options: '-date', 'date', '-closedAt', 'closedAt'
+  String get selectedStageFilter => selectedStageFilters.join(',');
+
+  // Sort options: 'event_date_desc', 'event_date_asc', 'recently_updated'
   final RxString selectedSort = ''.obs;
 
   final Rx<DateTime?> dateFrom = Rx<DateTime?>(null);
@@ -48,11 +52,12 @@ class RentalsController extends GetxController {
       time: const Duration(milliseconds: 400),
     );
 
-    // Watch filter changes
-    ever(selectedStageFilter, (_) => fetchRentals(isRefresh: true));
-    ever(selectedSort, (_) => fetchRentals(isRefresh: true));
-    ever(dateFrom, (_) => fetchRentals(isRefresh: true));
-    ever(dateTo, (_) => fetchRentals(isRefresh: true));
+    // Watch stage filter override
+    ever(activeOverrideStageFilter, (_) => fetchRentals(isRefresh: true));
+  }
+
+  void clearOverrideStageFilter() {
+    activeOverrideStageFilter.value = null;
   }
 
   @override
@@ -73,21 +78,26 @@ class RentalsController extends GetxController {
     });
   }
 
-  // ── API Fetch Rentals ─────────────────────────────────────────────────────
-  Future<void> fetchRentals({bool isRefresh = false}) async {
-    if (isRefresh) {
-      isLoading.value = true;
-      nextCursor.value = null;
-      hasMore.value = false;
-    }
-
+  Map<String, String> _buildQueryParams({String? cursor}) {
     final queryParams = <String, String>{
       'limit': '10',
-      if (selectedSort.value.isNotEmpty) 'sort': selectedSort.value,
+      if (cursor != null) 'cursor': cursor,
+      if (selectedSort.value.isNotEmpty &&
+          [
+            'event_date_asc',
+            'event_date_desc',
+            'recently_updated',
+          ].contains(selectedSort.value))
+        'sort': selectedSort.value,
     };
 
-    if (selectedStageFilter.value != 'all') {
-      queryParams['stage'] = selectedStageFilter.value;
+    if (activeOverrideStageFilter.value != null &&
+        activeOverrideStageFilter.value!.isNotEmpty &&
+        activeOverrideStageFilter.value != 'all') {
+      queryParams['stage'] = activeOverrideStageFilter.value!;
+    } else if (!selectedStageFilters.contains('all') &&
+        selectedStageFilters.isNotEmpty) {
+      queryParams['stage'] = selectedStageFilters.join(',');
     }
 
     if (searchQuery.value.trim().isNotEmpty) {
@@ -103,6 +113,26 @@ class RentalsController extends GetxController {
     if (dateTo.value != null) {
       queryParams['dateTo'] = DateFormat('yyyy-MM-dd').format(dateTo.value!);
     }
+
+    return queryParams;
+  }
+
+  // ── API Fetch Rentals ─────────────────────────────────────────────────────
+  Future<void> fetchRentals({
+    bool isRefresh = false,
+    String? overrideStageFilter,
+  }) async {
+    if (overrideStageFilter != null) {
+      activeOverrideStageFilter.value = overrideStageFilter;
+    }
+
+    if (isRefresh) {
+      isLoading.value = true;
+      nextCursor.value = null;
+      hasMore.value = false;
+    }
+
+    final queryParams = _buildQueryParams();
 
     try {
       final response = await _api.call(
@@ -134,29 +164,7 @@ class RentalsController extends GetxController {
 
     isLoadingMore.value = true;
 
-    final queryParams = <String, String>{
-      'limit': '10',
-      'cursor': nextCursor.value!,
-      if (selectedSort.value.isNotEmpty) 'sort': selectedSort.value,
-    };
-
-    if (selectedStageFilter.value != 'all') {
-      queryParams['stage'] = selectedStageFilter.value;
-    }
-
-    if (searchQuery.value.trim().isNotEmpty) {
-      queryParams['q'] = searchQuery.value.trim();
-    }
-
-    if (dateFrom.value != null) {
-      queryParams['dateFrom'] = DateFormat(
-        'yyyy-MM-dd',
-      ).format(dateFrom.value!);
-    }
-
-    if (dateTo.value != null) {
-      queryParams['dateTo'] = DateFormat('yyyy-MM-dd').format(dateTo.value!);
-    }
+    final queryParams = _buildQueryParams(cursor: nextCursor.value);
 
     try {
       final response = await _api.call(
@@ -229,11 +237,20 @@ class RentalsController extends GetxController {
   }
 
   void resetFilters() {
-    selectedStageFilter.value = 'all';
+    selectedStageFilters.assignAll(['all']);
     selectedSort.value = '';
     dateFrom.value = null;
     dateTo.value = null;
+    clearOverrideStageFilter();
     fetchRentals(isRefresh: true);
+  }
+
+  void applyFilters() {
+    clearOverrideStageFilter();
+    fetchRentals(isRefresh: true);
+    if (Get.isBottomSheetOpen == true) {
+      Get.back();
+    }
   }
 
   // ── Primary Action Handler with 409 Conflict Exception Handling ───────────
@@ -242,118 +259,226 @@ class RentalsController extends GetxController {
     BuildContext context,
   ) async {
     final stage = rental.stage.toLowerCase();
+    final isUpcoming = stage == 'ready' || stage == 'upcoming';
+    final isClosed =
+        rental.isClosed || stage == 'closed' || stage == 'inventory_settled';
+    final hasNoIssues = rental.issues == null || rental.issues!.hasNoIssues;
 
-    if (stage == 'closed') {
-      showToast('This rental is completed and closed.');
-      return;
-    }
+    final actionsList = rental.availableActions;
+    final hasActionsSpec = actionsList.isNotEmpty;
+
+    final showLoadOut = hasActionsSpec
+        ? (actionsList.contains('edit_rental_items') ||
+              actionsList.contains('start_load_out'))
+        : true;
+
+    final showSiteVerification = hasActionsSpec
+        ? actionsList.contains('site_verification')
+        : (!isUpcoming && !(isClosed && hasNoIssues));
+
+    final showWarehouseVerification = hasActionsSpec
+        ? actionsList.contains('warehouse_verification')
+        : (!isUpcoming && !(isClosed && hasNoIssues));
 
     final SiteModel site = rental.toSiteModel();
 
     // Show action bottom sheet
     Get.bottomSheet(
       Container(
-        padding: EdgeInsets.fromLTRB(20, 20, 20, 32),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
         decoration: const BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Header
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        rental.customerName,
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF0F172A),
-                        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Drag handle
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE2E8F0),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Header
+              Row(
+                children: [
+                  // Customer avatar
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          AppColors.primary.withValues(alpha: 0.12),
+                          AppColors.primary.withValues(alpha: 0.04),
+                        ],
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        rental.siteName,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: Color(0xFF64748B),
-                        ),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      rental.customerName.isNotEmpty
+                          ? rental.customerName[0].toUpperCase()
+                          : '?',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.primary,
                       ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          rental.customerName,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF0F172A),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          rental.siteName,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF64748B),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: IconButton(
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        size: 16,
+                        color: Color(0xFF94A3B8),
+                      ),
+                      padding: EdgeInsets.zero,
+                      onPressed: () => Get.back(),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+
+              // Gradient divider
+              Container(
+                height: 1,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      const Color(0xFFE2E8F0).withValues(alpha: 0),
+                      const Color(0xFFE2E8F0),
+                      const Color(0xFFE2E8F0).withValues(alpha: 0),
                     ],
                   ),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.close_rounded),
-                  onPressed: () => Get.back(),
+              ),
+              const SizedBox(height: 12),
+
+              // ── Edit Items ──────────────────────────────────────────────
+              if (showLoadOut)
+                _actionTile(
+                  icon: Icons.edit_note_rounded,
+                  title: isUpcoming ? 'Start Load-Out' : 'Edit Rental Items',
+                  subtitle: isUpcoming
+                      ? 'Begin scanning items for this rental'
+                      : 'View and modify items currently at site',
+                  color: const Color(0xFF2563EB),
+                  onTap: () async {
+                    Get.back();
+                    await Get.toNamed(AppRoutes.newRental, arguments: site);
+                    fetchRentals(isRefresh: true);
+                  },
                 ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            const Divider(height: 1),
-            const SizedBox(height: 12),
 
-            // ── Edit Items ──────────────────────────────────────────────
-            if (stage == 'ready' || stage == 'rented')
-              _actionTile(
-                icon: Icons.edit_note_rounded,
-                title: stage == 'ready' ? 'Start Load-Out' : 'Edit Rental Items',
-                subtitle: stage == 'ready'
-                    ? 'Begin scanning items for this rental'
-                    : 'View and modify items currently at site',
-                color: const Color(0xFF2563EB),
-                onTap: () {
-                  Get.back();
-                  Get.toNamed(AppRoutes.newRental, arguments: site);
-                },
-              ),
+              // ── Site Verification ──────────────────────────────────────
+              if (showSiteVerification)
+                _actionTile(
+                  icon: Icons.verified_user_outlined,
+                  title: 'Site Verification',
+                  subtitle: 'Verify items returned from the venue',
+                  color: const Color(0xFFFF6B00),
+                  onTap: () async {
+                    Get.back();
+                    await Get.toNamed(
+                      AppRoutes.siteVerification,
+                      arguments: {
+                        'siteId': rental.siteId,
+                        'verificationType': 'site',
+                      },
+                    );
+                    fetchRentals(isRefresh: true);
+                  },
+                ),
 
-            // ── Site Verification ──────────────────────────────────────
-            if (stage == 'rented' ||
-                rental.nextAction?.contains('return_verification') == true)
+              // ── Warehouse Verification ─────────────────────────────────
+              if (showWarehouseVerification)
+                _actionTile(
+                  icon: Icons.warehouse_outlined,
+                  title: 'Warehouse Verification',
+                  subtitle: 'Confirm items arrived at the godown',
+                  color: const Color(0xFF7C3AED),
+                  onTap: () async {
+                    Get.back();
+                    await Get.toNamed(
+                      AppRoutes.warehouseVerification,
+                      arguments: {
+                        'siteId': rental.siteId,
+                        'verificationType': 'warehouse',
+                      },
+                    );
+                    fetchRentals(isRefresh: true);
+                  },
+                ),
+
+              // ── History ─────────────────────────────────────────────────
               _actionTile(
-                icon: Icons.verified_user_outlined,
-                title: 'Site Verification',
-                subtitle: 'Verify items returned from the venue',
-                color: const Color(0xFFFF6B00),
+                icon: Icons.history_rounded,
+                title: 'History',
+                subtitle: 'Every accepted submission for this rental',
+                color: const Color(0xFF64748B),
                 onTap: () {
                   Get.back();
                   Get.toNamed(
-                    AppRoutes.siteVerification,
+                    AppRoutes.rentalHistory,
                     arguments: {
                       'siteId': rental.siteId,
-                      'verificationType': 'site',
+                      'siteName': rental.siteName,
+                      'customerName': rental.customerName,
                     },
                   );
                 },
               ),
-
-            // ── Warehouse Verification ─────────────────────────────────
-            if (stage == 'return_verified' ||
-                stage == 'rented' ||
-                rental.nextAction?.contains('warehouse') == true)
-              _actionTile(
-                icon: Icons.warehouse_outlined,
-                title: 'Warehouse Verification',
-                subtitle: 'Confirm items arrived at the godown',
-                color: const Color(0xFF6B21A8),
-                onTap: () {
-                  Get.back();
-                  Get.toNamed(
-                    AppRoutes.warehouseVerification,
-                    arguments: {
-                      'siteId': rental.siteId,
-                      'verificationType': 'warehouse',
-                    },
-                  );
-                },
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -367,44 +492,74 @@ class RentalsController extends GetxController {
     required VoidCallback onTap,
   }) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        onTap: onTap,
-        leading: Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(12),
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          splashColor: color.withValues(alpha: 0.06),
+          highlightColor: color.withValues(alpha: 0.03),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFF1F5F9), width: 1),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(icon, color: color, size: 22),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Color(0xFF94A3B8),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    color: color.withValues(alpha: 0.6),
+                    size: 14,
+                  ),
+                ),
+              ],
+            ),
           ),
-          child: Icon(icon, color: color, size: 22),
         ),
-        title: Text(
-          title,
-          style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            color: Color(0xFF0F172A),
-          ),
-        ),
-        subtitle: Text(
-          subtitle,
-          style: const TextStyle(
-            fontSize: 12,
-            color: Color(0xFF64748B),
-          ),
-        ),
-        trailing: const Icon(
-          Icons.chevron_right_rounded,
-          color: Color(0xFF94A3B8),
-        ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       ),
     );
   }
-
 
   /// Show user-friendly alert dialog on stage conflict error (409)
   void showStageConflictDialog({
