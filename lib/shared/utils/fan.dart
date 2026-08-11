@@ -1,10 +1,17 @@
+import 'dart:io';
+
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/services.dart';
 
 final AudioPlayer _audioPlayer = AudioPlayer();
 
 vibrateFn() async {
-  await HapticFeedback.lightImpact();
+  if (Platform.isIOS) {
+    await HapticFeedback.lightImpact();
+  } else {
+    await HapticFeedback.mediumImpact();
+    await HapticFeedback.vibrate();
+  }
 }
 
 vibrateFnSound() async {
