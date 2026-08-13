@@ -177,7 +177,9 @@ class VerificationController extends GetxController {
       for (final issue in issues) {
         final isSameProduct =
             (issue.productId.isNotEmpty && issue.productId == item.productId) ||
-            (issue.unitId != null && issue.unitId!.isNotEmpty && issue.unitId == item.unitId);
+            (issue.unitId != null &&
+                issue.unitId!.isNotEmpty &&
+                issue.unitId == item.unitId);
         if (isSameProduct) {
           issueQtyForItem += issue.quantity;
         }
@@ -343,7 +345,8 @@ class VerificationController extends GetxController {
         }
       }
 
-      final currentRes = v.result.value ?? VerdictResult.ok;
+      if (v.result.value == null) continue;
+      final currentRes = v.result.value!;
       final uniqueClientLineId = 'vfy-${const Uuid().v4().substring(0, 8)}';
 
       if (currentRes == VerdictResult.ok) {
@@ -507,8 +510,9 @@ class VerificationController extends GetxController {
       return;
     }
 
+    final allVerdicts = [...issueVerdicts, ...verdicts];
+
     // Validate damage description for damaged items
-    final allVerdicts = [...verdicts, ...issueVerdicts];
     for (final v in allVerdicts) {
       if (v.result.value == VerdictResult.damaged) {
         if (v.damageDescription.value.trim().isEmpty) {
@@ -521,13 +525,19 @@ class VerificationController extends GetxController {
       }
     }
 
+    final linesPayload = _buildVerdictsLinesPayload();
+    if (linesPayload.isEmpty) {
+      showToast(
+        'Please select a verdict for at least one item before submitting.',
+        isError: true,
+      );
+      return;
+    }
+
     isSubmitting.value = true;
 
     try {
-      final body = {
-        'idempotencyKey': const Uuid().v4(),
-        'lines': _buildVerdictsLinesPayload(),
-      };
+      final body = {'idempotencyKey': const Uuid().v4(), 'lines': linesPayload};
 
       log('📤 Submitting site verification body: $body');
 
@@ -583,8 +593,9 @@ class VerificationController extends GetxController {
       return;
     }
 
+    final allVerdicts = [...issueVerdicts, ...verdicts];
+
     // Validate damage description for damaged items
-    final allVerdicts = [...verdicts, ...issueVerdicts];
     for (final v in allVerdicts) {
       if (v.result.value == VerdictResult.damaged) {
         if (v.damageDescription.value.trim().isEmpty) {
@@ -597,13 +608,19 @@ class VerificationController extends GetxController {
       }
     }
 
+    final linesPayload = _buildVerdictsLinesPayload();
+    if (linesPayload.isEmpty) {
+      showToast(
+        'Please select a verdict for at least one item before submitting.',
+        isError: true,
+      );
+      return;
+    }
+
     isSubmitting.value = true;
 
     try {
-      final body = {
-        'idempotencyKey': const Uuid().v4(),
-        'lines': _buildVerdictsLinesPayload(),
-      };
+      final body = {'idempotencyKey': const Uuid().v4(), 'lines': linesPayload};
 
       log('📤 Submitting warehouse verification body: $body');
 
