@@ -231,6 +231,22 @@ class RentalAtSiteItem {
     if (kind == 'box') return boxes.isNotEmpty ? boxes.length : quantity;
     return quantity;
   }
+
+  RentalAtSiteItem copyWithQuantity(int newQuantity) {
+    return RentalAtSiteItem(
+      kind: kind,
+      productId: productId,
+      unitId: unitId,
+      boxUnitId: boxUnitId,
+      name: name,
+      code: code,
+      unitCode: unitCode,
+      quantity: newQuantity,
+      units: units,
+      boxes: boxes,
+      contents: contents,
+    );
+  }
 }
 
 class RentalIssueItem {

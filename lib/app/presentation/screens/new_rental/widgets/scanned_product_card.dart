@@ -46,147 +46,159 @@ class ScannedProductCard extends StatelessWidget {
         ? Icons.sell_outlined
         : Icons.inventory_2_outlined;
 
-    return Dismissible(
-      key: ValueKey(cardKey),
-      direction: DismissDirection.endToStart,
-      onDismissed: (_) => ctrl.removeItem(index),
-      background: Container(
-        margin: EdgeInsets.only(bottom: 12.h),
-        padding: EdgeInsets.only(right: 20.w),
-        alignment: Alignment.centerRight,
-        decoration: BoxDecoration(
-          color: Colors.red.shade50,
-          borderRadius: BorderRadius.circular(16.r),
-          border: Border.all(color: Colors.red.shade100),
-        ),
-        child: Icon(Icons.delete_outline_rounded, color: Colors.red.shade400),
+    final childCard = Container(
+      margin: EdgeInsets.only(bottom: 12.h),
+      padding: EdgeInsets.all(12.r),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16.r),
+        border: Border.all(color: AppColors.divider),
       ),
-      child: Container(
-        margin: EdgeInsets.only(bottom: 12.h),
-        padding: EdgeInsets.all(12.r),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16.r),
-          border: Border.all(color: AppColors.divider),
-        ),
-        child: Row(
-          children: [
-            // Image / Icon Container
-            Container(
-              width: 48.w,
-              height: 48.w,
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(12.r),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12.r),
-                child:
-                    (item.product.imageUrl != null &&
-                        item.product.imageUrl!.trim().isNotEmpty)
-                    ? CachedNetworkImage(
-                        imageUrl: item.product.imageUrl!.trim(),
-                        fit: BoxFit.cover,
-                        placeholder: (context, url) => Center(
-                          child: SizedBox(
-                            width: 16.w,
-                            height: 16.w,
-                            child: const CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: AppColors.primary,
-                            ),
+      child: Row(
+        children: [
+          // Image / Icon Container
+          Container(
+            width: 48.w,
+            height: 48.w,
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(12.r),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12.r),
+              child:
+                  (item.product.imageUrl != null &&
+                      item.product.imageUrl!.trim().isNotEmpty)
+                  ? CachedNetworkImage(
+                      imageUrl: item.product.imageUrl!.trim(),
+                      fit: BoxFit.cover,
+                      placeholder: (context, url) => Center(
+                        child: SizedBox(
+                          width: 16.w,
+                          height: 16.w,
+                          child: const CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.primary,
                           ),
                         ),
-                        errorWidget: (context, url, error) => Center(
-                          child: Icon(
-                            fallbackIcon,
-                            size: 22.w,
-                            color: AppColors.textCaption,
-                          ),
-                        ),
-                      )
-                    : Center(
+                      ),
+                      errorWidget: (context, url, error) => Center(
                         child: Icon(
                           fallbackIcon,
                           size: 22.w,
                           color: AppColors.textCaption,
                         ),
                       ),
-              ),
-            ),
-            12.wBox,
-            // Product Details
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AppText(
-                    item.product.name,
-                    size: 14,
-                    weight: FontWeight.w700,
-                    family: context.fontBold,
-                    color: AppColors.textH1,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: AppText(
-                          displayCode,
-                          size: 11,
-                          color: AppColors.textCaption,
-                          family: context.fontRegular,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                    )
+                  : Center(
+                      child: Icon(
+                        fallbackIcon,
+                        size: 22.w,
+                        color: AppColors.textCaption,
                       ),
-                      4.wBox,
-                      Builder(
-                        builder: (_) {
-                          final isBox = item.kind == 'box';
-                          final isUnit = item.kind == 'unit';
-                          final badgeBg = isBox
-                              ? const Color(0xFFF3E8FF)
-                              : (isUnit
-                                    ? const Color(0xFFEFF6FF)
-                                    : const Color(0xFFF1F5F9));
-                          final badgeFg = isBox
-                              ? const Color(0xFF7C3AED)
-                              : (isUnit
-                                    ? const Color(0xFF2563EB)
-                                    : const Color(0xFF475569));
-
-                          return Container(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: 6.w,
-                              vertical: 2.h,
-                            ),
-                            decoration: BoxDecoration(
-                              color: badgeBg,
-                              borderRadius: BorderRadius.circular(6.r),
-                            ),
-                            child: Text(
-                              item.kind.toUpperCase(),
-                              style: TextStyle(
-                                fontSize: 9.sp,
-                                fontWeight: FontWeight.w700,
-                                color: badgeFg,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+                    ),
             ),
-            10.wBox,
+          ),
+          12.wBox,
+          // Product Details
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AppText(
+                  item.product.name,
+                  size: 14,
+                  weight: FontWeight.w700,
+                  family: context.fontBold,
+                  color: AppColors.textH1,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: AppText(
+                        displayCode,
+                        size: 11,
+                        color: AppColors.textCaption,
+                        family: context.fontRegular,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    4.wBox,
+                    Builder(
+                      builder: (_) {
+                        final isBox = item.kind == 'box';
+                        final isUnit = item.kind == 'unit';
+                        final badgeBg = isBox
+                            ? const Color(0xFFF3E8FF)
+                            : (isUnit
+                                  ? const Color(0xFFEFF6FF)
+                                  : const Color(0xFFF1F5F9));
+                        final badgeFg = isBox
+                            ? const Color(0xFF7C3AED)
+                            : (isUnit
+                                  ? const Color(0xFF2563EB)
+                                  : const Color(0xFF475569));
 
-            // Controls (Quantity +/- or single unit/box indicator with Delete button)
-            Row(
+                        return Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 6.w,
+                            vertical: 2.h,
+                          ),
+                          decoration: BoxDecoration(
+                            color: badgeBg,
+                            borderRadius: BorderRadius.circular(6.r),
+                          ),
+                          child: Text(
+                            item.kind.toUpperCase(),
+                            style: TextStyle(
+                              fontSize: 9.sp,
+                              fontWeight: FontWeight.w700,
+                              color: badgeFg,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          10.wBox,
+
+          // Controls (Quantity +/- or single unit/box indicator with Delete button)
+          Obx(() {
+            if (ctrl.isReadOnly.value) {
+              return Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: 10.w,
+                  vertical: 6.h,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(8.r),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Text(
+                  item.kind == 'box'
+                      ? '${item.quantity.value} Box'
+                      : (item.kind == 'unit'
+                            ? '${item.quantity.value} Unit'
+                            : '${item.quantity.value}'),
+                  style: TextStyle(
+                    fontSize: 12.sp,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textH2,
+                  ),
+                ),
+              );
+            }
+
+            return Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (item.kind == 'product')
@@ -268,35 +280,56 @@ class ScannedProductCard extends StatelessWidget {
                     ),
                   )
                 else
-                  Obx(
-                    () => Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 10.w,
-                        vertical: 6.h,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(8.r),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                      ),
-                      child: Text(
-                        item.kind == 'box'
-                            ? '${item.quantity.value} Box'
-                            : '${item.quantity.value} Unit',
-                        style: TextStyle(
-                          fontSize: 11.sp,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textH2,
-                        ),
+                  Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 10.w,
+                      vertical: 6.h,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(8.r),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: Text(
+                      item.kind == 'box'
+                          ? '${item.quantity.value} Box'
+                          : '${item.quantity.value} Unit',
+                      style: TextStyle(
+                        fontSize: 11.sp,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textH2,
                       ),
                     ),
                   ),
               ],
-            ),
-          ],
-        ),
+            );
+          }),
+        ],
       ),
     );
+
+    return Obx(() {
+      if (ctrl.isReadOnly.value) {
+        return childCard;
+      }
+      return Dismissible(
+        key: ValueKey(cardKey),
+        direction: DismissDirection.endToStart,
+        onDismissed: (_) => ctrl.removeItem(index),
+        background: Container(
+          margin: EdgeInsets.only(bottom: 12.h),
+          padding: EdgeInsets.only(right: 20.w),
+          alignment: Alignment.centerRight,
+          decoration: BoxDecoration(
+            color: Colors.red.shade50,
+            borderRadius: BorderRadius.circular(16.r),
+            border: Border.all(color: Colors.red.shade100),
+          ),
+          child: Icon(Icons.delete_outline_rounded, color: Colors.red.shade400),
+        ),
+        child: childCard,
+      );
+    });
   }
 
   Widget _buildActionBtn({

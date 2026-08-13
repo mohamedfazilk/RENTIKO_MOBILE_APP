@@ -51,6 +51,8 @@ class NewRentalController extends GetxController {
   final RxBool isEditMode = false.obs;
   final RxBool isLoadingWorkspace = false.obs;
 
+  final RxBool isReadOnly = false.obs;
+
   bool get hasNewItems =>
       scannedItems.any((item) => !item.isFromExistingWorkspace);
 
@@ -86,6 +88,16 @@ class NewRentalController extends GetxController {
             ? Map<String, dynamic>.from(data['customer'])
             : null;
         final stageStr = data['stage']?.toString() ?? 'upcoming';
+
+        final normalizedStage = stageStr.toLowerCase();
+        if (normalizedStage == 'return_verified' ||
+            normalizedStage == 'warehouse_verified' ||
+            normalizedStage == 'closed' ||
+            normalizedStage == 'inventory_settled') {
+          isReadOnly.value = true;
+        } else {
+          isReadOnly.value = false;
+        }
 
         if (data.containsKey('site') ||
             data.containsKey('customer') ||

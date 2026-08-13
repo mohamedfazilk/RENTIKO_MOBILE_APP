@@ -169,7 +169,8 @@ class NewRentalPage extends StatelessWidget {
                             Obx(
                               () =>
                                   ctrl.scannedItems.isNotEmpty &&
-                                      !ctrl.isScanning.value
+                                      !ctrl.isScanning.value &&
+                                      !ctrl.isReadOnly.value
                                   ? _buildScanMoreBtn(context, ctrl)
                                   : const SizedBox(),
                             ),
@@ -181,27 +182,74 @@ class NewRentalPage extends StatelessWidget {
                   ),
 
                   // Bottom Submit Bar
-                  Container(
-                    padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 16.h),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.05),
-                          blurRadius: 10,
-                          offset: const Offset(0, -5),
+                  Obx(() {
+                    if (ctrl.isReadOnly.value) {
+                      return Container(
+                        padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 16.h),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.05),
+                              blurRadius: 10,
+                              offset: const Offset(0, -5),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Obx(() {
-                          final canSubmit =
-                              ctrl.scannedItems.isNotEmpty ||
-                              ctrl.removedWorkspaceItems.isNotEmpty;
+                        child: Container(
+                          width: double.infinity,
+                          padding: EdgeInsets.symmetric(
+                            vertical: 14.h,
+                            horizontal: 16.w,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(12.r),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.lock_outline_rounded,
+                                size: 16.w,
+                                color: AppColors.textCaption,
+                              ),
+                              8.wBox,
+                              Text(
+                                'Site Verification Completed (View Only)',
+                                style: TextStyle(
+                                  fontSize: 13.sp,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }
 
-                          return SizedBox(
+                    final canSubmit =
+                        ctrl.scannedItems.isNotEmpty ||
+                        ctrl.removedWorkspaceItems.isNotEmpty;
+
+                    return Container(
+                      padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 16.h),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.05),
+                            blurRadius: 10,
+                            offset: const Offset(0, -5),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
                             width: double.infinity,
                             height: 52.h,
                             child: ElevatedButton(
@@ -253,11 +301,9 @@ class NewRentalPage extends StatelessWidget {
                                       ),
                                     ),
                             ),
-                          );
-                        }),
-                        8.hBox,
-                        Obx(
-                          () => AppText(
+                          ),
+                          8.hBox,
+                          AppText(
                             ctrl.hasNewItems || !ctrl.isEditMode.value
                                 ? 'Submits scanned items for the selected site'
                                 : 'Updates rental items for the selected site',
@@ -265,10 +311,10 @@ class NewRentalPage extends StatelessWidget {
                             color: AppColors.textCaption,
                             family: context.fontRegular,
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
+                        ],
+                      ),
+                    );
+                  }),
                 ],
               ),
               if (isSubmitting)

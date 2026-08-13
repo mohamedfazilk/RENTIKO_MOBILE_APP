@@ -279,6 +279,12 @@ class RentalsController extends GetxController {
         ? actionsList.contains('warehouse_verification')
         : (!isUpcoming && !(isClosed && hasNoIssues));
 
+    final stageStr = rental.stage.toLowerCase();
+    final isSiteVerified = stageStr == 'return_verified' ||
+        stageStr == 'warehouse_verified' ||
+        stageStr == 'closed' ||
+        stageStr == 'inventory_settled';
+
     final SiteModel site = rental.toSiteModel();
 
     // Show action bottom sheet
@@ -405,11 +411,19 @@ class RentalsController extends GetxController {
               // ── Edit Items ──────────────────────────────────────────────
               if (showLoadOut)
                 _actionTile(
-                  icon: Icons.edit_note_rounded,
-                  title: isUpcoming ? 'Start Load-Out' : 'Edit Rental Items',
+                  icon: isSiteVerified
+                      ? Icons.visibility_outlined
+                      : Icons.edit_note_rounded,
+                  title: isUpcoming
+                      ? 'Start Load-Out'
+                      : (isSiteVerified
+                            ? 'View Rental Items'
+                            : 'Edit Rental Items'),
                   subtitle: isUpcoming
                       ? 'Begin scanning items for this rental'
-                      : 'View and modify items currently at site',
+                      : (isSiteVerified
+                            ? 'View items currently at site (Read Only)'
+                            : 'View and modify items currently at site'),
                   color: const Color(0xFF2563EB),
                   onTap: () async {
                     Get.back();

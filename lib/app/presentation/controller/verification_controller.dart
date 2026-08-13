@@ -36,7 +36,7 @@ class ItemVerdict {
   final RentalAtSiteItem item;
   final bool isIssue;
   final RentalIssueItem? issue;
-  final Rx<VerdictResult> result;
+  final Rx<VerdictResult?> result;
   final RxInt okQty;
   final RxInt damagedQty;
   final RxString damageDescription;
@@ -45,11 +45,12 @@ class ItemVerdict {
   final RxList<String> photoLocalPaths; // local file paths picked by user
   final RxList<String> uploadedPhotoIds; // server photoIds after upload
   final RxBool isExpanded;
+  final RxBool showIssueDetails;
   final RxList<BoxContentVerdict> boxContentVerdicts;
   final RxBool showContents;
 
   ItemVerdict({required this.item, this.isIssue = false, this.issue})
-    : result = VerdictResult.ok.obs,
+    : result = Rx<VerdictResult?>(isIssue ? null : VerdictResult.ok),
       okQty = item.quantity.obs,
       damagedQty = 0.obs,
       damageDescription = ''.obs,
@@ -58,6 +59,7 @@ class ItemVerdict {
       photoLocalPaths = <String>[].obs,
       uploadedPhotoIds = <String>[].obs,
       isExpanded = isIssue.obs,
+      showIssueDetails = false.obs,
       boxContentVerdicts = item.contents
           .map((c) => BoxContentVerdict(content: c))
           .toList()
@@ -141,14 +143,7 @@ class VerificationController extends GetxController {
             ? ws.inTransit
             : ws.atSite;
 
-        final issuesToVerify = ws.issuesList.where((issue) {
-          final cp = issue.checkpoint.toLowerCase();
-          if (verificationType == 'warehouse') {
-            return cp == 'warehouse' || cp == 'godown';
-          } else {
-            return cp == 'return' || cp == 'site' || cp.isEmpty;
-          }
-        }).toList();
+        final issuesToVerify = ws.issuesList;
 
         _buildVerdicts(itemsToVerify, issuesToVerify);
       }
@@ -164,7 +159,6 @@ class VerificationController extends GetxController {
     List<RentalAtSiteItem> items,
     List<RentalIssueItem> issues,
   ) {
-    verdicts.assignAll(items.map((item) => ItemVerdict(item: item)).toList());
     issueVerdicts.assignAll(
       issues
           .map(
@@ -175,6 +169,28 @@ class VerificationController extends GetxController {
             ),
           )
           .toList(),
+    );
+
+    final adjustedItems = <RentalAtSiteItem>[];
+    for (final item in items) {
+      int issueQtyForItem = 0;
+      for (final issue in issues) {
+        final isSameProduct =
+            (issue.productId.isNotEmpty && issue.productId == item.productId) ||
+            (issue.unitId != null && issue.unitId!.isNotEmpty && issue.unitId == item.unitId);
+        if (isSameProduct) {
+          issueQtyForItem += issue.quantity;
+        }
+      }
+
+      final remainingQty = item.quantity - issueQtyForItem;
+      if (remainingQty > 0) {
+        adjustedItems.add(item.copyWithQuantity(remainingQty));
+      }
+    }
+
+    verdicts.assignAll(
+      adjustedItems.map((item) => ItemVerdict(item: item)).toList(),
     );
   }
 
@@ -191,11 +207,12 @@ class VerificationController extends GetxController {
       v.isExpanded.value = isIssue;
     } else {
       v.isExpanded.value = true;
-      if (result == VerdictResult.damaged && v.damagedQty.value == 0) {
-        v.damagedQty.value = 1;
-      }
-      if (result == VerdictResult.missing && v.missingQty.value == 0) {
-        v.missingQty.value = 1;
+      if (result == VerdictResult.damaged) {
+        v.damagedQty.value = v.totalQty;
+        v.missingQty.value = 0;
+      } else if (result == VerdictResult.missing) {
+        v.missingQty.value = v.totalQty;
+        v.damagedQty.value = 0;
       }
     }
     verdicts.refresh();
@@ -262,7 +279,7 @@ class VerificationController extends GetxController {
   // ── Helper to build lines payload matching OpenAPI return-verification spec ──
   List<Map<String, dynamic>> _buildVerdictsLinesPayload() {
     final lines = <Map<String, dynamic>>[];
-    final allVerdicts = [...verdicts, ...issueVerdicts];
+    final allVerdicts = [...issueVerdicts, ...verdicts];
 
     for (final v in allVerdicts) {
       final totalQty = v.isIssue ? v.okQty.value : v.totalQty;
@@ -326,33 +343,42 @@ class VerificationController extends GetxController {
         }
       }
 
-      if (v.result.value == VerdictResult.ok) {
+      final currentRes = v.result.value ?? VerdictResult.ok;
+      final uniqueClientLineId = 'vfy-${const Uuid().v4().substring(0, 8)}';
+
+      if (currentRes == VerdictResult.ok) {
         final lineMap = <String, dynamic>{
           'kind': kindStr,
-          'clientLineId': 'card-$kindStr-$sanitizedId-okay',
+          'clientLineId': uniqueClientLineId,
           idKey: sanitizedId,
           'quantity': totalQty,
           'verdict': 'okay',
         };
+        if (v.isIssue && v.issue != null && v.issue!.issueId.isNotEmpty) {
+          lineMap['issueId'] = v.issue!.issueId;
+        }
         if (kindStr == 'box') {
           lineMap['contentExceptions'] = contentExceptions;
         }
         lines.add(lineMap);
-      } else if (v.result.value == VerdictResult.damaged) {
+      } else if (currentRes == VerdictResult.damaged) {
         final dmgQty = v.damagedQty.value > 0 ? v.damagedQty.value : 1;
         final okQty = (totalQty - dmgQty).clamp(0, totalQty);
         final description = v.damageDescription.value.trim().isNotEmpty
             ? v.damageDescription.value.trim()
-            : 'Damaged item reported during return verification';
+            : 'Damaged item reported during verification';
 
         if (okQty > 0) {
           final okLineMap = <String, dynamic>{
             'kind': kindStr,
-            'clientLineId': 'card-$kindStr-$sanitizedId-okay',
+            'clientLineId': 'vfy-${const Uuid().v4().substring(0, 8)}',
             idKey: sanitizedId,
             'quantity': okQty,
             'verdict': 'okay',
           };
+          if (v.isIssue && v.issue != null && v.issue!.issueId.isNotEmpty) {
+            okLineMap['issueId'] = v.issue!.issueId;
+          }
           if (kindStr == 'box') {
             okLineMap['contentExceptions'] = contentExceptions;
           }
@@ -361,28 +387,34 @@ class VerificationController extends GetxController {
 
         final dmgLineMap = <String, dynamic>{
           'kind': kindStr,
-          'clientLineId': 'card-$kindStr-$sanitizedId-damaged',
+          'clientLineId': 'vfy-${const Uuid().v4().substring(0, 8)}',
           idKey: sanitizedId,
           'quantity': dmgQty,
           'verdict': 'damaged',
           'damage': {'description': description},
         };
+        if (v.isIssue && v.issue != null && v.issue!.issueId.isNotEmpty) {
+          dmgLineMap['issueId'] = v.issue!.issueId;
+        }
         if (kindStr == 'box') {
           dmgLineMap['contentExceptions'] = contentExceptions;
         }
         lines.add(dmgLineMap);
-      } else if (v.result.value == VerdictResult.missing) {
+      } else if (currentRes == VerdictResult.missing) {
         final missQty = v.missingQty.value > 0 ? v.missingQty.value : 1;
         final okQty = (totalQty - missQty).clamp(0, totalQty);
 
         if (okQty > 0) {
           final okLineMap = <String, dynamic>{
             'kind': kindStr,
-            'clientLineId': 'card-$kindStr-$sanitizedId-okay',
+            'clientLineId': 'vfy-${const Uuid().v4().substring(0, 8)}',
             idKey: sanitizedId,
             'quantity': okQty,
             'verdict': 'okay',
           };
+          if (v.isIssue && v.issue != null && v.issue!.issueId.isNotEmpty) {
+            okLineMap['issueId'] = v.issue!.issueId;
+          }
           if (kindStr == 'box') {
             okLineMap['contentExceptions'] = contentExceptions;
           }
@@ -391,11 +423,14 @@ class VerificationController extends GetxController {
 
         final missLineMap = <String, dynamic>{
           'kind': kindStr,
-          'clientLineId': 'card-$kindStr-$sanitizedId-missing',
+          'clientLineId': 'vfy-${const Uuid().v4().substring(0, 8)}',
           idKey: sanitizedId,
           'quantity': missQty,
           'verdict': 'missing',
         };
+        if (v.isIssue && v.issue != null && v.issue!.issueId.isNotEmpty) {
+          missLineMap['issueId'] = v.issue!.issueId;
+        }
         if (kindStr == 'box') {
           missLineMap['contentExceptions'] = contentExceptions;
         }

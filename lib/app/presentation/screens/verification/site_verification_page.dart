@@ -11,6 +11,7 @@ import 'package:rentiko/core/extensions/localization_extension.dart';
 import 'package:rentiko/core/extensions/margin_ext.dart';
 import 'package:rentiko/core/theme/colors.dart';
 import 'package:rentiko/shared/widgets/app_text.dart';
+import 'package:rentiko/shared/widgets/rental_workflow_stepper.dart';
 import '../../controller/verification_controller.dart';
 
 class SiteVerificationPage extends StatelessWidget {
@@ -90,6 +91,9 @@ class SiteVerificationPage extends StatelessWidget {
           children: [
             Column(
               children: [
+                // ── Web-aligned Stepper Header ────────────────────────
+                const RentalWorkflowStepper(currentStep: 2),
+
                 Expanded(
                   child: SingleChildScrollView(
                     padding: EdgeInsets.symmetric(
@@ -117,42 +121,30 @@ class SiteVerificationPage extends StatelessWidget {
                               10.hBox,
                               Row(
                                 children: [
+                                  AppText(
+                                    'OPEN ISSUES',
+                                    size: 11,
+                                    color: AppColors.textCaption,
+                                    weight: FontWeight.w700,
+                                    family: context.fontBold,
+                                    letterSpacing: 1.2,
+                                  ),
+                                  8.wBox,
                                   Container(
                                     padding: EdgeInsets.symmetric(
-                                      horizontal: 6.w,
+                                      horizontal: 8.w,
                                       vertical: 2.h,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFEFF6FF),
-                                      borderRadius: BorderRadius.circular(4.r),
-                                    ),
-                                    child: Text(
-                                      'OPEN ISSUES',
-                                      style: TextStyle(
-                                        fontSize: 10.sp,
-                                        fontWeight: FontWeight.w700,
-                                        color: const Color(0xFF2563EB),
-                                        letterSpacing: 0.5,
-                                      ),
-                                    ),
-                                  ),
-                                  6.wBox,
-                                  Container(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: 7.w,
-                                      vertical: 1.h,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.primary,
+                                      color: const Color(0xFFF97316),
                                       borderRadius: BorderRadius.circular(10.r),
                                     ),
-                                    child: Text(
+                                    child: AppText(
                                       '${ctrl.issueVerdicts.length}',
-                                      style: TextStyle(
-                                        fontSize: 10.sp,
-                                        fontWeight: FontWeight.w700,
-                                        color: Colors.white,
-                                      ),
+                                      size: 10,
+                                      color: Colors.white,
+                                      weight: FontWeight.w700,
+                                      family: context.fontBold,
                                     ),
                                   ),
                                 ],
@@ -412,40 +404,73 @@ class SiteVerificationPage extends StatelessWidget {
           const Divider(height: 1, color: AppColors.divider),
           Padding(
             padding: EdgeInsets.all(14.w),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
-                  Icons.calendar_today_outlined,
-                  size: 14.w,
-                  color: AppColors.textCaption,
+                _buildWebHeaderDetailRow(
+                  context,
+                  icon: Icons.person_outline_rounded,
+                  iconColor: const Color(0xFF3B82F6),
+                  label: 'Customer',
+                  value: site.customer?.displayName ?? 'N/A',
                 ),
-                6.wBox,
-                AppText(
-                  site.displayDates,
-                  size: 12,
-                  color: AppColors.textMuted,
-                  family: context.fontRegular,
+                8.hBox,
+                _buildWebHeaderDetailRow(
+                  context,
+                  icon: Icons.phone_outlined,
+                  iconColor: const Color(0xFF10B981),
+                  label: 'Mobile',
+                  value: site.mobile ?? 'N/A',
                 ),
-                const Spacer(),
-                if (site.mobile != null && site.mobile!.isNotEmpty) ...[
-                  Icon(
-                    Icons.phone_outlined,
-                    size: 14.w,
-                    color: AppColors.textCaption,
-                  ),
-                  6.wBox,
-                  AppText(
-                    site.mobile!,
-                    size: 12,
-                    color: AppColors.textMuted,
-                    family: context.fontRegular,
-                  ),
-                ],
+                8.hBox,
+                _buildWebHeaderDetailRow(
+                  context,
+                  icon: Icons.calendar_today_outlined,
+                  iconColor: const Color(0xFF8B5CF6),
+                  label: 'Event Date',
+                  value: site.displayDates,
+                ),
               ],
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildWebHeaderDetailRow(
+    BuildContext context, {
+    required IconData icon,
+    required Color iconColor,
+    required String label,
+    required String value,
+  }) {
+    return Row(
+      children: [
+        Icon(icon, size: 15.w, color: iconColor),
+        8.wBox,
+        Text(
+          '$label: ',
+          style: TextStyle(
+            fontSize: 12.sp,
+            color: const Color(0xFF6B7280),
+            fontFamily: context.fontRegular,
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: TextStyle(
+              fontSize: 12.5.sp,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textH1,
+              fontFamily: context.fontBold,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
     );
   }
 
@@ -560,7 +585,11 @@ class SiteVerificationPage extends StatelessWidget {
                 child: ElevatedButton(
                   onPressed: isSubmitting
                       ? null
-                      : () => ctrl.submitSiteVerification(),
+                      : () => _showVerificationConfirmDialog(
+                            context: context,
+                            ctrl: ctrl,
+                            isWarehouse: false,
+                          ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: canSubmit
                         ? AppColors.primary
@@ -695,6 +724,9 @@ class _VerificationItemCard extends StatelessWidget {
         case VerdictResult.missing:
           borderColor = const Color(0xFFB91C1C).withValues(alpha: 0.4);
           break;
+        case null:
+          borderColor = const Color(0xFFE5E7EB);
+          break;
       }
 
       return Container(
@@ -810,32 +842,53 @@ class _VerificationItemCard extends StatelessWidget {
                         ),
                         if (verdict.isIssue) ...[
                           4.hBox,
-                          Text(
-                            'Reported ${verdict.issue?.issueKind ?? "damaged"} · ${verdict.issue?.openedAt.split("T").first ?? ""}',
-                            style: TextStyle(
-                              fontSize: 10.sp,
-                              fontWeight: FontWeight.w600,
-                              color: const Color(0xFFC2410C),
+                          InkWell(
+                            onTap: () => verdict.showIssueDetails.toggle(),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'Reported ${verdict.issue?.issueKind ?? "damaged"} · ${verdict.issue?.openedAt.split("T").first ?? ""}',
+                                    style: TextStyle(
+                                      fontSize: 11.sp,
+                                      fontWeight: FontWeight.w600,
+                                      color: const Color(0xFFC2410C),
+                                    ),
+                                  ),
+                                ),
+                                Obx(
+                                  () => Icon(
+                                    verdict.showIssueDetails.value
+                                        ? Icons.keyboard_arrow_up_rounded
+                                        : Icons.keyboard_arrow_down_rounded,
+                                    size: 20.w,
+                                    color: const Color(0xFFC2410C),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          if (verdict.issue != null &&
-                              ((verdict.issue!.damageDescription != null &&
-                                      verdict.issue!.damageDescription!
-                                          .trim()
-                                          .isNotEmpty) ||
-                                  verdict
-                                      .issue!
-                                      .damageEvidence
-                                      .isNotEmpty)) ...[
-                            4.hBox,
-                            Container(
+                          Obx(() {
+                            if (!verdict.showIssueDetails.value) {
+                              return const SizedBox.shrink();
+                            }
+                            if (verdict.issue == null ||
+                                ((verdict.issue!.damageDescription == null ||
+                                        verdict.issue!.damageDescription!
+                                            .trim()
+                                            .isEmpty) &&
+                                    verdict.issue!.damageEvidence.isEmpty)) {
+                              return const SizedBox.shrink();
+                            }
+                            return Container(
                               width: double.infinity,
-                              padding: EdgeInsets.all(8.w),
+                              margin: EdgeInsets.only(top: 4.h),
+                              padding: EdgeInsets.all(10.w),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFFFF7ED),
-                                borderRadius: BorderRadius.circular(6.r),
+                                color: const Color(0xFFFEF9C3),
+                                borderRadius: BorderRadius.circular(8.r),
                                 border: Border.all(
-                                  color: const Color(0xFFFFEDD5),
+                                  color: const Color(0xFFFDE047),
                                 ),
                               ),
                               child: Column(
@@ -851,9 +904,9 @@ class _VerificationItemCard extends StatelessWidget {
                                           CrossAxisAlignment.start,
                                       children: [
                                         Icon(
-                                          Icons.info_outline_rounded,
-                                          size: 12.sp,
-                                          color: const Color(0xFFC2410C),
+                                          Icons.warning_amber_rounded,
+                                          size: 14.sp,
+                                          color: const Color(0xFF854D0E),
                                         ),
                                         4.wBox,
                                         Expanded(
@@ -861,8 +914,8 @@ class _VerificationItemCard extends StatelessWidget {
                                             verdict.issue!.damageDescription!
                                                 .trim(),
                                             style: TextStyle(
-                                              fontSize: 10.5.sp,
-                                              color: const Color(0xFF9A3412),
+                                              fontSize: 11.sp,
+                                              color: const Color(0xFF713F12),
                                               fontFamily: context.fontRegular,
                                             ),
                                             maxLines: 3,
@@ -880,9 +933,9 @@ class _VerificationItemCard extends StatelessWidget {
                                     Text(
                                       '${verdict.issue!.damageEvidence.length} damage photo${verdict.issue!.damageEvidence.length != 1 ? 's' : ''} recorded',
                                       style: TextStyle(
-                                        fontSize: 9.5.sp,
+                                        fontSize: 10.sp,
                                         fontWeight: FontWeight.w600,
-                                        color: const Color(0xFFEA580C),
+                                        color: const Color(0xFFA16207),
                                       ),
                                     ),
                                     6.hBox,
@@ -914,8 +967,8 @@ class _VerificationItemCard extends StatelessWidget {
                                                       width: 48.w,
                                                       height: 48.w,
                                                       color: const Color(
-                                                        0xFFFED7AA,
-                                                      ).withValues(alpha: 0.3),
+                                                        0xFFFEF08A,
+                                                      ),
                                                       child: const Center(
                                                         child: SizedBox(
                                                           width: 14,
@@ -924,7 +977,7 @@ class _VerificationItemCard extends StatelessWidget {
                                                               CircularProgressIndicator(
                                                                 strokeWidth: 2,
                                                                 color: Color(
-                                                                  0xFFEA580C,
+                                                                  0xFF854D0E,
                                                                 ),
                                                               ),
                                                         ),
@@ -939,14 +992,14 @@ class _VerificationItemCard extends StatelessWidget {
                                                       width: 48.w,
                                                       height: 48.w,
                                                       color: const Color(
-                                                        0xFFFED7AA,
-                                                      ).withValues(alpha: 0.5),
+                                                        0xFFFEF08A,
+                                                      ),
                                                       child: Icon(
                                                         Icons
                                                             .broken_image_outlined,
                                                         size: 18.w,
                                                         color: const Color(
-                                                          0xFFEA580C,
+                                                          0xFF854D0E,
                                                         ),
                                                       ),
                                                     ),
@@ -959,8 +1012,8 @@ class _VerificationItemCard extends StatelessWidget {
                                   ],
                                 ],
                               ),
-                            ),
-                          ],
+                            );
+                          }),
                         ],
                       ],
                     ),
@@ -1082,17 +1135,19 @@ class _VerificationItemCard extends StatelessWidget {
             ],
 
             // ── Expanded Form (Recovered / Damaged / Missing Details) ─────
-            if (isExpanded) ...[
-              const Divider(height: 1, color: Color(0xFFF1F5F9)),
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: EdgeInsets.all(14.w),
-                child: result == VerdictResult.ok
-                    ? _buildRecoveredForm(context)
-                    : (result == VerdictResult.damaged
-                          ? _buildDamagedForm(context)
-                          : _buildMissingForm(context)),
-              ),
+            if (result != null && isExpanded) ...[
+              if (result != VerdictResult.ok || isIssueCard) ...[
+                const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  padding: EdgeInsets.all(14.w),
+                  child: result == VerdictResult.ok
+                      ? _buildRecoveredForm(context)
+                      : (result == VerdictResult.damaged
+                            ? _buildDamagedForm(context)
+                            : _buildMissingForm(context)),
+                ),
+              ],
             ],
           ],
         ),
@@ -1332,23 +1387,20 @@ class _VerificationItemCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (verdict.totalQty > 1) ...[
-          // Damaged Quantity
-          Row(
-            children: [
-              AppText(
-                'Damaged Qty',
-                size: 12,
-                color: AppColors.textH2,
-                weight: FontWeight.w600,
-                family: context.fontSemiBold,
-              ),
-              const Spacer(),
-              _QtyCounter(value: verdict.damagedQty, maxVal: verdict.totalQty),
-            ],
-          ),
-          12.hBox,
-        ],
+        Row(
+          children: [
+            AppText(
+              'Damaged Qty',
+              size: 12,
+              color: AppColors.textH2,
+              weight: FontWeight.w600,
+              family: context.fontSemiBold,
+            ),
+            const Spacer(),
+            _QtyCounter(value: verdict.damagedQty, maxVal: verdict.totalQty),
+          ],
+        ),
+        12.hBox,
 
         // Damage Description
         Row(
@@ -1408,7 +1460,6 @@ class _VerificationItemCard extends StatelessWidget {
 
   // ── Missing Form ─────────────────────────────────────────────────────────
   Widget _buildMissingForm(BuildContext context) {
-    if (verdict.totalQty <= 1) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1905,5 +1956,280 @@ void _openImageViewer(
         ),
       );
     },
+  );
+}
+
+// ── Verification Confirmation Dialog ─────────────────────────────────────────
+void _showVerificationConfirmDialog({
+  required BuildContext context,
+  required VerificationController ctrl,
+  required bool isWarehouse,
+}) {
+  final siteName = ctrl.workspace.value?.site.name ?? '';
+  final customerName = ctrl.workspace.value?.site.customer?.displayName ?? '';
+  final themeColor = isWarehouse ? const Color(0xFF6B21A8) : AppColors.primary;
+  final titleText = isWarehouse
+      ? 'Confirm Warehouse Verification'
+      : 'Confirm Site Verification';
+  final subtitleText = isWarehouse
+      ? 'Are you sure you want to confirm warehouse verification? Settling the final items will update inventory and complete the verification.'
+      : 'Are you sure you want to confirm site verification? This action will finalize item return statuses for this site.';
+
+  Get.dialog(
+    Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24.r)),
+      backgroundColor: Colors.white,
+      elevation: 10,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(20.w, 24.h, 20.w, 20.h),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Top Shield Icon Avatar
+            Container(
+              width: 64.w,
+              height: 64.w,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: themeColor.withValues(alpha: 0.1),
+                border: Border.all(
+                  color: themeColor.withValues(alpha: 0.25),
+                  width: 2,
+                ),
+              ),
+              child: Center(
+                child: Icon(
+                  isWarehouse
+                      ? Icons.warehouse_rounded
+                      : Icons.verified_user_rounded,
+                  size: 30.w,
+                  color: themeColor,
+                ),
+              ),
+            ),
+            16.hBox,
+
+            // Title
+            Text(
+              titleText,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 18.sp,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textH1,
+                fontFamily: context.fontBold,
+              ),
+            ),
+            8.hBox,
+
+            // Subtitle
+            Text(
+              subtitleText,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 12.sp,
+                color: AppColors.textMuted,
+                height: 1.4,
+              ),
+            ),
+            16.hBox,
+
+            // Summary Breakdown Card
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.all(12.w),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(14.r),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Column(
+                children: [
+                  if (siteName.isNotEmpty) ...[
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.business_rounded,
+                          size: 14.w,
+                          color: AppColors.textCaption,
+                        ),
+                        6.wBox,
+                        Expanded(
+                          child: Text(
+                            siteName,
+                            style: TextStyle(
+                              fontSize: 12.sp,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textH1,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (customerName.isNotEmpty) ...[
+                      4.hBox,
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.person_outline_rounded,
+                            size: 14.w,
+                            color: AppColors.textCaption,
+                          ),
+                          6.wBox,
+                          Expanded(
+                            child: Text(
+                              customerName,
+                              style: TextStyle(
+                                fontSize: 11.sp,
+                                color: AppColors.textMuted,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                    10.hBox,
+                    const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                    10.hBox,
+                  ],
+                  Obx(
+                    () => Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        _buildDialogCountBadge(
+                          'OK',
+                          ctrl.okCount,
+                          const Color(0xFF15803D),
+                          const Color(0xFFDCFCE7),
+                        ),
+                        _buildDialogCountBadge(
+                          'Damaged',
+                          ctrl.damagedCount,
+                          const Color(0xFFB45309),
+                          const Color(0xFFFEF3C7),
+                        ),
+                        _buildDialogCountBadge(
+                          'Missing',
+                          ctrl.missingCount,
+                          const Color(0xFFB91C1C),
+                          const Color(0xFFFEE2E2),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            20.hBox,
+
+            // Action Buttons
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 46.h,
+                    child: OutlinedButton(
+                      onPressed: () => Get.back(),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: Color(0xFFCBD5E1)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12.r),
+                        ),
+                      ),
+                      child: Text(
+                        'Cancel',
+                        style: TextStyle(
+                          fontSize: 14.sp,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                12.wBox,
+                Expanded(
+                  child: SizedBox(
+                    height: 46.h,
+                    child: ElevatedButton(
+                      onPressed: () {
+                        Get.back();
+                        if (isWarehouse) {
+                          ctrl.submitWarehouseVerification();
+                        } else {
+                          ctrl.submitSiteVerification();
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: themeColor,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12.r),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.check_circle_rounded,
+                            size: 16.w,
+                            color: Colors.white,
+                          ),
+                          6.wBox,
+                          Text(
+                            'Confirm',
+                            style: TextStyle(
+                              fontSize: 14.sp,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+Widget _buildDialogCountBadge(String label, int count, Color fg, Color bg) {
+  return Container(
+    padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.h),
+    decoration: BoxDecoration(
+      color: bg,
+      borderRadius: BorderRadius.circular(8.r),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          '$count',
+          style: TextStyle(
+            fontSize: 13.sp,
+            fontWeight: FontWeight.w800,
+            color: fg,
+          ),
+        ),
+        4.wBox,
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11.sp,
+            fontWeight: FontWeight.w600,
+            color: fg,
+          ),
+        ),
+      ],
+    ),
   );
 }
