@@ -243,7 +243,8 @@ class _RentalsSearchBar extends StatelessWidget {
             final hasFilter =
                 (!rentalsCtrl.selectedStageFilters.contains('all') &&
                     rentalsCtrl.selectedStageFilters.isNotEmpty) ||
-                rentalsCtrl.selectedSort.value.isNotEmpty ||
+                (rentalsCtrl.selectedSort.value.isNotEmpty &&
+                    rentalsCtrl.selectedSort.value != 'recently_updated') ||
                 rentalsCtrl.dateFrom.value != null ||
                 rentalsCtrl.activeOverrideStageFilter.value != null;
 

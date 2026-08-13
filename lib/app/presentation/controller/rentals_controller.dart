@@ -33,7 +33,7 @@ class RentalsController extends GetxController {
   String get selectedStageFilter => selectedStageFilters.join(',');
 
   // Sort options: 'event_date_desc', 'event_date_asc', 'recently_updated'
-  final RxString selectedSort = ''.obs;
+  final RxString selectedSort = 'recently_updated'.obs;
 
   final Rx<DateTime?> dateFrom = Rx<DateTime?>(null);
   final Rx<DateTime?> dateTo = Rx<DateTime?>(null);
@@ -237,7 +237,7 @@ class RentalsController extends GetxController {
 
   void resetFilters() {
     selectedStageFilters.assignAll(['all']);
-    selectedSort.value = '';
+    selectedSort.value = 'recently_updated';
     dateFrom.value = null;
     dateTo.value = null;
     clearOverrideStageFilter();
