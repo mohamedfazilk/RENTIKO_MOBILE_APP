@@ -9,6 +9,8 @@ import 'package:rentiko/core/extensions/margin_ext.dart';
 import 'package:rentiko/core/theme/colors.dart';
 import 'package:rentiko/shared/widgets/app_text.dart';
 import 'package:rentiko/shared/widgets/app_text_field.dart';
+import 'package:rentiko/app/routes/app_routes.dart';
+
 
 class SitesPage extends StatelessWidget {
   const SitesPage({super.key});
@@ -145,6 +147,7 @@ class _Header extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
 //  Search & Filter Bar
 // ─────────────────────────────────────────────────────────────────────────────
 class _SearchAndFilterBar extends StatelessWidget {
@@ -155,118 +158,237 @@ class _SearchAndFilterBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       color: Colors.white,
-      padding: EdgeInsets.fromLTRB(16.w, 4.h, 16.w, 14.h),
+      padding: EdgeInsets.fromLTRB(16.w, 4.h, 16.w, 12.h),
       child: Column(
         children: [
-          // Search Input Field
-          AppTextField(
-            hint: 'Search by site name, customer, phone...',
-            prefixIcon: Icon(
-              Icons.search_rounded,
-              color: AppColors.textCaption,
-              size: 20.w,
-            ),
-            onChanged: (val) => ctrl.searchQuery.value = val,
-            contentPadding: EdgeInsets.symmetric(
-              horizontal: 16.w,
-              vertical: 12.h,
-            ),
-            bgColor: AppColors.surface,
-            isOutlineBorder: true,
-            borderClr: Colors.transparent,
-            borderRadius: 12.r,
-          ),
-          12.hBox,
+          Row(
+            children: [
+              // Search Input Field
+              Expanded(
+                child: Obx(
+                  () => AppTextField(
+                    controller: ctrl.searchCtrl,
+                    hint: 'Search sites, customer, phone...',
+                    prefixIcon: Icon(
+                      Icons.search_rounded,
+                      color: AppColors.textCaption,
+                      size: 20.w,
+                    ),
+                    suffixIcon: ctrl.searchQuery.value.isNotEmpty
+                        ? IconButton(
+                            icon: Icon(
+                              Icons.close_rounded,
+                              size: 18.w,
+                              color: AppColors.textMuted,
+                            ),
+                            onPressed: () {
+                              ctrl.searchCtrl.clear();
+                              ctrl.searchQuery.value = '';
+                            },
+                          )
+                        : null,
+                    onChanged: (val) => ctrl.searchQuery.value = val,
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 14.w,
+                      vertical: 12.h,
+                    ),
+                    bgColor: AppColors.surface,
+                    isOutlineBorder: true,
+                    borderClr: Colors.transparent,
+                    borderRadius: 12.r,
+                  ),
+                ),
+              ),
+              10.wBox,
 
-          // Status Filter Chips Row
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            child: Obx(() {
-              final currentFilter = ctrl.selectedFilter.value;
-              return Row(
-                children: [
-                  _FilterChip(
-                    label: 'All Sites',
-                    isSelected: currentFilter == 'all',
-                    onTap: () => ctrl.selectedFilter.value = 'all',
+              // Filter Icon Button with Badge
+              Obx(() {
+                final count = ctrl.activeFiltersCount;
+                final hasActive = count > 0;
+                return Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () => _showSiteFilterBottomSheet(context, ctrl),
+                    borderRadius: BorderRadius.circular(12.r),
+                    child: Container(
+                      width: 48.h,
+                      height: 48.h,
+                      decoration: BoxDecoration(
+                        color: hasActive
+                            ? AppColors.primary
+                            : AppColors.surface,
+                        borderRadius: BorderRadius.circular(12.r),
+                        border: Border.all(
+                          color: hasActive
+                              ? AppColors.primary
+                              : AppColors.divider,
+                          width: 1,
+                        ),
+                      ),
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Icon(
+                            Icons.tune_rounded,
+                            color: hasActive ? Colors.white : AppColors.textH2,
+                            size: 22.w,
+                          ),
+                          if (hasActive)
+                            Positioned(
+                              top: 6.h,
+                              right: 6.w,
+                              child: Container(
+                                padding: EdgeInsets.all(4.w),
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFFEF4444),
+                                  shape: BoxShape.circle,
+                                ),
+                                constraints: BoxConstraints(
+                                  minWidth: 14.w,
+                                  minHeight: 14.w,
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    '$count',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 9.sp,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
-                  8.wBox,
-                  _FilterChip(
-                    label: 'Upcoming',
-                    isSelected: currentFilter == 'upcoming',
-                    onTap: () => ctrl.selectedFilter.value = 'upcoming',
-                  ),
-                  8.wBox,
-                  _FilterChip(
-                    label: 'Ongoing',
-                    isSelected: currentFilter == 'ongoing',
-                    onTap: () => ctrl.selectedFilter.value = 'ongoing',
-                  ),
-                  8.wBox,
-                  _FilterChip(
-                    label: 'Completed',
-                    isSelected: currentFilter == 'completed',
-                    onTap: () => ctrl.selectedFilter.value = 'completed',
-                  ),
-                  8.wBox,
-                  _FilterChip(
-                    label: 'Cancelled',
-                    isSelected: currentFilter == 'cancelled',
-                    onTap: () => ctrl.selectedFilter.value = 'cancelled',
-                  ),
-                ],
-              );
-            }),
+                );
+              }),
+            ],
           ),
-          8.hBox,
 
-          // Date Filter Row (dateFrom / dateTo)
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            child: Obx(() {
-              final mode = ctrl.dateFilterMode.value;
+          // Active filter pills row (shown only when filters active)
+          Obx(() {
+            final hasFilter = ctrl.selectedFilter.value != 'all';
+            final hasDate = ctrl.dateFilterMode.value != 'all';
+            if (!hasFilter && !hasDate) return const SizedBox.shrink();
+
+            String statusLabel = '';
+            switch (ctrl.selectedFilter.value) {
+              case 'ongoing':
+                statusLabel = 'Ongoing';
+                break;
+              case 'upcoming':
+                statusLabel = 'Upcoming';
+                break;
+              case 'completed':
+                statusLabel = 'Completed';
+                break;
+              case 'cancelled':
+                statusLabel = 'Cancelled';
+                break;
+            }
+
+            String dateLabel = '';
+            if (ctrl.dateFilterMode.value == 'today') {
+              dateLabel = 'Today';
+            } else if (ctrl.dateFilterMode.value == 'custom') {
               final df = ctrl.dateFrom.value;
               final dt = ctrl.dateTo.value;
-
-              String rangeText = 'Custom Date';
               if (df != null && dt != null) {
-                final dfStr = '${df.month}/${df.day}';
-                final dtStr = '${dt.month}/${dt.day}';
-                rangeText = dfStr == dtStr ? dfStr : '$dfStr - $dtStr';
+                dateLabel = '${df.month}/${df.day} - ${dt.month}/${dt.day}';
+              } else {
+                dateLabel = 'Custom Date';
               }
+            }
 
-              return Row(
+            return Padding(
+              padding: EdgeInsets.only(top: 10.h),
+              child: Row(
                 children: [
-                  Icon(
-                    Icons.calendar_month_rounded,
-                    size: 16.w,
-                    color: AppColors.textMuted,
-                  ),
-                  6.wBox,
-                  _FilterChip(
-                    label: 'All Dates',
-                    isSelected: mode == 'all',
-                    onTap: () => ctrl.setDateFilterAll(),
-                  ),
-                  6.wBox,
-                  _FilterChip(
-                    label: 'Today',
-                    isSelected: mode == 'today',
-                    onTap: () => ctrl.setDateFilterToday(),
-                  ),
-                  6.wBox,
-                  _FilterChip(
-                    label: mode == 'custom'
-                        ? 'Date: $rangeText'
-                        : 'Date Range 📅',
-                    isSelected: mode == 'custom',
-                    onTap: () => ctrl.pickCustomDateRange(context),
+                  if (hasFilter) ...[
+                    _ActiveFilterPill(
+                      label: statusLabel,
+                      onRemove: () => ctrl.selectedFilter.value = 'all',
+                    ),
+                    6.wBox,
+                  ],
+                  if (hasDate) ...[
+                    _ActiveFilterPill(
+                      label: dateLabel,
+                      icon: Icons.calendar_today_rounded,
+                      onRemove: () => ctrl.setDateFilterAll(),
+                    ),
+                    6.wBox,
+                  ],
+                  const Spacer(),
+                  GestureDetector(
+                    onTap: () => ctrl.resetAllFilters(),
+                    child: Text(
+                      'Clear All',
+                      style: TextStyle(
+                        fontSize: 11.sp,
+                        color: const Color(0xFFEF4444),
+                        fontFamily: context.fontSemiBold,
+                      ),
+                    ),
                   ),
                 ],
-              );
-            }),
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+}
+
+class _ActiveFilterPill extends StatelessWidget {
+  const _ActiveFilterPill({
+    required this.label,
+    required this.onRemove,
+    this.icon,
+  });
+
+  final String label;
+  final VoidCallback onRemove;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(20.r),
+        border: Border.all(
+          color: AppColors.primary.withValues(alpha: 0.3),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 12.w, color: AppColors.primary),
+            4.wBox,
+          ],
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.sp,
+              fontFamily: context.fontSemiBold,
+              color: AppColors.primary,
+            ),
+          ),
+          4.wBox,
+          GestureDetector(
+            onTap: onRemove,
+            child: Icon(
+              Icons.close_rounded,
+              size: 14.w,
+              color: AppColors.primary,
+            ),
           ),
         ],
       ),
@@ -274,8 +396,8 @@ class _SearchAndFilterBar extends StatelessWidget {
   }
 }
 
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
+class _FilterOptionChip extends StatelessWidget {
+  const _FilterOptionChip({
     required this.label,
     required this.isSelected,
     required this.onTap,
@@ -300,25 +422,230 @@ class _FilterChip extends StatelessWidget {
             width: 1,
           ),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12.sp,
-                fontFamily: isSelected
-                    ? context.fontSemiBold
-                    : context.fontRegular,
-                color: isSelected ? Colors.white : AppColors.textH2,
-              ),
-            ),
-          ],
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.sp,
+            fontFamily: isSelected
+                ? context.fontSemiBold
+                : context.fontRegular,
+            color: isSelected ? Colors.white : AppColors.textH2,
+          ),
         ),
       ),
     );
   }
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Site Filter Modal Bottom Sheet
+// ─────────────────────────────────────────────────────────────────────────────
+void _showSiteFilterBottomSheet(BuildContext context, SitesController ctrl) {
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) {
+      return Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
+        ),
+        padding: EdgeInsets.fromLTRB(20.w, 12.h, 20.w, 24.h),
+        child: SafeArea(
+          top: false,
+          child: Obx(() {
+            final currentStatus = ctrl.selectedFilter.value;
+            final dateMode = ctrl.dateFilterMode.value;
+            final df = ctrl.dateFrom.value;
+            final dt = ctrl.dateTo.value;
+
+            String customDateText = 'Pick Date Range 📅';
+            if (df != null && dt != null) {
+              final dfStr = '${df.year}-${df.month.toString().padLeft(2, '0')}-${df.day.toString().padLeft(2, '0')}';
+              final dtStr = '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
+              customDateText = dfStr == dtStr ? dfStr : '$dfStr → $dtStr';
+            }
+
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Drag handle
+                Center(
+                  child: Container(
+                    width: 40.w,
+                    height: 4.h,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade300,
+                      borderRadius: BorderRadius.circular(2.r),
+                    ),
+                  ),
+                ),
+                16.hBox,
+
+                // Header
+                Row(
+                  children: [
+                    Container(
+                      padding: EdgeInsets.all(8.w),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(10.r),
+                      ),
+                      child: Icon(
+                        Icons.tune_rounded,
+                        color: AppColors.primary,
+                        size: 20.w,
+                      ),
+                    ),
+                    10.wBox,
+                    AppText(
+                      'Filter Sites',
+                      size: 17,
+                      weight: FontWeight.w700,
+                      family: context.fontBold,
+                      color: AppColors.textH1,
+                    ),
+                    const Spacer(),
+                    if (ctrl.activeFiltersCount > 0)
+                      TextButton(
+                        onPressed: () {
+                          ctrl.resetAllFilters();
+                        },
+                        child: Text(
+                          'Reset',
+                          style: TextStyle(
+                            color: const Color(0xFFEF4444),
+                            fontFamily: context.fontSemiBold,
+                            fontSize: 13.sp,
+                          ),
+                        ),
+                      ),
+                    IconButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+                12.hBox,
+                const Divider(height: 1, color: AppColors.divider),
+                16.hBox,
+
+                // Section 1: Status
+                AppText(
+                  'SITE STATUS',
+                  size: 11,
+                  weight: FontWeight.w700,
+                  family: context.fontBold,
+                  color: AppColors.textCaption,
+                  letterSpacing: 0.8,
+                ),
+                10.hBox,
+                Wrap(
+                  spacing: 8.w,
+                  runSpacing: 8.h,
+                  children: [
+                    _FilterOptionChip(
+                      label: 'All Sites',
+                      isSelected: currentStatus == 'all',
+                      onTap: () => ctrl.selectedFilter.value = 'all',
+                    ),
+                    _FilterOptionChip(
+                      label: 'Ongoing',
+                      isSelected: currentStatus == 'ongoing',
+                      onTap: () => ctrl.selectedFilter.value = 'ongoing',
+                    ),
+                    _FilterOptionChip(
+                      label: 'Upcoming',
+                      isSelected: currentStatus == 'upcoming',
+                      onTap: () => ctrl.selectedFilter.value = 'upcoming',
+                    ),
+                    _FilterOptionChip(
+                      label: 'Completed',
+                      isSelected: currentStatus == 'completed',
+                      onTap: () => ctrl.selectedFilter.value = 'completed',
+                    ),
+                    _FilterOptionChip(
+                      label: 'Cancelled',
+                      isSelected: currentStatus == 'cancelled',
+                      onTap: () => ctrl.selectedFilter.value = 'cancelled',
+                    ),
+                  ],
+                ),
+                20.hBox,
+
+                // Section 2: Date Filter
+                AppText(
+                  'DATE SCHEDULE',
+                  size: 11,
+                  weight: FontWeight.w700,
+                  family: context.fontBold,
+                  color: AppColors.textCaption,
+                  letterSpacing: 0.8,
+                ),
+                10.hBox,
+                Wrap(
+                  spacing: 8.w,
+                  runSpacing: 8.h,
+                  children: [
+                    _FilterOptionChip(
+                      label: 'All Dates',
+                      isSelected: dateMode == 'all',
+                      onTap: () => ctrl.setDateFilterAll(),
+                    ),
+                    _FilterOptionChip(
+                      label: 'Today',
+                      isSelected: dateMode == 'today',
+                      onTap: () => ctrl.setDateFilterToday(),
+                    ),
+                    _FilterOptionChip(
+                      label: dateMode == 'custom'
+                          ? customDateText
+                          : 'Custom Date Range 📅',
+                      isSelected: dateMode == 'custom',
+                      onTap: () async {
+                        await ctrl.pickCustomDateRange(context);
+                      },
+                    ),
+                  ],
+                ),
+                24.hBox,
+
+                // Apply Button
+                SizedBox(
+                  width: double.infinity,
+                  height: 48.h,
+                  child: ElevatedButton(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      ctrl.fetchSites(isRefresh: true);
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12.r),
+                      ),
+                    ),
+                    child: Text(
+                      'Apply Filters',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontFamily: context.fontBold,
+                        fontSize: 14.sp,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          }),
+        ),
+      );
+    },
+  );
+}
+
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Site Card Item
@@ -496,47 +823,85 @@ class _SiteCard extends StatelessWidget {
             ),
           ),
 
-          const Divider(height: 1, color: AppColors.divider),
+          if (site.status.toLowerCase() != 'completed' &&
+              site.status.toLowerCase() != 'cancelled') ...[
+            const Divider(height: 1, color: AppColors.divider),
 
-          // Bottom Actions Row
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
-            child: Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      ctrl.initEditForm(site);
-                      _showEditSiteBottomSheet(context, ctrl);
-                    },
-                    icon: Icon(
-                      Icons.edit_calendar_rounded,
-                      size: 16.w,
-                      color: AppColors.primary,
-                    ),
-                    label: Text(
-                      'Edit Basic Info',
-                      style: TextStyle(
-                        fontSize: 12.sp,
-                        fontFamily: context.fontSemiBold,
+            // Bottom Actions Row
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        ctrl.initEditForm(site);
+                        _showEditSiteBottomSheet(context, ctrl);
+                      },
+                      icon: Icon(
+                        Icons.edit_calendar_rounded,
+                        size: 15.w,
                         color: AppColors.primary,
                       ),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: AppColors.primaryMid),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10.r),
+                      label: Text(
+                        'Edit Basic Info',
+                        style: TextStyle(
+                          fontSize: 11.sp,
+                          fontFamily: context.fontSemiBold,
+                          color: AppColors.primary,
+                        ),
                       ),
-                      padding: EdgeInsets.symmetric(vertical: 8.h),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: AppColors.primaryMid),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10.r),
+                        ),
+                        padding: EdgeInsets.symmetric(vertical: 8.h),
+                      ),
                     ),
                   ),
-                ),
-              ],
+                  8.wBox,
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () {
+                        Get.toNamed(
+                          AppRoutes.workEntries,
+                          arguments: {
+                            'siteId': site.id,
+                            'siteName': site.name,
+                          },
+                        );
+                      },
+                      icon: Icon(
+                        Icons.work_history_rounded,
+                        size: 15.w,
+                        color: Colors.white,
+                      ),
+                      label: Text(
+                        'Work Entries',
+                        style: TextStyle(
+                          fontSize: 11.sp,
+                          fontFamily: context.fontSemiBold,
+                          color: Colors.white,
+                        ),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10.r),
+                        ),
+                        padding: EdgeInsets.symmetric(vertical: 8.h),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );
+
   }
 
   Color _getStatusBgColor(String status) {

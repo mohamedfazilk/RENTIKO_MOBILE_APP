@@ -268,16 +268,20 @@ class RentalsController extends GetxController {
 
     final showLoadOut = hasActionsSpec
         ? (actionsList.contains('edit_rental_items') ||
-              actionsList.contains('start_load_out'))
+              actionsList.contains('start_load_out') ||
+              actionsList.contains('site_verification') ||
+              actionsList.contains('warehouse_verification'))
         : true;
 
-    final showSiteVerification = hasActionsSpec
-        ? actionsList.contains('site_verification')
-        : (!isUpcoming && !(isClosed && hasNoIssues));
+    // Both Site Verification and Warehouse Verification are available
+    // so users can either verify at site or skip directly to warehouse verification
+    final canVerify = (!isUpcoming && !(isClosed && hasNoIssues)) ||
+        actionsList.contains('site_verification') ||
+        actionsList.contains('warehouse_verification');
 
-    final showWarehouseVerification = hasActionsSpec
-        ? actionsList.contains('warehouse_verification')
-        : (!isUpcoming && !(isClosed && hasNoIssues));
+    final showSiteVerification = canVerify;
+    final showWarehouseVerification = canVerify;
+
 
     final stageStr = rental.stage.toLowerCase();
     final isSiteVerified = stageStr == 'return_verified' ||

@@ -43,3 +43,16 @@ String removeDamagePhotoUrl(
 ) => 'api/tenant/sites/$siteId/damage-records/$damageRecordId/photos/$photoId';
 String siteRentalHistoryUrl(String siteId) =>
     'api/tenant/sites/$siteId/rental/history';
+// ── Work Entries ─────────────────────────────────────────────────────────────
+String siteWorkEntriesUrl(String siteId) =>
+    'api/tenant/sites/$siteId/my-work-entries';
+String siteWorkEntryRevisionsUrl(String siteId, String workEntryId) =>
+    'api/tenant/sites/$siteId/my-work-entries/$workEntryId/revisions';
+String siteWorkEntryRemovalUrl(String siteId, String workEntryId) =>
+    'api/tenant/sites/$siteId/my-work-entries/$workEntryId/removal';
+String siteWorkEntryHistoryUrl(String siteId, String workEntryId) =>
+    'api/tenant/sites/$siteId/my-work-entries/$workEntryId/history';
+String siteWorkEntryDetailUrl(String siteId, String workEntryId) =>
+    'api/tenant/sites/$siteId/my-work-entries/$workEntryId';
+
+

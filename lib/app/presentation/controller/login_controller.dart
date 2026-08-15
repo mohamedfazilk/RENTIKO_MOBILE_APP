@@ -93,7 +93,11 @@ class LoginController extends GetxController {
             name: loginData.user.name,
             email: loginData.user.email,
             id: loginData.user.id,
+            mobile: loginData.user.mobile,
+            orgRole: loginData.user.orgRole,
+            place: loginData.user.place,
           );
+
 
           Get.offAllNamed(AppRoutes.home);
         } catch (e) {

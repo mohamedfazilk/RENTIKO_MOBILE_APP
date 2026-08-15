@@ -24,6 +24,7 @@ class SitesController extends GetxController {
   final RxBool isSubmitting = false.obs;
 
   // Search & Filter
+  final searchCtrl = TextEditingController();
   final RxString selectedFilter = 'all'.obs;
   final RxString searchQuery = ''.obs;
 
@@ -31,6 +32,21 @@ class SitesController extends GetxController {
   final Rx<DateTime?> dateFrom = Rx<DateTime?>(null);
   final Rx<DateTime?> dateTo = Rx<DateTime?>(null);
   final RxString dateFilterMode = 'all'.obs; // 'all', 'today', 'custom'
+
+  int get activeFiltersCount {
+    int count = 0;
+    if (selectedFilter.value != 'all') count++;
+    if (dateFilterMode.value != 'all') count++;
+    return count;
+  }
+
+  void resetAllFilters() {
+    selectedFilter.value = 'all';
+    dateFilterMode.value = 'all';
+    dateFrom.value = null;
+    dateTo.value = null;
+    fetchSites(isRefresh: true);
+  }
 
   // Customer Parties
   final ScrollController partyScrollController = ScrollController();
@@ -42,6 +58,7 @@ class SitesController extends GetxController {
   final RxString partySearchQuery = ''.obs;
 
   List<SiteModel> get filteredSites => sites;
+
 
   List<CustomerPartyModel> get filteredParties => parties;
 

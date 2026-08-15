@@ -13,8 +13,10 @@ import 'package:rentiko/shared/widgets/app_text.dart';
 import 'package:rentiko/shared/widgets/rental_workflow_stepper.dart';
 import '../../../../core/dialog/app_snackbar.dart';
 import '../../controller/verification_controller.dart';
+import 'widgets/verification_scan_search_bar.dart';
 
 class WarehouseVerificationPage extends StatelessWidget {
+
   const WarehouseVerificationPage({super.key});
 
   @override
@@ -145,10 +147,15 @@ class WarehouseVerificationPage extends StatelessWidget {
                             ],
                           ),
                         ),
+                        14.hBox,
+
+                        // ── Search & Scan Action Bar ───────────────────────────
+                        VerificationScanSearchBar(ctrl: ctrl),
+
                         // ── Open Issues Section ──────────────────────────────────
                         Obx(() {
-                          if (ctrl.issueVerdicts.isEmpty)
-                            return const SizedBox.shrink();
+                          final issues = ctrl.filteredIssueVerdicts;
+                          if (issues.isEmpty) return const SizedBox.shrink();
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -174,7 +181,7 @@ class WarehouseVerificationPage extends StatelessWidget {
                                       borderRadius: BorderRadius.circular(10.r),
                                     ),
                                     child: AppText(
-                                      '${ctrl.issueVerdicts.length}',
+                                      '${issues.length}',
                                       size: 10,
                                       color: Colors.white,
                                       weight: FontWeight.w700,
@@ -187,11 +194,11 @@ class WarehouseVerificationPage extends StatelessWidget {
                               ListView.separated(
                                 shrinkWrap: true,
                                 physics: const NeverScrollableScrollPhysics(),
-                                itemCount: ctrl.issueVerdicts.length,
+                                itemCount: issues.length,
                                 separatorBuilder: (_, __) => 10.hBox,
                                 itemBuilder: (ctx, index) {
                                   return _WarehouseVerificationItemCard(
-                                    verdict: ctrl.issueVerdicts[index],
+                                    verdict: issues[index],
                                     index: index,
                                     ctrl: ctrl,
                                     isIssueCard: true,
@@ -206,17 +213,25 @@ class WarehouseVerificationPage extends StatelessWidget {
                         // ── Items Label ────────────────────────────────────────
                         Row(
                           children: [
-                            AppText(
-                              'IN-TRANSIT ITEMS',
-                              size: 11,
-                              color: AppColors.textCaption,
-                              weight: FontWeight.w700,
-                              family: context.fontBold,
-                              letterSpacing: 1.2,
-                            ),
+                            Obx(() {
+                              final hasInTransit =
+                                  ctrl.workspace.value?.inTransit.isNotEmpty ??
+                                  false;
+                              return AppText(
+                                hasInTransit
+                                    ? 'IN-TRANSIT ITEMS'
+                                    : 'SITE RETURN ITEMS',
+                                size: 11,
+                                color: AppColors.textCaption,
+                                weight: FontWeight.w700,
+                                family: context.fontBold,
+                                letterSpacing: 1.2,
+                              );
+                            }),
                             8.wBox,
-                            Obx(
-                              () => Container(
+                            Obx(() {
+                              final count = ctrl.filteredVerdicts.length;
+                              return Container(
                                 padding: EdgeInsets.symmetric(
                                   horizontal: 8.w,
                                   vertical: 2.h,
@@ -226,25 +241,29 @@ class WarehouseVerificationPage extends StatelessWidget {
                                   borderRadius: BorderRadius.circular(10.r),
                                 ),
                                 child: AppText(
-                                  '${ctrl.verdicts.length}',
+                                  '$count',
                                   size: 10,
                                   color: Colors.white,
                                   weight: FontWeight.w700,
                                   family: context.fontBold,
                                 ),
-                              ),
-                            ),
+                              );
+                            }),
                           ],
                         ),
                         12.hBox,
 
                         // ── Item Verdicts List / Empty State ───────────────────
                         Obx(() {
-                          if (ctrl.verdicts.isEmpty) {
+                          final items = ctrl.filteredVerdicts;
+                          if (items.isEmpty) {
+                            final isFiltered =
+                                ctrl.searchQuery.value.isNotEmpty ||
+                                ctrl.statusFilter.value != 'all';
                             return Container(
                               width: double.infinity,
                               padding: EdgeInsets.symmetric(
-                                vertical: 32.h,
+                                vertical: 28.h,
                                 horizontal: 16.w,
                               ),
                               decoration: BoxDecoration(
@@ -262,20 +281,34 @@ class WarehouseVerificationPage extends StatelessWidget {
                                       shape: BoxShape.circle,
                                     ),
                                     child: Icon(
-                                      Icons.inventory_2_outlined,
+                                      isFiltered
+                                          ? Icons.search_off_rounded
+                                          : Icons.inventory_2_outlined,
                                       size: 28.w,
                                       color: AppColors.textCaption,
                                     ),
                                   ),
                                   10.hBox,
                                   Text(
-                                    'No in-transit items right now.',
+                                    isFiltered
+                                        ? 'No items matched current filter / search.'
+                                        : 'No items right now.',
                                     style: TextStyle(
                                       fontSize: 13.sp,
                                       color: AppColors.textMuted,
                                       fontFamily: context.fontRegular,
                                     ),
                                   ),
+                                  if (isFiltered) ...[
+                                    10.hBox,
+                                    TextButton(
+                                      onPressed: () {
+                                        ctrl.clearSearch();
+                                        ctrl.statusFilter.value = 'all';
+                                      },
+                                      child: const Text('Reset Filters'),
+                                    ),
+                                  ],
                                 ],
                               ),
                             );
@@ -284,11 +317,11 @@ class WarehouseVerificationPage extends StatelessWidget {
                           return ListView.separated(
                             shrinkWrap: true,
                             physics: const NeverScrollableScrollPhysics(),
-                            itemCount: ctrl.verdicts.length,
+                            itemCount: items.length,
                             separatorBuilder: (_, __) => 10.hBox,
                             itemBuilder: (ctx, index) {
                               return _WarehouseVerificationItemCard(
-                                verdict: ctrl.verdicts[index],
+                                verdict: items[index],
                                 index: index,
                                 ctrl: ctrl,
                               );
@@ -300,6 +333,7 @@ class WarehouseVerificationPage extends StatelessWidget {
                     ),
                   ),
                 ),
+
 
                 // ── Bottom Submit Button ─────────────────────────────────────────
                 _buildBottomSubmitBar(context, ctrl),
@@ -747,6 +781,7 @@ class _WarehouseVerificationItemCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Obx(() {
       final result = verdict.result.value;
+      final isHighlighted = ctrl.highlightedItemId.value == verdict.sanitizedId;
 
       Color borderColor;
       switch (result) {
@@ -764,19 +799,32 @@ class _WarehouseVerificationItemCard extends StatelessWidget {
           break;
       }
 
-      return Container(
+      if (isHighlighted) {
+        borderColor = AppColors.primary;
+      }
+
+      return AnimatedContainer(
+        duration: const Duration(milliseconds: 250),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: isHighlighted
+              ? AppColors.primary.withValues(alpha: 0.04)
+              : Colors.white,
           borderRadius: BorderRadius.circular(14.r),
-          border: Border.all(color: borderColor, width: 1.2),
+          border: Border.all(
+            color: borderColor,
+            width: isHighlighted ? 2.0 : 1.2,
+          ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.02),
-              blurRadius: 8,
+              color: isHighlighted
+                  ? AppColors.primary.withValues(alpha: 0.18)
+                  : Colors.black.withValues(alpha: 0.02),
+              blurRadius: isHighlighted ? 12 : 8,
               offset: const Offset(0, 2),
             ),
           ],
         ),
+
         child: Column(
           children: [
             // ── Item Header ───────────────────────────────────────────────
@@ -1067,11 +1115,18 @@ class _WarehouseVerificationItemCard extends StatelessWidget {
                     isSelected: result == VerdictResult.ok,
                     bgColor: const Color(0xFFDCFCE7),
                     fgColor: const Color(0xFF15803D),
-                    onTap: () => ctrl.setVerdict(
-                      index,
-                      VerdictResult.ok,
-                      isIssue: isIssueCard,
-                    ),
+                    onTap: () {
+                      final targetIndex = isIssueCard
+                          ? ctrl.issueVerdicts.indexOf(verdict)
+                          : ctrl.verdicts.indexOf(verdict);
+                      if (targetIndex != -1) {
+                        ctrl.setVerdict(
+                          targetIndex,
+                          VerdictResult.ok,
+                          isIssue: isIssueCard,
+                        );
+                      }
+                    },
                   ),
                   8.wBox,
                   _VerdictButton(
@@ -1080,11 +1135,18 @@ class _WarehouseVerificationItemCard extends StatelessWidget {
                     isSelected: result == VerdictResult.damaged,
                     bgColor: const Color(0xFFFEF3C7),
                     fgColor: const Color(0xFFB45309),
-                    onTap: () => ctrl.setVerdict(
-                      index,
-                      VerdictResult.damaged,
-                      isIssue: isIssueCard,
-                    ),
+                    onTap: () {
+                      final targetIndex = isIssueCard
+                          ? ctrl.issueVerdicts.indexOf(verdict)
+                          : ctrl.verdicts.indexOf(verdict);
+                      if (targetIndex != -1) {
+                        ctrl.setVerdict(
+                          targetIndex,
+                          VerdictResult.damaged,
+                          isIssue: isIssueCard,
+                        );
+                      }
+                    },
                   ),
                   8.wBox,
                   _VerdictButton(
@@ -1093,15 +1155,23 @@ class _WarehouseVerificationItemCard extends StatelessWidget {
                     isSelected: result == VerdictResult.missing,
                     bgColor: const Color(0xFFFEE2E2),
                     fgColor: const Color(0xFFB91C1C),
-                    onTap: () => ctrl.setVerdict(
-                      index,
-                      VerdictResult.missing,
-                      isIssue: isIssueCard,
-                    ),
+                    onTap: () {
+                      final targetIndex = isIssueCard
+                          ? ctrl.issueVerdicts.indexOf(verdict)
+                          : ctrl.verdicts.indexOf(verdict);
+                      if (targetIndex != -1) {
+                        ctrl.setVerdict(
+                          targetIndex,
+                          VerdictResult.missing,
+                          isIssue: isIssueCard,
+                        );
+                      }
+                    },
                   ),
                 ],
               ),
             ),
+
 
             // ── Box Contents Accordion / Toggle ─────────────────────────────
             if (verdict.item.contents.isNotEmpty) ...[

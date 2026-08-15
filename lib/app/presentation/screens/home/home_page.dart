@@ -6,14 +6,16 @@ import 'package:rentiko/core/extensions/localization_extension.dart';
 import 'package:rentiko/core/extensions/margin_ext.dart';
 import 'package:rentiko/core/theme/colors.dart';
 import 'package:rentiko/shared/widgets/app_text.dart';
-import 'package:shimmer/shimmer.dart';
-import 'package:rentiko/app/data/models/category_model.dart';
 import 'package:rentiko/app/routes/app_routes.dart';
 import 'package:rentiko/core/dialog/app_snackbar.dart';
+
 import 'package:rentiko/app/presentation/screens/search/search_product_page.dart';
+
 import 'package:rentiko/app/presentation/screens/sites/sites_page.dart';
 import 'package:rentiko/app/presentation/screens/rentals/rentals_tab_view.dart';
 import 'package:rentiko/app/presentation/controller/rentals_controller.dart';
+import 'widgets/account_details_sheet.dart';
+
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  HomePage
@@ -45,36 +47,50 @@ class HomePage extends StatelessWidget {
                       _Header(ctrl: ctrl),
                       _SearchBar(ctrl: ctrl),
                       Expanded(
-                        child: ListView(
-                          padding: EdgeInsets.zero,
-                          physics: const BouncingScrollPhysics(),
-                          children: [
-                            16.hBox,
-                            // _QuickStats(ctrl: ctrl),
-                            // 16.hBox,
-                            _ScanCTA(),
-                            _SectionHeader(
-                              title: 'CATEGORIES',
-                              onViewAll: () => showToast(
-                                'All ${ctrl.categories.length} categories shown',
-                                isError: false,
+                        child: RefreshIndicator(
+                          onRefresh: () => ctrl.refreshHome(),
+                          color: AppColors.primary,
+                          child: ListView(
+                            padding: EdgeInsets.zero,
+                            physics: const AlwaysScrollableScrollPhysics(
+                              parent: BouncingScrollPhysics(),
+                            ),
+                            children: [
+                              16.hBox,
+                              _HomeSiteStats(ctrl: ctrl),
+                              14.hBox,
+                              _ScanCTA(),
+                              20.hBox,
+                              Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 20.w),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 4.w,
+                                      height: 16.h,
+                                      decoration: BoxDecoration(
+                                        color: AppColors.primary,
+                                        borderRadius: BorderRadius.circular(
+                                          2.r,
+                                        ),
+                                      ),
+                                    ),
+                                    8.wBox,
+                                    AppText(
+                                      'OPERATIONS',
+                                      size: 13,
+                                      weight: FontWeight.w700,
+                                      family: context.fontBold,
+                                      color: AppColors.textH2,
+                                      letterSpacing: 0.8,
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                            16.hBox,
-                            Obx(
-                              () => ctrl.isLoadingCategories.value
-                                  ? _CategoriesShimmer()
-                                  : _CategoriesGrid(ctrl: ctrl),
-                            ),
-                            24.hBox,
-                            // _SectionHeader(
-                            //   title: 'ACTIVE RENTALS',
-                            //   onViewAll: () {},
-                            // ),
-                            // 16.hBox,
-                            // _ActiveRentalsList(ctrl: ctrl),
-                            24.hBox,
-                          ],
+                              _HomeMenuGrid(ctrl: ctrl),
+                              28.hBox,
+                            ],
+                          ),
                         ),
                       ),
                     ],
@@ -198,52 +214,35 @@ void _showProfileMenu(BuildContext context, HomeController ctrl) {
           // Action Buttons
           _ProfileMenuBtn(
             icon: Icons.person_outline_rounded,
-            title: 'My Profile',
+            label: 'Account Details',
             onTap: () {
               Get.back();
-              showToast('Profile view coming soon!', isError: false);
+              showAccountDetailsSheet(context);
             },
           ),
-          12.hBox,
-          _ProfileMenuBtn(
-            icon: Icons.settings_outlined,
-            title: 'Settings',
-            onTap: () {
-              Get.back();
-              showToast('Settings view coming soon!', isError: false);
-            },
-          ),
-          24.hBox,
-          Divider(color: AppColors.divider, height: 1),
           24.hBox,
 
+
           // Logout Button
-          GestureDetector(
-            onTap: () {
-              Get.back();
-              _showLogoutConfirmation(context, ctrl);
-            },
-            child: Container(
-              width: double.infinity,
-              padding: EdgeInsets.symmetric(vertical: 16.h),
-              decoration: BoxDecoration(
-                color: Colors.red.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(16.r),
-                border: Border.all(color: Colors.red.withValues(alpha: 0.2)),
+          SizedBox(
+            width: double.infinity,
+            height: 52.h,
+            child: ElevatedButton.icon(
+              onPressed: () => ctrl.logout(),
+              icon: Icon(Icons.logout_rounded, color: Colors.white, size: 20.w),
+              label: AppText(
+                'Log Out',
+                color: Colors.white,
+                weight: FontWeight.w700,
+                size: 15,
+                family: context.fontBold,
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.logout_rounded, color: Colors.red, size: 20.w),
-                  8.wBox,
-                  AppText(
-                    'Log Out',
-                    size: 16,
-                    color: Colors.red,
-                    weight: FontWeight.w700,
-                    family: context.fontBold,
-                  ),
-                ],
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16.r),
+                ),
               ),
             ),
           ),
@@ -254,118 +253,21 @@ void _showProfileMenu(BuildContext context, HomeController ctrl) {
   );
 }
 
-void _showLogoutConfirmation(BuildContext context, HomeController ctrl) {
-  Get.dialog(
-    Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24.r)),
-      backgroundColor: Colors.white,
-      child: Padding(
-        padding: EdgeInsets.all(24.w),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: EdgeInsets.all(16.w),
-              decoration: BoxDecoration(
-                color: Colors.red.withValues(alpha: 0.08),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.logout_rounded, color: Colors.red, size: 32.w),
-            ),
-            20.hBox,
-            AppText(
-              'Log Out',
-              size: 20,
-              weight: FontWeight.w700,
-              family: context.fontBold,
-              color: AppColors.textH1,
-            ),
-            12.hBox,
-            AppText(
-              'Are you sure you want to log out of your account? You will need to login again to access your data.',
-              size: 14,
-              color: AppColors.textMuted,
-              align: TextAlign.center,
-              family: context.fontRegular,
-              height: 1.5,
-            ),
-            24.hBox,
-            Row(
-              children: [
-                Expanded(
-                  child: GestureDetector(
-                    onTap: () => Get.back(),
-                    child: Container(
-                      padding: EdgeInsets.symmetric(vertical: 14.h),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(12.r),
-                      ),
-                      alignment: Alignment.center,
-                      child: AppText(
-                        'Cancel',
-                        size: 15,
-                        weight: FontWeight.w600,
-                        color: AppColors.textH1,
-                        family: context.fontSemiBold,
-                      ),
-                    ),
-                  ),
-                ),
-                12.wBox,
-                Expanded(
-                  child: GestureDetector(
-                    onTap: () {
-                      Get.back();
-                      ctrl.logout();
-                    },
-                    child: Container(
-                      padding: EdgeInsets.symmetric(vertical: 14.h),
-                      decoration: BoxDecoration(
-                        color: Colors.red,
-                        borderRadius: BorderRadius.circular(12.r),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.red.withValues(alpha: 0.3),
-                            blurRadius: 8,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      alignment: Alignment.center,
-                      child: AppText(
-                        'Log Out',
-                        size: 15,
-                        weight: FontWeight.w600,
-                        color: Colors.white,
-                        family: context.fontSemiBold,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
 class _ProfileMenuBtn extends StatelessWidget {
   const _ProfileMenuBtn({
     required this.icon,
-    required this.title,
+    required this.label,
     required this.onTap,
   });
   final IconData icon;
-  final String title;
+  final String label;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return InkWell(
       onTap: onTap,
+      borderRadius: BorderRadius.circular(16.r),
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
         decoration: BoxDecoration(
@@ -375,20 +277,21 @@ class _ProfileMenuBtn extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(icon, size: 20.w, color: AppColors.primary),
+            Icon(icon, size: 20.w, color: AppColors.textH2),
             12.wBox,
-            AppText(
-              title,
-              size: 15,
-              weight: FontWeight.w600,
-              color: AppColors.textH1,
-              family: context.fontSemiBold,
+            Expanded(
+              child: AppText(
+                label,
+                size: 14,
+                weight: FontWeight.w600,
+                family: context.fontSemiBold,
+                color: AppColors.textH1,
+              ),
             ),
-            const Spacer(),
             Icon(
-              Icons.chevron_right_rounded,
-              size: 20.w,
-              color: AppColors.textCaption,
+              Icons.arrow_forward_ios_rounded,
+              size: 14.w,
+              color: AppColors.textMuted,
             ),
           ],
         ),
@@ -397,96 +300,99 @@ class _ProfileMenuBtn extends StatelessWidget {
   }
 }
 
-class _IconBadge extends StatelessWidget {
-  const _IconBadge({
-    required this.count,
-    required this.icon,
-    required this.onTap,
-  });
-  final int count;
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Container(
-            width: 40.w,
-            height: 40.w,
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              shape: BoxShape.circle,
-              border: Border.all(color: AppColors.divider),
-            ),
-            child: Icon(icon, size: 20.w, color: AppColors.textH2),
-          ),
-          if (count > 0)
-            Positioned(
-              top: -2.h,
-              right: -2.w,
-              child: Container(
-                padding: EdgeInsets.all(4.r),
-                decoration: const BoxDecoration(
-                  color: AppColors.primary,
-                  shape: BoxShape.circle,
-                ),
-                child: AppText(
-                  count > 9 ? '9+' : '$count',
-                  size: 8,
-                  color: Colors.white,
-                  weight: FontWeight.w700,
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
+// ─────────────────────────────────────────────────────────────────────────────
+//  Avatar
+// ─────────────────────────────────────────────────────────────────────────────
 class _Avatar extends StatelessWidget {
-  const _Avatar({required this.name, this.size = 40, this.fontSize = 14});
+  const _Avatar({required this.name, this.size = 38, this.fontSize = 15});
   final String name;
   final double size;
   final double fontSize;
 
   @override
   Widget build(BuildContext context) {
-    final initials = name
-        .trim()
-        .split(' ')
-        .map((w) => w.isNotEmpty ? w[0] : '')
-        .take(2)
-        .join();
+    final initials = name.trim().isNotEmpty
+        ? name
+              .trim()
+              .split(' ')
+              .map((e) => e.isNotEmpty ? e[0] : '')
+              .take(2)
+              .join()
+              .toUpperCase()
+        : 'U';
+
     return Container(
       width: size.w,
       height: size.w,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [AppColors.primary, AppColors.primaryDark],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: AppColors.primary,
         shape: BoxShape.circle,
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.35),
+            color: AppColors.primary.withValues(alpha: 0.3),
             blurRadius: 8,
             offset: const Offset(0, 3),
           ),
         ],
       ),
       child: Center(
-        child: AppText(
-          initials.toUpperCase(),
-          size: fontSize,
-          color: Colors.white,
-          weight: FontWeight.w700,
-          family: context.fontBold,
+        child: Text(
+          initials,
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: fontSize.sp,
+            fontFamily: context.fontBold,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  IconBadge
+// ─────────────────────────────────────────────────────────────────────────────
+class _IconBadge extends StatelessWidget {
+  const _IconBadge({
+    required this.icon,
+    required this.count,
+    required this.onTap,
+  });
+  final IconData icon;
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 38.w,
+        height: 38.w,
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          shape: BoxShape.circle,
+          border: Border.all(color: AppColors.divider),
+        ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Icon(icon, size: 20.w, color: AppColors.textH2),
+            if (count > 0)
+              Positioned(
+                top: 6.h,
+                right: 6.w,
+                child: Container(
+                  width: 8.w,
+                  height: 8.w,
+                  decoration: const BoxDecoration(
+                    color: Colors.red,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -561,10 +467,10 @@ class _SearchBar extends StatelessWidget {
                       margin: EdgeInsets.all(6.r),
                       padding: EdgeInsets.symmetric(
                         horizontal: 10.w,
-                        vertical: 4.h,
+                        vertical: 6.h,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.primaryLight,
+                        color: AppColors.primary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8.r),
                       ),
                       child: Icon(
@@ -576,122 +482,6 @@ class _SearchBar extends StatelessWidget {
                   ],
                 ),
               ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-//  Quick Stats
-// ─────────────────────────────────────────────────────────────────────────────
-class _QuickStats extends StatelessWidget {
-  const _QuickStats({required this.ctrl});
-  final HomeController ctrl;
-
-  @override
-  Widget build(BuildContext context) {
-    return Obx(
-      () => Container(
-        margin: EdgeInsets.fromLTRB(20.w, 0.h, 20.w, 0.h),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16.r),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: IntrinsicHeight(
-          child: Row(
-            children: [
-              _StatItem(
-                label: 'Active\nRentals',
-                value: '${ctrl.activeRentalsCount.value}',
-                icon: Icons.inventory_2_outlined,
-                color: AppColors.primary,
-              ),
-              _StatDivider(),
-              _StatItem(
-                label: 'Saved\nItems',
-                value: '${ctrl.savedItemsCount.value}',
-                icon: Icons.bookmark_border_rounded,
-                color: const Color(0xFF7C3AED),
-              ),
-              _StatDivider(),
-              _StatItem(
-                label: 'Completed\nRentals',
-                value: '${ctrl.completedRentals.value}',
-                icon: Icons.check_circle_outline_rounded,
-                color: const Color(0xFF10B981),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _StatDivider extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 1,
-      margin: EdgeInsets.symmetric(vertical: 14.h),
-      color: AppColors.divider,
-    );
-  }
-}
-
-class _StatItem extends StatelessWidget {
-  const _StatItem({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.color,
-  });
-  final String label, value;
-  final IconData icon;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Padding(
-        padding: EdgeInsets.symmetric(vertical: 14.h, horizontal: 10.w),
-        child: Column(
-          children: [
-            Container(
-              width: 36.w,
-              height: 36.w,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, size: 18.w, color: color),
-            ),
-            8.hBox,
-            AppText(
-              value,
-              size: 18,
-              weight: FontWeight.w700,
-              family: context.fontBold,
-              color: AppColors.textH1,
-            ),
-            4.hBox,
-            AppText(
-              label,
-              size: 10,
-              color: AppColors.textMuted,
-              align: TextAlign.center,
-              family: context.fontRegular,
-              height: 1.4,
             ),
           ],
         ),
@@ -750,37 +540,116 @@ class _ScanCTA extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  Section Header
 // ─────────────────────────────────────────────────────────────────────────────
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title, required this.onViewAll});
-  final String title;
-  final VoidCallback onViewAll;
+//  Home Site Quick Stats
+// ─────────────────────────────────────────────────────────────────────────────
+class _HomeSiteStats extends StatelessWidget {
+  const _HomeSiteStats({required this.ctrl});
+  final HomeController ctrl;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20.w, 24.h, 20.w, 0.h),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          AppText(
-            title,
-            size: 11,
-            color: AppColors.textCaption,
-            weight: FontWeight.w700,
-            family: context.fontSemiBold,
-            letterSpacing: 1.2,
-          ),
-          GestureDetector(
-            onTap: onViewAll,
-            child: AppText(
-              'View all',
-              size: 12,
-              color: AppColors.primary,
-              weight: FontWeight.w600,
-              family: context.fontSemiBold,
+    return Obx(() {
+      return Container(
+        margin: EdgeInsets.symmetric(horizontal: 20.w),
+        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16.r),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
             ),
+          ],
+          border: Border.all(color: AppColors.divider.withValues(alpha: 0.8)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: _HomeStatItem(
+                icon: Icons.play_circle_outline_rounded,
+                iconColor: const Color(0xFF10B981),
+                label: 'Ongoing',
+                count: '${ctrl.ongoingSitesCount}',
+                onTap: () {
+                  ctrl.selectedSiteFilter.value = 'ongoing';
+                },
+              ),
+            ),
+            Container(width: 1, height: 32.h, color: AppColors.divider),
+            Expanded(
+              child: _HomeStatItem(
+                icon: Icons.calendar_today_rounded,
+                iconColor: const Color(0xFF2563EB),
+                label: 'Upcoming',
+                count: '${ctrl.upcomingSitesCount}',
+                onTap: () {
+                  ctrl.selectedSiteFilter.value = 'upcoming';
+                },
+              ),
+            ),
+            Container(width: 1, height: 32.h, color: AppColors.divider),
+            Expanded(
+              child: _HomeStatItem(
+                icon: Icons.domain_rounded,
+                iconColor: const Color(0xFF8B5CF6),
+                label: 'Total Sites',
+                count: '${ctrl.recentSites.length}',
+                onTap: () {
+                  ctrl.selectedSiteFilter.value = 'all';
+                },
+              ),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+}
+
+class _HomeStatItem extends StatelessWidget {
+  const _HomeStatItem({
+    required this.icon,
+    required this.iconColor,
+    required this.label,
+    required this.count,
+    required this.onTap,
+  });
+  final IconData icon;
+  final Color iconColor;
+  final String label;
+  final String count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 14.w, color: iconColor),
+              4.wBox,
+              AppText(
+                label,
+                size: 11,
+                color: AppColors.textMuted,
+                family: context.fontRegular,
+              ),
+            ],
+          ),
+          4.hBox,
+          AppText(
+            count,
+            size: 16,
+            weight: FontWeight.w700,
+            family: context.fontBold,
+            color: AppColors.textH1,
           ),
         ],
       ),
@@ -789,162 +658,160 @@ class _SectionHeader extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  Categories Grid
+//  Home Operations Grid Menu
 // ─────────────────────────────────────────────────────────────────────────────
-// ── Shimmer loader for categories ──────────────────────────────────────────
-class _CategoriesShimmer extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 20.w),
-      child: Shimmer.fromColors(
-        baseColor: Colors.grey.shade200,
-        highlightColor: Colors.grey.shade50,
-        child: GridView.builder(
-          physics: const NeverScrollableScrollPhysics(),
-          shrinkWrap: true,
-          padding: EdgeInsets.zero,
-          itemCount: 6,
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 3,
-            crossAxisSpacing: 12.w,
-            mainAxisSpacing: 12.h,
-            childAspectRatio: 0.95,
-          ),
-          itemBuilder: (ctx, i) {
-            return Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16.r),
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-}
-
-class _CategoriesGrid extends StatelessWidget {
-  const _CategoriesGrid({required this.ctrl});
+class _HomeMenuGrid extends StatelessWidget {
+  const _HomeMenuGrid({required this.ctrl});
   final HomeController ctrl;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: 20.w),
-      child: GridView.builder(
-        physics: const NeverScrollableScrollPhysics(),
-        shrinkWrap: true,
-        padding: EdgeInsets.zero,
-        itemCount: ctrl.categories.length,
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 3,
-          crossAxisSpacing: 12.w,
-          mainAxisSpacing: 12.h,
-          childAspectRatio: 0.95,
-        ),
-        itemBuilder: (ctx, i) {
-          final cat = ctrl.categories[i];
-          return _CategoryCard(data: cat);
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final crossAxisCount = constraints.maxWidth > 600 ? 3 : 2;
+          return GridView.count(
+            crossAxisCount: crossAxisCount,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisSpacing: 12.w,
+            mainAxisSpacing: 12.h,
+            childAspectRatio: 2.25,
+            children: [
+              // 1. SITES (Active Navigation)
+              _HomeMenuCard(
+                title: 'Sites',
+                subtitle: 'Projects & venues',
+                icon: Icons.domain_rounded,
+                color: const Color(0xFF2563EB),
+                onTap: () => ctrl.onTabChanged(2),
+              ),
+
+              // 2. JOB CALENDAR (Coming Soon)
+              _HomeMenuCard(
+                title: 'Job Calendar',
+                subtitle: 'Schedules & shifts',
+                icon: Icons.calendar_month_rounded,
+                color: const Color(0xFF6366F1),
+                onTap: () => showToast('Job Calendar is coming soon!'),
+              ),
+
+              // 3. SALARY (Coming Soon)
+              _HomeMenuCard(
+                title: 'Salary',
+                subtitle: 'Labor hours & pay',
+                icon: Icons.payments_rounded,
+                color: const Color(0xFF10B981),
+                onTap: () => showToast('Salary module is coming soon!'),
+              ),
+
+              // 4. EXPENSES (Coming Soon)
+              _HomeMenuCard(
+                title: 'Expenses',
+                subtitle: 'Site bills & claims',
+                icon: Icons.receipt_long_rounded,
+                color: const Color(0xFFF59E0B),
+                onTap: () => showToast('Expenses module is coming soon!'),
+              ),
+
+              // 5. COMPLAINTS (Coming Soon)
+              _HomeMenuCard(
+                title: 'Complaints',
+                subtitle: 'Tickets & support',
+                icon: Icons.support_agent_rounded,
+                color: const Color(0xFFF43F5E),
+                onTap: () => showToast('Complaints module is coming soon!'),
+              ),
+            ],
+          );
         },
       ),
     );
   }
 }
 
-class _CategoryCard extends StatelessWidget {
-  const _CategoryCard({required this.data});
-  final CategoryModel data;
+class _HomeMenuCard extends StatelessWidget {
+  const _HomeMenuCard({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => Get.toNamed(AppRoutes.categoryProducts, arguments: data),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14.r),
       child: Container(
+        padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(16.r),
+          borderRadius: BorderRadius.circular(14.r),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
+              color: color.withValues(alpha: 0.06),
               blurRadius: 8,
-              offset: const Offset(0, 3),
+              offset: const Offset(0, 2),
+            ),
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.02),
+              blurRadius: 3,
+              offset: const Offset(0, 1),
             ),
           ],
+          border: Border.all(color: color.withValues(alpha: 0.14), width: 1.1),
         ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+        child: Row(
           children: [
             Container(
-              width: 50.w,
-              height: 50.w,
+              width: 38.w,
+              height: 38.w,
               decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(14.r),
+                color: color.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(10.r),
               ),
               child: Center(
-                child: Text(data.emoji, style: TextStyle(fontSize: 22.sp)),
+                child: Icon(icon, color: color, size: 20.w),
               ),
             ),
-            10.hBox,
-            AppText(
-              data.name,
-              size: 12,
-              color: AppColors.textH2,
-              weight: FontWeight.w600,
-              family: context.fontSemiBold,
-              align: TextAlign.center,
-            ),
-            3.hBox,
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                AppText(
-                  'View',
-                  size: 10,
-                  color: AppColors.primary,
-                  family: context.fontSemiBold,
-                  align: TextAlign.center,
-                ),
-                4.wBox,
-                Icon(
-                  Icons.arrow_forward_ios_rounded,
-                  size: 8.w,
-                  color: AppColors.primary,
-                ),
-              ],
+            10.wBox,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  AppText(
+                    title,
+                    size: 13,
+                    weight: FontWeight.w700,
+                    family: context.fontBold,
+                    color: AppColors.textH1,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  2.hBox,
+                  AppText(
+                    subtitle,
+                    size: 10,
+                    color: AppColors.textMuted,
+                    family: context.fontRegular,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-//  Active Rentals
-// ─────────────────────────────────────────────────────────────────────────────
-class _ActiveRentalsList extends StatelessWidget {
-  const _ActiveRentalsList({required this.ctrl});
-  final HomeController ctrl;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 20.w),
-      child: Column(
-        children: [
-          // Currently empty in the controller, so we show a placeholder
-          Center(
-            child: AppText(
-              'No active rentals',
-              size: 13,
-              color: AppColors.textMuted,
-              family: context.fontRegular,
-            ),
-          ),
-        ],
       ),
     );
   }

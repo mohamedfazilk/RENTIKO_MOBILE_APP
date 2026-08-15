@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
+import 'dart:developer';
 import 'package:get/get.dart';
 import '../../../../core/storage/shared_pref.dart';
-import '../../data/models/category_model.dart';
+import '../../data/models/site_model.dart';
 import '../../data/services/api.dart';
 import '../../data/services/urls.dart';
 
@@ -15,14 +15,16 @@ class HomeController extends GetxController {
   final RxString userName = ''.obs;
   final RxInt notificationCount = 0.obs;
 
-  // ── Banner carousel ─────────────────────────────────────────────
-  final RxInt activeBannerIndex = 0.obs;
-  late final PageController bannerController;
+  // ── Sites Data ──────────────────────────────────────────────────
+  final RxList<SiteModel> recentSites = <SiteModel>[].obs;
+  final RxBool isLoadingSites = true.obs;
+  final RxString selectedSiteFilter = 'ongoing'.obs; // Default to 'ongoing'
+  final RxString searchSiteQuery = ''.obs;
 
-  // ── Data ────────────────────────────────────────────────────────
-  final RxList<CategoryModel> categories = <CategoryModel>[].obs;
-  final RxBool isLoadingCategories = true.obs;
-
+  // ── Quick stats ──────────────────────────────────────────────────
+  final RxInt activeRentalsCount = 0.obs;
+  final RxInt savedItemsCount = 0.obs;
+  final RxInt completedRentals = 0.obs;
 
   // ── Greeting ────────────────────────────────────────────────────
   String get greeting {
@@ -39,41 +41,11 @@ class HomeController extends GetxController {
     return '🌙';
   }
 
-  // ── Banners ─────────────────────────────────────────────────────
-  final List<Map<String, dynamic>> banners = [
-    {
-      'title': 'Event Equipment\nMade Easy',
-      'subtitle': 'Rent pro-grade gear for any occasion',
-      'emoji': '🎉',
-      'gradFrom': const Color(0xFF2563EB),
-      'gradTo': const Color(0xFF1E40AF),
-    },
-    {
-      'title': 'New Arrivals\nThis Week',
-      'subtitle': '20+ fresh items just added to our catalog',
-      'emoji': '✨',
-      'gradFrom': const Color(0xFF7C3AED),
-      'gradTo': const Color(0xFF6D28D9),
-    },
-  ];
-
-  // ── Quick stats ──────────────────────────────────────────────────
-  final RxInt activeRentalsCount = 0.obs;
-  final RxInt savedItemsCount = 0.obs;
-  final RxInt completedRentals = 0.obs;
-
   @override
   void onInit() {
     super.onInit();
-    bannerController = PageController(viewportFraction: 1.0);
     _loadUserInfo();
-    _fetchCategories();
-  }
-
-  @override
-  void onClose() {
-    bannerController.dispose();
-    super.onClose();
+    fetchRecentSites(isRefresh: true);
   }
 
   Future<void> _loadUserInfo() async {
@@ -83,23 +55,109 @@ class HomeController extends GetxController {
     }
   }
 
-  Future<void> _fetchCategories() async {
-    isLoadingCategories.value = true;
-    final response = await _api.call(
-      endPoint: categoriesUrl,
-      isShowToast: false,
-    );
-
-    if (response.success && response.data != null) {
-      final List data = response.data;
-      categories.value = data.map((e) => CategoryModel.fromJson(e)).toList();
-    }
-    isLoadingCategories.value = false;
+  Future<void> refreshHome() async {
+    await Future.wait([_loadUserInfo(), fetchRecentSites(isRefresh: true)]);
   }
 
+  // ── API Fetch Recent Sites ─────────────────────────────────────────
+  Future<void> fetchRecentSites({bool isRefresh = false}) async {
+    if (isRefresh) {
+      isLoadingSites.value = true;
+    }
 
-  void onBannerChanged(int index) => activeBannerIndex.value = index;
+    final queryParams = <String, String>{
+      'limit': '20',
+      if (selectedSiteFilter.value != 'all') 'status': selectedSiteFilter.value,
+      if (searchSiteQuery.value.trim().isNotEmpty)
+        'q': searchSiteQuery.value.trim(),
+    };
+
+    try {
+      final response = await _api.call(
+        endPoint: sitesUrl,
+        method: Method.get,
+        queryParams: queryParams,
+        isShowToast: false,
+      );
+
+      if (response.success && response.data != null) {
+        _parseSitesResponse(response.data);
+      } else {
+        recentSites.clear();
+      }
+    } catch (e) {
+      log('Error fetching recent sites: $e');
+    } finally {
+      isLoadingSites.value = false;
+    }
+  }
+
+  void _parseSitesResponse(dynamic responseData) {
+    List itemsList = [];
+    if (responseData is List) {
+      itemsList = responseData;
+    } else if (responseData is Map) {
+      if (responseData['items'] is List) {
+        itemsList = responseData['items'];
+      } else if (responseData['data'] is List) {
+        itemsList = responseData['data'];
+      } else if (responseData['sites'] is List) {
+        itemsList = responseData['sites'];
+      }
+    }
+
+    final parsedSites = itemsList
+        .map((item) => SiteModel.fromJson(item))
+        .toList();
+    recentSites.assignAll(parsedSites);
+  }
+
+  // ── Filtered Sites Getter ──────────────────────────────────────────
+  List<SiteModel> get filteredSites {
+    return recentSites.where((site) {
+      final st = site.status.toLowerCase();
+      final isOngoing = st == 'ongoing' || st == 'ready' || st == 'active';
+
+      if (selectedSiteFilter.value == 'ongoing' && !isOngoing) {
+        return false;
+      } else if (selectedSiteFilter.value != 'all' &&
+          selectedSiteFilter.value != 'ongoing' &&
+          st != selectedSiteFilter.value.toLowerCase()) {
+        return false;
+      }
+
+      if (searchSiteQuery.value.trim().isNotEmpty) {
+        final query = searchSiteQuery.value.trim().toLowerCase();
+        final nameMatch = site.name.toLowerCase().contains(query);
+        final customerMatch = (site.customer?.displayName.toLowerCase() ?? '')
+            .contains(query);
+        final locMatch = (site.eventLocation?.toLowerCase() ?? '').contains(
+          query,
+        );
+        return nameMatch || customerMatch || locMatch;
+      }
+
+      return true;
+    }).toList();
+  }
+
+  int get upcomingSitesCount =>
+      recentSites.where((s) => s.status.toLowerCase() == 'upcoming').length;
+
+  int get ongoingSitesCount => recentSites.where((s) {
+    final st = s.status.toLowerCase();
+    return st == 'ongoing' || st == 'ready' || st == 'active';
+  }).length;
+
+  int get completedSitesCount =>
+      recentSites.where((s) => s.status.toLowerCase() == 'completed').length;
+
   void onTabChanged(int index) => currentTabIndex.value = index;
+
+  void updateFilter(String filter) {
+    selectedSiteFilter.value = filter;
+    fetchRecentSites(isRefresh: true);
+  }
 
   Future<void> logout() async {
     await SharedPref.clearAll();

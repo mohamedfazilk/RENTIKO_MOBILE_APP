@@ -101,6 +101,124 @@ class VerificationController extends GetxController {
   final RxList<ItemVerdict> verdicts = <ItemVerdict>[].obs;
   final RxList<ItemVerdict> issueVerdicts = <ItemVerdict>[].obs;
 
+  // ── Search & Scan Filtering ────────────────────────────────────────────────
+  final searchCtrl = TextEditingController();
+  final RxString searchQuery = ''.obs;
+  final RxString highlightedItemId = ''.obs;
+  final RxString statusFilter =
+      'all'.obs; // 'all', 'pending', 'ok', 'damaged', 'missing'
+
+  List<ItemVerdict> get filteredVerdicts {
+    return verdicts.where((v) {
+      if (searchQuery.value.trim().isNotEmpty) {
+        final q = searchQuery.value.trim().toLowerCase();
+        final nameMatch = v.item.name.toLowerCase().contains(q);
+        final codeMatch = v.item.code.toLowerCase().contains(q);
+        final unitCodeMatch = (v.item.unitCode ?? '').toLowerCase().contains(q);
+        final unitMatch = v.item.units.any(
+          (u) =>
+              u.code.toLowerCase().contains(q) ||
+              u.id.toLowerCase().contains(q),
+        );
+        final boxMatch = v.item.boxes.any(
+          (b) =>
+              b.code.toLowerCase().contains(q) ||
+              b.id.toLowerCase().contains(q),
+        );
+        final contentMatch = v.item.contents.any(
+          (c) =>
+              c.name.toLowerCase().contains(q) ||
+              c.code.toLowerCase().contains(q) ||
+              (c.unitCode ?? '').toLowerCase().contains(q),
+        );
+        if (!nameMatch &&
+            !codeMatch &&
+            !unitCodeMatch &&
+            !unitMatch &&
+            !boxMatch &&
+            !contentMatch) {
+          return false;
+        }
+      }
+
+      if (statusFilter.value == 'pending') {
+        return v.result.value == null;
+      } else if (statusFilter.value == 'ok') {
+        return v.result.value == VerdictResult.ok;
+      } else if (statusFilter.value == 'damaged') {
+        return v.result.value == VerdictResult.damaged;
+      } else if (statusFilter.value == 'missing') {
+        return v.result.value == VerdictResult.missing;
+      }
+      return true;
+    }).toList();
+  }
+
+  List<ItemVerdict> get filteredIssueVerdicts {
+    return issueVerdicts.where((v) {
+      if (searchQuery.value.trim().isNotEmpty) {
+        final q = searchQuery.value.trim().toLowerCase();
+        final nameMatch = v.item.name.toLowerCase().contains(q);
+        final codeMatch = v.item.code.toLowerCase().contains(q);
+        final unitCodeMatch = (v.item.unitCode ?? '').toLowerCase().contains(q);
+        if (!nameMatch && !codeMatch && !unitCodeMatch) {
+          return false;
+        }
+      }
+
+      if (statusFilter.value == 'pending') {
+        return v.result.value == null;
+      } else if (statusFilter.value == 'ok') {
+        return v.result.value == VerdictResult.ok;
+      } else if (statusFilter.value == 'damaged') {
+        return v.result.value == VerdictResult.damaged;
+      } else if (statusFilter.value == 'missing') {
+        return v.result.value == VerdictResult.missing;
+      }
+      return true;
+    }).toList();
+  }
+
+  ItemVerdict? findItemByCode(String code) {
+    final clean = code.trim().toLowerCase();
+    if (clean.isEmpty) return null;
+
+    // 1. Search in main verdicts
+    for (final v in verdicts) {
+      if (v.item.code.toLowerCase() == clean ||
+          (v.item.unitCode != null &&
+              v.item.unitCode!.toLowerCase() == clean) ||
+          v.item.units.any(
+            (u) => u.code.toLowerCase() == clean || u.id.toLowerCase() == clean,
+          ) ||
+          v.item.boxes.any(
+            (b) => b.code.toLowerCase() == clean || b.id.toLowerCase() == clean,
+          ) ||
+          v.item.productId.toLowerCase() == clean ||
+          v.item.name.toLowerCase() == clean) {
+        return v;
+      }
+    }
+
+    // 2. Search in issue verdicts
+    for (final v in issueVerdicts) {
+      if (v.item.code.toLowerCase() == clean ||
+          (v.item.unitCode != null &&
+              v.item.unitCode!.toLowerCase() == clean) ||
+          v.item.productId.toLowerCase() == clean ||
+          v.item.name.toLowerCase() == clean) {
+        return v;
+      }
+    }
+    return null;
+  }
+
+  void clearSearch() {
+    searchCtrl.clear();
+    searchQuery.value = '';
+    highlightedItemId.value = '';
+  }
+
   // ── State ──────────────────────────────────────────────────────────────────
   final RxBool isLoading = true.obs;
   final RxBool isSubmitting = false.obs;
@@ -140,7 +258,7 @@ class VerificationController extends GetxController {
         workspace.value = ws;
 
         final itemsToVerify = verificationType == 'warehouse'
-            ? ws.inTransit
+            ? (ws.inTransit.isNotEmpty ? ws.inTransit : ws.atSite)
             : ws.atSite;
 
         final issuesToVerify = ws.issuesList;
