@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:rentiko/app/presentation/controller/home_controller.dart';
@@ -15,7 +16,6 @@ import 'package:rentiko/app/presentation/screens/sites/sites_page.dart';
 import 'package:rentiko/app/presentation/screens/rentals/rentals_tab_view.dart';
 import 'package:rentiko/app/presentation/controller/rentals_controller.dart';
 import 'widgets/account_details_sheet.dart';
-
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  HomePage
@@ -61,33 +61,9 @@ class HomePage extends StatelessWidget {
                               14.hBox,
                               _ScanCTA(),
                               20.hBox,
-                              Padding(
-                                padding: EdgeInsets.symmetric(horizontal: 20.w),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      width: 4.w,
-                                      height: 16.h,
-                                      decoration: BoxDecoration(
-                                        color: AppColors.primary,
-                                        borderRadius: BorderRadius.circular(
-                                          2.r,
-                                        ),
-                                      ),
-                                    ),
-                                    8.wBox,
-                                    AppText(
-                                      'OPERATIONS',
-                                      size: 13,
-                                      weight: FontWeight.w700,
-                                      family: context.fontBold,
-                                      color: AppColors.textH2,
-                                      letterSpacing: 0.8,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              _HomeMenuGrid(ctrl: ctrl),
+                              _OperationsSectionHeader(),
+                              12.hBox,
+                              _OperationsGrid(ctrl: ctrl),
                               28.hBox,
                             ],
                           ),
@@ -221,7 +197,6 @@ void _showProfileMenu(BuildContext context, HomeController ctrl) {
             },
           ),
           24.hBox,
-
 
           // Logout Button
           SizedBox(
@@ -658,10 +633,47 @@ class _HomeStatItem extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  Home Operations Grid Menu
+//  Operations Section Header
 // ─────────────────────────────────────────────────────────────────────────────
-class _HomeMenuGrid extends StatelessWidget {
-  const _HomeMenuGrid({required this.ctrl});
+class _OperationsSectionHeader extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: 20.w),
+      child: Row(
+        children: [
+          Container(
+            width: 4.w,
+            height: 16.h,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [AppColors.primary, Color(0xFF6366F1)],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+              ),
+              borderRadius: BorderRadius.circular(2.r),
+            ),
+          ),
+          8.wBox,
+          AppText(
+            'OPERATIONS',
+            size: 13,
+            weight: FontWeight.w700,
+            family: context.fontBold,
+            color: AppColors.textH2,
+            letterSpacing: 0.6,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Operations Grid — Compact 3-Column Action Tiles
+// ─────────────────────────────────────────────────────────────────────────────
+class _OperationsGrid extends StatelessWidget {
+  const _OperationsGrid({required this.ctrl});
   final HomeController ctrl;
 
   @override
@@ -670,57 +682,49 @@ class _HomeMenuGrid extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: 20.w),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final crossAxisCount = constraints.maxWidth > 600 ? 3 : 2;
+          final crossAxisCount = constraints.maxWidth > 600 ? 4 : 4;
           return GridView.count(
             crossAxisCount: crossAxisCount,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            crossAxisSpacing: 12.w,
-            mainAxisSpacing: 12.h,
-            childAspectRatio: 2.25,
+            crossAxisSpacing: 10.w,
+            mainAxisSpacing: 10.h,
+            childAspectRatio: 0.98,
             children: [
-              // 1. SITES (Active Navigation)
-              _HomeMenuCard(
+              _OperationCard(
                 title: 'Sites',
-                subtitle: 'Projects & venues',
                 icon: Icons.domain_rounded,
                 color: const Color(0xFF2563EB),
+                gradientColors: const [Color(0xFF2563EB), Color(0xFF3B82F6)],
                 onTap: () => ctrl.onTabChanged(2),
+                isActive: true,
               ),
-
-              // 2. JOB CALENDAR (Coming Soon)
-              _HomeMenuCard(
+              _OperationCard(
                 title: 'Job Calendar',
-                subtitle: 'Schedules & shifts',
                 icon: Icons.calendar_month_rounded,
                 color: const Color(0xFF6366F1),
+                gradientColors: const [Color(0xFF6366F1), Color(0xFF818CF8)],
                 onTap: () => showToast('Job Calendar is coming soon!'),
               ),
-
-              // 3. SALARY (Coming Soon)
-              _HomeMenuCard(
+              _OperationCard(
                 title: 'Salary',
-                subtitle: 'Labor hours & pay',
                 icon: Icons.payments_rounded,
                 color: const Color(0xFF10B981),
+                gradientColors: const [Color(0xFF10B981), Color(0xFF34D399)],
                 onTap: () => showToast('Salary module is coming soon!'),
               ),
-
-              // 4. EXPENSES (Coming Soon)
-              _HomeMenuCard(
+              _OperationCard(
                 title: 'Expenses',
-                subtitle: 'Site bills & claims',
                 icon: Icons.receipt_long_rounded,
                 color: const Color(0xFFF59E0B),
+                gradientColors: const [Color(0xFFF59E0B), Color(0xFFFBBF24)],
                 onTap: () => showToast('Expenses module is coming soon!'),
               ),
-
-              // 5. COMPLAINTS (Coming Soon)
-              _HomeMenuCard(
+              _OperationCard(
                 title: 'Complaints',
-                subtitle: 'Tickets & support',
                 icon: Icons.support_agent_rounded,
                 color: const Color(0xFFF43F5E),
+                gradientColors: const [Color(0xFFF43F5E), Color(0xFFFB7185)],
                 onTap: () => showToast('Complaints module is coming soon!'),
               ),
             ],
@@ -731,86 +735,130 @@ class _HomeMenuGrid extends StatelessWidget {
   }
 }
 
-class _HomeMenuCard extends StatelessWidget {
-  const _HomeMenuCard({
+// ─────────────────────────────────────────────────────────────────────────────
+//  Operation Card — Column Layout (Icon Top, Title Below)
+// ─────────────────────────────────────────────────────────────────────────────
+class _OperationCard extends StatefulWidget {
+  const _OperationCard({
     required this.title,
-    required this.subtitle,
     required this.icon,
     required this.color,
+    required this.gradientColors,
     required this.onTap,
+    this.isActive = false,
   });
 
   final String title;
-  final String subtitle;
   final IconData icon;
   final Color color;
+  final List<Color> gradientColors;
   final VoidCallback onTap;
+  final bool isActive;
+
+  @override
+  State<_OperationCard> createState() => _OperationCardState();
+}
+
+class _OperationCardState extends State<_OperationCard> {
+  bool _pressed = false;
+
+  void _onTapDown(TapDownDetails _) {
+    setState(() => _pressed = true);
+    HapticFeedback.lightImpact();
+  }
+
+  void _onTapUp(TapUpDetails _) => setState(() => _pressed = false);
+  void _onTapCancel() => setState(() => _pressed = false);
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14.r),
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14.r),
-          boxShadow: [
-            BoxShadow(
-              color: color.withValues(alpha: 0.06),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
+    final showBadge = !widget.isActive;
+
+    return GestureDetector(
+      onTapDown: _onTapDown,
+      onTapUp: _onTapUp,
+      onTapCancel: _onTapCancel,
+      onTap: widget.onTap,
+      child: AnimatedScale(
+        scale: _pressed ? 0.95 : 1.0,
+        duration: const Duration(milliseconds: 100),
+        curve: Curves.easeOut,
+        child: Container(
+          padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 4.h),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(11.r),
+            border: Border.all(
+              color: widget.color.withValues(alpha: 0.12),
+              width: 1,
             ),
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.02),
-              blurRadius: 3,
-              offset: const Offset(0, 1),
-            ),
-          ],
-          border: Border.all(color: color.withValues(alpha: 0.14), width: 1.1),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 38.w,
-              height: 38.w,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(10.r),
+            boxShadow: [
+              BoxShadow(
+                color: widget.color.withValues(alpha: 0.07),
+                blurRadius: 6,
+                offset: const Offset(0, 2),
               ),
-              child: Center(
-                child: Icon(icon, color: color, size: 20.w),
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.02),
+                blurRadius: 2,
+                offset: const Offset(0, 1),
               ),
-            ),
-            10.wBox,
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
+            ],
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              // Icon Box with subtle badge
+              Stack(
+                clipBehavior: Clip.none,
                 children: [
-                  AppText(
-                    title,
-                    size: 13,
-                    weight: FontWeight.w700,
-                    family: context.fontBold,
-                    color: AppColors.textH1,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  Container(
+                    width: 32.w,
+                    height: 32.w,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          widget.color.withValues(alpha: 0.14),
+                          widget.color.withValues(alpha: 0.06),
+                        ],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      borderRadius: BorderRadius.circular(9.r),
+                    ),
+                    child: Center(
+                      child: Icon(widget.icon, color: widget.color, size: 17.w),
+                    ),
                   ),
-                  2.hBox,
-                  AppText(
-                    subtitle,
-                    size: 10,
-                    color: AppColors.textMuted,
-                    family: context.fontRegular,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  if (showBadge)
+                    Positioned(
+                      top: -1,
+                      right: -1,
+                      child: Container(
+                        width: 5.w,
+                        height: 5.w,
+                        decoration: BoxDecoration(
+                          color: widget.color.withValues(alpha: 0.6),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
                 ],
               ),
-            ),
-          ],
+              5.hBox,
+              // Title
+              AppText(
+                widget.title,
+                size: 11,
+                weight: FontWeight.w700,
+                family: context.fontBold,
+                color: AppColors.textH1,
+                align: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
         ),
       ),
     );
