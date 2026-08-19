@@ -69,12 +69,23 @@ class _ExpenseDetailSheetState extends State<ExpenseDetailSheet> {
         padding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 20.h),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Center(
+              child: Container(
+                width: 36.w,
+                height: 4.h,
+                decoration: BoxDecoration(
+                  color: AppColors.divider,
+                  borderRadius: BorderRadius.circular(2.r),
+                ),
+              ),
+            ),
+            16.hBox,
             AppText(
               'Upload Bill Photo',
               size: 16,
@@ -83,37 +94,75 @@ class _ExpenseDetailSheetState extends State<ExpenseDetailSheet> {
               color: AppColors.textH1,
             ),
             16.hBox,
-            ListTile(
-              leading: Container(
-                padding: EdgeInsets.all(10.r),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.camera_alt_rounded, color: AppColors.primary),
-              ),
-              title: AppText('Take Photo', size: 15, family: context.fontMedium),
+            _sourceOption(
+              icon: Icons.camera_alt_rounded,
+              iconColor: AppColors.primary,
+              iconBg: AppColors.primary.withValues(alpha: 0.08),
+              title: 'Take Photo',
+              subtitle: 'Use your camera',
               onTap: () {
                 Get.back();
                 _pickAndUploadBill(ImageSource.camera);
               },
             ),
-            ListTile(
-              leading: Container(
-                padding: EdgeInsets.all(10.r),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF10B981).withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.photo_library_rounded, color: Color(0xFF10B981)),
-              ),
-              title: AppText('Choose from Gallery', size: 15, family: context.fontMedium),
+            8.hBox,
+            _sourceOption(
+              icon: Icons.photo_library_rounded,
+              iconColor: const Color(0xFF10B981),
+              iconBg: const Color(0xFF10B981).withValues(alpha: 0.08),
+              title: 'Choose from Gallery',
+              subtitle: 'Select from your photos',
               onTap: () {
                 Get.back();
                 _pickAndUploadBill(ImageSource.gallery);
               },
             ),
-            8.hBox,
+            12.hBox,
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sourceOption({
+    required IconData icon,
+    required Color iconColor,
+    required Color iconBg,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12.r),
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(12.r),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: EdgeInsets.all(10.r),
+              decoration: BoxDecoration(
+                color: iconBg,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: iconColor, size: 20.w),
+            ),
+            14.wBox,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppText(title, size: 14, weight: FontWeight.w600, family: context.fontBold, color: AppColors.textH1),
+                  2.hBox,
+                  AppText(subtitle, size: 12, color: AppColors.textMuted, family: context.fontRegular),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: AppColors.textCaption, size: 20.w),
           ],
         ),
       ),
@@ -123,6 +172,7 @@ class _ExpenseDetailSheetState extends State<ExpenseDetailSheet> {
   Future<void> _confirmDeleteBill() async {
     final confirm = await Get.dialog<bool>(
       AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.r)),
         title: AppText('Remove Bill Photo', size: 17, weight: FontWeight.w700, family: context.fontBold),
         content: AppText('Are you sure you want to remove the bill image from this expense?', size: 14),
         actions: [
@@ -132,7 +182,10 @@ class _ExpenseDetailSheetState extends State<ExpenseDetailSheet> {
           ),
           ElevatedButton(
             onPressed: () => Get.back(result: true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.r)),
+            ),
             child: AppText('Remove', size: 14, color: Colors.white, weight: FontWeight.w700),
           ),
         ],
@@ -186,293 +239,224 @@ class _ExpenseDetailSheetState extends State<ExpenseDetailSheet> {
     final siteName = ctrl.getSiteName(_expense.siteId);
     final subjectName = ctrl.getSubjectName(_expense.subjectId);
     final counterpartyName = ctrl.getCounterpartyName(_expense.counterparty);
+    final kindColor = _getKindColor(_expense.kind);
+    final kindIcon = _getKindIcon(_expense.kind);
 
     return Container(
       constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.85,
+        maxHeight: MediaQuery.of(context).size.height * 0.88,
       ),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28.r)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.15),
-            blurRadius: 20,
-            offset: const Offset(0, -4),
-          ),
-        ],
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
       ),
       child: SafeArea(
         top: false,
         child: Column(
           children: [
-            // Header
+            // ── Drag Handle ──────────────────────────────
             Padding(
-              padding: EdgeInsets.fromLTRB(20.w, 16.h, 16.w, 12.h),
+              padding: EdgeInsets.only(top: 12.h, bottom: 4.h),
+              child: Center(
+                child: Container(
+                  width: 36.w,
+                  height: 4.h,
+                  decoration: BoxDecoration(
+                    color: AppColors.divider,
+                    borderRadius: BorderRadius.circular(2.r),
+                  ),
+                ),
+              ),
+            ),
+
+            // ── Header: Kind + Close ─────────────────────
+            Padding(
+              padding: EdgeInsets.fromLTRB(20.w, 8.h, 8.w, 8.h),
               child: Row(
                 children: [
                   Container(
-                    padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
+                    padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 5.h),
                     decoration: BoxDecoration(
-                      color: _getKindColor(_expense.kind).withValues(alpha: 0.12),
+                      color: kindColor.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(8.r),
                     ),
-                    child: AppText(
-                      _expense.kind.toUpperCase(),
-                      size: 11,
-                      weight: FontWeight.w700,
-                      family: context.fontBold,
-                      color: _getKindColor(_expense.kind),
-                      letterSpacing: 0.5,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(kindIcon, size: 14.w, color: kindColor),
+                        6.wBox,
+                        AppText(
+                          ctrl.getKindLabel(_expense.kind),
+                          size: 12,
+                          weight: FontWeight.w700,
+                          family: context.fontBold,
+                          color: kindColor,
+                        ),
+                      ],
                     ),
+                  ),
+                  8.wBox,
+                  AppText(
+                    _expense.formattedIncurredDate,
+                    size: 12,
+                    color: AppColors.textCaption,
+                    family: context.fontRegular,
                   ),
                   const Spacer(),
                   IconButton(
-                    icon: const Icon(Icons.close_rounded, color: AppColors.textMuted),
+                    icon: Icon(Icons.close_rounded, color: AppColors.textMuted, size: 22.w),
                     onPressed: () => Get.back(),
+                    splashRadius: 20,
                   ),
                 ],
               ),
             ),
-            const Divider(height: 1, color: AppColors.divider),
 
-            // Scrollable Content
+            // ── Scrollable Content ───────────────────────
             Expanded(
               child: ListView(
-                padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 16.h),
+                padding: EdgeInsets.symmetric(horizontal: 20.w),
                 physics: const BouncingScrollPhysics(),
                 children: [
-                  // Label / Title
+                  // ── Title ─────────────────────
                   AppText(
                     _expense.label.isNotEmpty ? _expense.label : 'Expense Record',
-                    size: 18,
-                    weight: FontWeight.w700,
+                    size: 20,
+                    weight: FontWeight.w800,
                     family: context.fontBold,
                     color: AppColors.textH1,
+                    letterSpacing: -0.3,
                   ),
                   16.hBox,
 
-                  // Amount Card
+                  // ── Amount Section ────────────
                   Container(
                     padding: EdgeInsets.all(16.r),
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          AppColors.primary.withValues(alpha: 0.08),
-                          AppColors.surface,
-                        ],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
+                      color: AppColors.surface,
                       borderRadius: BorderRadius.circular(16.r),
-                      border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    child: Column(
                       children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        Row(
                           children: [
-                            AppText(
-                              'TOTAL AMOUNT',
-                              size: 11,
-                              weight: FontWeight.w700,
-                              family: context.fontBold,
-                              color: AppColors.textMuted,
-                              letterSpacing: 0.5,
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  AppText(
+                                    'Total Amount',
+                                    size: 12,
+                                    color: AppColors.textMuted,
+                                    family: context.fontRegular,
+                                  ),
+                                  4.hBox,
+                                  AppText(
+                                    _expense.formattedAmount,
+                                    size: 28,
+                                    weight: FontWeight.w800,
+                                    family: context.fontBold,
+                                    color: AppColors.textH1,
+                                    letterSpacing: -0.5,
+                                  ),
+                                ],
+                              ),
                             ),
-                            4.hBox,
-                            AppText(
-                              _expense.formattedAmount,
-                              size: 24,
-                              weight: FontWeight.w800,
-                              family: context.fontBold,
-                              color: AppColors.primary,
-                            ),
+                            // Status badge
+                            _buildPaymentStatus(),
                           ],
                         ),
-                        if (_expense.isUnpaid)
-                          Container(
-                            padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF59E0B).withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(10.r),
-                              border: Border.all(color: const Color(0xFFF59E0B)),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                AppText(
-                                  'UNPAID',
-                                  size: 10,
-                                  weight: FontWeight.w700,
-                                  family: context.fontBold,
-                                  color: const Color(0xFFD97706),
-                                ),
-                                AppText(
-                                  _expense.formattedUnpaid,
-                                  size: 14,
-                                  weight: FontWeight.w700,
-                                  family: context.fontBold,
-                                  color: const Color(0xFFB45309),
-                                ),
-                              ],
-                            ),
-                          )
-                        else
-                          Container(
-                            padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF10B981).withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(10.r),
-                            ),
-                            child: AppText(
-                              'Paid in Full',
-                              size: 12,
-                              weight: FontWeight.w700,
-                              family: context.fontBold,
-                              color: const Color(0xFF059669),
+                        if (_expense.isUnpaid) ...[
+                          12.hBox,
+                          // Progress bar
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(4.r),
+                            child: LinearProgressIndicator(
+                              value: _expense.amountPaise > 0
+                                  ? (_expense.amountPaise - _expense.unpaidPaise) / _expense.amountPaise
+                                  : 0,
+                              backgroundColor: const Color(0xFFFDE68A),
+                              valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF10B981)),
+                              minHeight: 6.h,
                             ),
                           ),
+                          8.hBox,
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              AppText(
+                                'Paid: ${_expense.formattedAmount.replaceAll(_expense.formattedAmount, '₹${((_expense.amountPaise - _expense.unpaidPaise) / 100).toStringAsFixed(_expense.amountPaise - _expense.unpaidPaise == 0 ? 0 : 0)}')}',
+                                size: 11,
+                                color: const Color(0xFF059669),
+                                family: context.fontMedium,
+                              ),
+                              AppText(
+                                'Unpaid: ${_expense.formattedUnpaid}',
+                                size: 11,
+                                color: const Color(0xFFB45309),
+                                weight: FontWeight.w600,
+                                family: context.fontBold,
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),
                   20.hBox,
 
-                  // Info grid rows
-                  _buildDetailRow('Category', categoryName, Icons.category_outlined),
-                  _buildDetailRow('Incurred On', _expense.formattedIncurredDate, Icons.calendar_today_outlined),
+                  // ── Details Grid ──────────────
+                  _buildInfoTile(
+                    icon: Icons.label_outline_rounded,
+                    iconColor: const Color(0xFF8B5CF6),
+                    title: 'Category',
+                    value: categoryName,
+                  ),
                   if (siteName.isNotEmpty)
-                    _buildDetailRow('Linked Site', siteName, Icons.domain_rounded),
+                    _buildInfoTile(
+                      icon: Icons.location_on_outlined,
+                      iconColor: AppColors.primary,
+                      title: 'Site',
+                      value: siteName,
+                    ),
                   if (subjectName.isNotEmpty)
-                    _buildDetailRow('Linked Subject', subjectName, Icons.label_outline_rounded),
+                    _buildInfoTile(
+                      icon: Icons.subject_rounded,
+                      iconColor: const Color(0xFF6366F1),
+                      title: 'Subject',
+                      value: subjectName,
+                    ),
                   if (counterpartyName.isNotEmpty)
-                    _buildDetailRow(
-                      _expense.counterparty?.kind == 'staff' ? 'Staff Member' : 'Supplier / Vendor',
-                      counterpartyName,
-                      _expense.counterparty?.kind == 'staff' ? Icons.badge_outlined : Icons.person_outline_rounded,
+                    _buildInfoTile(
+                      icon: Icons.storefront_outlined,
+                      iconColor: const Color(0xFFF59E0B),
+                      title: 'Supplier / Party',
+                      value: counterpartyName,
                     ),
 
                   20.hBox,
 
-                  // Bill Image Section
-                  AppText(
-                    'Bill Photo / Receipt',
-                    size: 14,
-                    weight: FontWeight.w700,
-                    family: context.fontBold,
-                    color: AppColors.textH1,
+                  // ── Bill Section ──────────────
+                  Row(
+                    children: [
+                      Icon(Icons.receipt_long_outlined, size: 18.w, color: AppColors.textMuted),
+                      8.wBox,
+                      AppText(
+                        'Bill / Receipt',
+                        size: 14,
+                        weight: FontWeight.w700,
+                        family: context.fontBold,
+                        color: AppColors.textH1,
+                      ),
+                    ],
                   ),
-                  8.hBox,
+                  12.hBox,
+
                   if (_expense.hasBill)
-                    Container(
-                      padding: EdgeInsets.all(12.r),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(16.r),
-                        border: Border.all(color: AppColors.divider),
-                      ),
-                      child: Column(
-                        children: [
-                          GestureDetector(
-                            onTap: () => _viewFullScreenImage(_expense.billImageUrl!),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(12.r),
-                              child: Stack(
-                                alignment: Alignment.bottomRight,
-                                children: [
-                                  CachedNetworkImage(
-                                    imageUrl: _expense.billImageUrl!,
-                                    height: 180.h,
-                                    width: double.infinity,
-                                    fit: BoxFit.cover,
-                                    placeholder: (context, url) => Container(
-                                      height: 180.h,
-                                      color: AppColors.surface,
-                                      child: const Center(
-                                        child: CircularProgressIndicator(),
-                                      ),
-                                    ),
-                                    errorWidget: (context, url, error) => Container(
-                                      height: 180.h,
-                                      color: AppColors.surface,
-                                      child: const Center(
-                                        child: Icon(Icons.broken_image_rounded, size: 48, color: AppColors.textCaption),
-                                      ),
-                                    ),
-                                  ),
-                                  Container(
-                                    margin: EdgeInsets.all(8.r),
-                                    padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
-                                    decoration: BoxDecoration(
-                                      color: Colors.black.withValues(alpha: 0.65),
-                                      borderRadius: BorderRadius.circular(8.r),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(Icons.fullscreen_rounded, size: 16.w, color: Colors.white),
-                                        4.wBox,
-                                        AppText('Tap to zoom', size: 11, color: Colors.white),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          10.hBox,
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              TextButton.icon(
-                                onPressed: _showImageSourcePicker,
-                                icon: const Icon(Icons.refresh_rounded, size: 16, color: AppColors.primary),
-                                label: AppText('Replace', size: 13, color: AppColors.primary, weight: FontWeight.w600),
-                              ),
-                              12.wBox,
-                              TextButton.icon(
-                                onPressed: _confirmDeleteBill,
-                                icon: const Icon(Icons.delete_outline_rounded, size: 16, color: Colors.red),
-                                label: AppText('Remove', size: 13, color: Colors.red, weight: FontWeight.w600),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    )
+                    _buildBillPreview()
                   else
-                    InkWell(
-                      onTap: _showImageSourcePicker,
-                      borderRadius: BorderRadius.circular(14.r),
-                      child: Container(
-                        padding: EdgeInsets.symmetric(vertical: 24.h),
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(14.r),
-                          border: Border.all(color: AppColors.divider),
-                        ),
-                        child: Column(
-                          children: [
-                            Icon(Icons.add_photo_alternate_outlined, size: 36.w, color: AppColors.primary),
-                            8.hBox,
-                            AppText(
-                              'Attach Bill Photo',
-                              size: 14,
-                              weight: FontWeight.w600,
-                              family: context.fontSemiBold,
-                              color: AppColors.primary,
-                            ),
-                            4.hBox,
-                            AppText(
-                              'Take a picture or upload from device',
-                              size: 12,
-                              color: AppColors.textMuted,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                    _buildUploadPrompt(),
+
                   24.hBox,
                 ],
               ),
@@ -483,33 +467,208 @@ class _ExpenseDetailSheetState extends State<ExpenseDetailSheet> {
     );
   }
 
-  Widget _buildDetailRow(String title, String value, IconData icon) {
-    return Padding(
-      padding: EdgeInsets.symmetric(vertical: 8.h),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: EdgeInsets.all(8.r),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(8.r),
+  // ── Payment Status Badge ──────────────────────────────────
+  Widget _buildPaymentStatus() {
+    if (_expense.isUnpaid) {
+      return Container(
+        padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFEF3C7),
+          borderRadius: BorderRadius.circular(12.r),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            AppText(
+              'UNPAID',
+              size: 10,
+              weight: FontWeight.w700,
+              family: context.fontBold,
+              color: const Color(0xFFD97706),
+              letterSpacing: 0.5,
             ),
-            child: Icon(icon, size: 16.w, color: AppColors.textMuted),
+            2.hBox,
+            AppText(
+              _expense.formattedUnpaid,
+              size: 16,
+              weight: FontWeight.w800,
+              family: context.fontBold,
+              color: const Color(0xFFB45309),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
+      decoration: BoxDecoration(
+        color: const Color(0xFFECFDF5),
+        borderRadius: BorderRadius.circular(12.r),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.check_circle_rounded, size: 16.w, color: const Color(0xFF10B981)),
+          6.wBox,
+          AppText(
+            'Fully Paid',
+            size: 12,
+            weight: FontWeight.w700,
+            family: context.fontBold,
+            color: const Color(0xFF059669),
           ),
-          12.wBox,
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+        ],
+      ),
+    );
+  }
+
+  // ── Info Tile (single row) ────────────────────────────────
+  Widget _buildInfoTile({
+    required IconData icon,
+    required Color iconColor,
+    required String title,
+    required String value,
+  }) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: 2.h),
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(color: AppColors.divider.withValues(alpha: 0.5), width: 0.5),
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: EdgeInsets.all(8.r),
+              decoration: BoxDecoration(
+                color: iconColor.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(8.r),
+              ),
+              child: Icon(icon, size: 16.w, color: iconColor),
+            ),
+            14.wBox,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppText(
+                    title,
+                    size: 11,
+                    color: AppColors.textCaption,
+                    family: context.fontRegular,
+                  ),
+                  3.hBox,
+                  AppText(
+                    value,
+                    size: 14,
+                    weight: FontWeight.w600,
+                    family: context.fontSemiBold,
+                    color: AppColors.textH1,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ── Bill Preview with actions ─────────────────────────────
+  Widget _buildBillPreview() {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14.r),
+      ),
+      child: Column(
+        children: [
+          // Image
+          GestureDetector(
+            onTap: () => _viewFullScreenImage(_expense.billImageUrl!),
+            child: ClipRRect(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(14.r)),
+              child: Stack(
+                alignment: Alignment.bottomRight,
+                children: [
+                  CachedNetworkImage(
+                    imageUrl: _expense.billImageUrl!,
+                    height: 180.h,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                    placeholder: (context, url) => Container(
+                      height: 180.h,
+                      color: AppColors.surface,
+                      child: const Center(
+                        child: CircularProgressIndicator(color: AppColors.primary, strokeWidth: 2),
+                      ),
+                    ),
+                    errorWidget: (context, url, error) => Container(
+                      height: 180.h,
+                      color: AppColors.surface,
+                      child: Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.broken_image_outlined, size: 36.w, color: AppColors.textCaption),
+                            8.hBox,
+                            AppText('Image unavailable', size: 12, color: AppColors.textCaption),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  Container(
+                    margin: EdgeInsets.all(10.r),
+                    padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 5.h),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.6),
+                      borderRadius: BorderRadius.circular(8.r),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.fullscreen_rounded, size: 14.w, color: Colors.white),
+                        4.wBox,
+                        AppText('Tap to zoom', size: 10, color: Colors.white, family: context.fontMedium),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // Actions
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 8.h),
+            child: Row(
               children: [
-                AppText(title, size: 11, color: AppColors.textMuted, family: context.fontRegular),
-                2.hBox,
-                AppText(
-                  value,
-                  size: 14,
-                  weight: FontWeight.w600,
-                  family: context.fontSemiBold,
-                  color: AppColors.textH1,
+                Expanded(
+                  child: TextButton.icon(
+                    onPressed: _showImageSourcePicker,
+                    icon: Icon(Icons.refresh_rounded, size: 16.w, color: AppColors.primary),
+                    label: AppText('Replace', size: 12, color: AppColors.primary, weight: FontWeight.w600),
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.symmetric(vertical: 8.h),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.r)),
+                    ),
+                  ),
+                ),
+                Container(width: 1, height: 20.h, color: AppColors.divider),
+                Expanded(
+                  child: TextButton.icon(
+                    onPressed: _confirmDeleteBill,
+                    icon: Icon(Icons.delete_outline_rounded, size: 16.w, color: const Color(0xFFEF4444)),
+                    label: AppText('Remove', size: 12, color: const Color(0xFFEF4444), weight: FontWeight.w600),
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.symmetric(vertical: 8.h),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.r)),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -519,6 +678,53 @@ class _ExpenseDetailSheetState extends State<ExpenseDetailSheet> {
     );
   }
 
+  // ── Upload Prompt ─────────────────────────────────────────
+  Widget _buildUploadPrompt() {
+    return InkWell(
+      onTap: _showImageSourcePicker,
+      borderRadius: BorderRadius.circular(14.r),
+      child: Container(
+        padding: EdgeInsets.symmetric(vertical: 28.h),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(14.r),
+          border: Border.all(
+            color: AppColors.divider,
+            style: BorderStyle.solid,
+          ),
+        ),
+        child: Column(
+          children: [
+            Container(
+              padding: EdgeInsets.all(12.r),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.08),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.add_photo_alternate_outlined, size: 28.w, color: AppColors.primary),
+            ),
+            12.hBox,
+            AppText(
+              'Attach Bill Photo',
+              size: 14,
+              weight: FontWeight.w600,
+              family: context.fontBold,
+              color: AppColors.primary,
+            ),
+            4.hBox,
+            AppText(
+              'Take a photo or choose from gallery',
+              size: 12,
+              color: AppColors.textMuted,
+              family: context.fontRegular,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ── Color & Icon helpers ──────────────────────────────────
   Color _getKindColor(String kind) {
     switch (kind.toLowerCase()) {
       case 'labour':
@@ -535,6 +741,25 @@ class _ExpenseDetailSheetState extends State<ExpenseDetailSheet> {
         return const Color(0xFFEF4444);
       default:
         return const Color(0xFF64748B);
+    }
+  }
+
+  IconData _getKindIcon(String kind) {
+    switch (kind.toLowerCase()) {
+      case 'labour':
+        return Icons.engineering_outlined;
+      case 'operating':
+        return Icons.settings_outlined;
+      case 'asset_purchase':
+        return Icons.shopping_cart_outlined;
+      case 'loan_repayment':
+        return Icons.account_balance_outlined;
+      case 'owner_drawing':
+        return Icons.account_balance_wallet_outlined;
+      case 'tax':
+        return Icons.gavel_outlined;
+      default:
+        return Icons.receipt_long_outlined;
     }
   }
 }

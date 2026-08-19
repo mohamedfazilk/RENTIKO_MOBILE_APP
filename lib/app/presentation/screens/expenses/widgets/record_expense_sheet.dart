@@ -40,13 +40,12 @@ class _RecordExpenseSheetState extends State<RecordExpenseSheet> {
 
   DateTime _incurredOn = DateTime.now();
   String? _selectedCategoryId;
+  String? _selectedSiteId;
   bool _showMoreDetails = false;
 
   String? _selectedSubjectId;
-  String? _selectedSiteId;
-  String _counterpartyKind = 'none';
+  String _counterpartyKind = 'none'; // 'none', 'party'
   String? _selectedPartyId;
-  String? _selectedStaffUserId;
 
   File? _billImageFile;
   final ImagePicker _picker = ImagePicker();
@@ -150,6 +149,11 @@ class _RecordExpenseSheetState extends State<RecordExpenseSheet> {
       return;
     }
 
+    if (_selectedSiteId == null || _selectedSiteId!.isEmpty) {
+      Get.snackbar('Validation', 'Please select a site');
+      return;
+    }
+
     final amount = double.tryParse(_amountCtrl.text.trim()) ?? 0.0;
     if (amount <= 0) {
       Get.snackbar('Validation', 'Please enter a valid amount');
@@ -161,11 +165,10 @@ class _RecordExpenseSheetState extends State<RecordExpenseSheet> {
       incurredOn: _incurredOn,
       categoryId: _selectedCategoryId!,
       label: _labelCtrl.text.trim(),
+      siteId: _selectedSiteId!,
       subjectId: _selectedSubjectId,
-      siteId: _selectedSiteId,
       counterpartyKind: _counterpartyKind,
       partyId: _counterpartyKind == 'party' ? _selectedPartyId : null,
-      staffUserId: _counterpartyKind == 'staff' ? _selectedStaffUserId : null,
       notes: _notesCtrl.text.trim().isNotEmpty ? _notesCtrl.text.trim() : null,
       billFilePath: _billImageFile?.path,
     );
@@ -451,6 +454,50 @@ class _RecordExpenseSheetState extends State<RecordExpenseSheet> {
                         ),
                       ],
                     ),
+                    16.hBox,
+
+                    // Field 5: Site (Required)
+                    _buildFieldLabel('Which Site is this for? *'),
+                    6.hBox,
+                    Obx(() {
+                      final selectedSite = ctrl.sites.firstWhereOrNull((s) => s.id == _selectedSiteId);
+                      return InkWell(
+                        onTap: _showSitePickerModal,
+                        borderRadius: BorderRadius.circular(12.r),
+                        child: Container(
+                          padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 13.h),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(12.r),
+                            border: Border.all(
+                              color: _selectedSiteId != null ? AppColors.primary : AppColors.divider,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.domain_rounded,
+                                size: 18.w,
+                                color: _selectedSiteId != null ? AppColors.primary : AppColors.textMuted,
+                              ),
+                              10.wBox,
+                              Expanded(
+                                child: AppText(
+                                  selectedSite?.name ?? 'Select Site *',
+                                  size: 14,
+                                  weight: selectedSite != null ? FontWeight.w600 : FontWeight.w400,
+                                  family: selectedSite != null ? context.fontSemiBold : context.fontRegular,
+                                  color: selectedSite != null ? AppColors.textH1 : AppColors.textCaption,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.textMuted),
+                            ],
+                          ),
+                        ),
+                      );
+                    }),
                     20.hBox,
 
                     // Expandable "More details" Accordion
@@ -548,54 +595,8 @@ class _RecordExpenseSheetState extends State<RecordExpenseSheet> {
                       }),
                       16.hBox,
 
-                      // Site: "Which Site is this for?"
-                      _buildFieldLabel('Which Site is this for?'),
-                      6.hBox,
-                      Obx(() {
-                        final selectedSite = ctrl.sites.firstWhereOrNull((s) => s.id == _selectedSiteId);
-                        return InkWell(
-                          onTap: _showSitePickerModal,
-                          borderRadius: BorderRadius.circular(12.r),
-                          child: Container(
-                            padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 13.h),
-                            decoration: BoxDecoration(
-                              color: AppColors.surface,
-                              borderRadius: BorderRadius.circular(12.r),
-                              border: Border.all(color: AppColors.divider),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(Icons.domain_rounded, size: 18.w, color: AppColors.primary),
-                                10.wBox,
-                                Expanded(
-                                  child: AppText(
-                                    selectedSite?.name ?? 'No Site',
-                                    size: 14,
-                                    weight: selectedSite != null ? FontWeight.w600 : FontWeight.w400,
-                                    family: selectedSite != null ? context.fontSemiBold : context.fontRegular,
-                                    color: selectedSite != null ? AppColors.textH1 : AppColors.textMuted,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                if (selectedSite != null)
-                                  GestureDetector(
-                                    onTap: () {
-                                      setState(() => _selectedSiteId = null);
-                                    },
-                                    child: const Icon(Icons.clear_rounded, size: 18, color: AppColors.textMuted),
-                                  )
-                                else
-                                  const Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.textMuted),
-                              ],
-                            ),
-                          ),
-                        );
-                      }),
-                      16.hBox,
-
-                      // Supplier / Vendor / Staff (Counterparty)
-                      _buildFieldLabel('Supplier / vendor / staff'),
+                      // Supplier / Vendor (Counterparty)
+                      _buildFieldLabel('Supplier / vendor'),
                       6.hBox,
                       Container(
                         padding: EdgeInsets.all(4.r),
@@ -608,16 +609,12 @@ class _RecordExpenseSheetState extends State<RecordExpenseSheet> {
                           children: [
                             _buildCounterpartyTab('none', 'None'),
                             _buildCounterpartyTab('party', 'Supplier / Party'),
-                            _buildCounterpartyTab('staff', 'Staff Member'),
                           ],
                         ),
                       ),
                       if (_counterpartyKind == 'party') ...[
                         8.hBox,
                         _buildPartySelector(),
-                      ] else if (_counterpartyKind == 'staff') ...[
-                        8.hBox,
-                        _buildStaffSelector(),
                       ],
                       16.hBox,
 
@@ -857,7 +854,6 @@ class _RecordExpenseSheetState extends State<RecordExpenseSheet> {
             _counterpartyKind = kind;
             if (kind == 'none') {
               _selectedPartyId = null;
-              _selectedStaffUserId = null;
             }
           });
         },
@@ -926,50 +922,6 @@ class _RecordExpenseSheetState extends State<RecordExpenseSheet> {
     });
   }
 
-  Widget _buildStaffSelector() {
-    return Obx(() {
-      return Container(
-        padding: EdgeInsets.symmetric(horizontal: 12.w),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(12.r),
-          border: Border.all(color: AppColors.divider),
-        ),
-        child: DropdownButtonHideUnderline(
-          child: DropdownButton<String?>(
-            value: _selectedStaffUserId,
-            isExpanded: true,
-            icon: const Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.textMuted),
-            hint: AppText('Choose staff member...', size: 13, color: AppColors.textCaption),
-            items: [
-              DropdownMenuItem<String?>(
-                value: null,
-                child: AppText('Select Staff', size: 13, color: AppColors.textMuted),
-              ),
-              ...ctrl.staffUsers.map((staff) {
-                return DropdownMenuItem<String?>(
-                  value: staff.id,
-                  child: AppText(
-                    staff.name,
-                    size: 13,
-                    weight: FontWeight.w600,
-                    family: context.fontSemiBold,
-                    color: AppColors.textH1,
-                  ),
-                );
-              }),
-            ],
-            onChanged: (val) {
-              setState(() {
-                _selectedStaffUserId = val;
-              });
-            },
-          ),
-        ),
-      );
-    });
-  }
-
   Future<void> _pickIncurredDate() async {
     final picked = await showDatePicker(
       context: context,
@@ -1013,7 +965,7 @@ class _RecordExpenseSheetState extends State<RecordExpenseSheet> {
             Row(
               children: [
                 AppText(
-                  'Select Site',
+                  'Select Site *',
                   size: 17,
                   weight: FontWeight.w700,
                   family: context.fontBold,
@@ -1057,20 +1009,10 @@ class _RecordExpenseSheetState extends State<RecordExpenseSheet> {
             Expanded(
               child: Obx(() {
                 return ListView.separated(
-                  itemCount: filtered.length + 1,
+                  itemCount: filtered.length,
                   separatorBuilder: (_, __) => const Divider(height: 1, color: AppColors.divider),
                   itemBuilder: (ctx, idx) {
-                    if (idx == 0) {
-                      return ListTile(
-                        leading: const Icon(Icons.clear_rounded, color: AppColors.textMuted),
-                        title: AppText('No Site (None)', size: 14, color: AppColors.textMuted),
-                        onTap: () {
-                          setState(() => _selectedSiteId = null);
-                          Get.back();
-                        },
-                      );
-                    }
-                    final site = filtered[idx - 1];
+                    final site = filtered[idx];
                     final isSelected = site.id == _selectedSiteId;
                     return ListTile(
                       leading: Icon(

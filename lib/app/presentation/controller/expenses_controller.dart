@@ -7,7 +7,6 @@ import 'package:uuid/uuid.dart';
 import '../../data/models/expense_model.dart';
 import '../../data/models/customer_party_model.dart';
 import '../../data/models/site_model.dart';
-import '../../data/models/user_model.dart';
 import '../../data/services/api.dart';
 import '../../data/services/urls.dart';
 import '../../../core/dialog/app_snackbar.dart';
@@ -23,6 +22,7 @@ class ExpensesController extends GetxController {
   final RxString selectedCategoryId = 'all'.obs;
   final RxBool unpaidOnly = false.obs;
   final RxString searchQuery = ''.obs;
+  final Rxn<DateTime> selectedDate = Rxn<DateTime>();
   final TextEditingController searchController = TextEditingController();
 
   // ── Expenses & Pagination ────────────────────────────────
@@ -39,7 +39,6 @@ class ExpensesController extends GetxController {
   final RxList<ExpenseSubjectModel> subjects = <ExpenseSubjectModel>[].obs;
   final RxList<CustomerPartyModel> parties = <CustomerPartyModel>[].obs;
   final RxList<SiteModel> sites = <SiteModel>[].obs;
-  final RxList<UserModel> staffUsers = <UserModel>[].obs;
   final RxBool isLoadingLookups = false.obs;
 
   @override
@@ -47,6 +46,13 @@ class ExpensesController extends GetxController {
     super.onInit();
     loadLookups();
     fetchExpenses();
+
+    // Debounce search query so API is called automatically when user types
+    debounce(
+      searchQuery,
+      (_) => fetchExpenses(),
+      time: const Duration(milliseconds: 400),
+    );
   }
 
   @override
@@ -55,13 +61,19 @@ class ExpensesController extends GetxController {
     super.onClose();
   }
 
-  // ── Date range for selected month ────────────────────────
+  // ── Date range for selected month (or specific day) ─────
   String get fromDateString {
+    if (selectedDate.value != null) {
+      return DateFormat('yyyy-MM-dd').format(selectedDate.value!);
+    }
     final firstDay = DateTime(selectedMonth.value.year, selectedMonth.value.month, 1);
     return DateFormat('yyyy-MM-dd').format(firstDay);
   }
 
   String get toDateString {
+    if (selectedDate.value != null) {
+      return DateFormat('yyyy-MM-dd').format(selectedDate.value!);
+    }
     final lastDay = DateTime(selectedMonth.value.year, selectedMonth.value.month + 1, 0);
     return DateFormat('yyyy-MM-dd').format(lastDay);
   }
@@ -71,6 +83,7 @@ class ExpensesController extends GetxController {
   }
 
   void previousMonth() {
+    selectedDate.value = null;
     selectedMonth.value = DateTime(
       selectedMonth.value.year,
       selectedMonth.value.month - 1,
@@ -80,6 +93,7 @@ class ExpensesController extends GetxController {
   }
 
   void nextMonth() {
+    selectedDate.value = null;
     selectedMonth.value = DateTime(
       selectedMonth.value.year,
       selectedMonth.value.month + 1,
@@ -89,8 +103,60 @@ class ExpensesController extends GetxController {
   }
 
   void setMonth(DateTime month) {
+    selectedDate.value = null;
     selectedMonth.value = DateTime(month.year, month.month, 1);
     fetchExpenses();
+  }
+
+  void setDate(DateTime? date) {
+    if (selectedDate.value != date) {
+      selectedDate.value = date;
+      fetchExpenses();
+    }
+  }
+
+  String get formattedSelectedDate {
+    if (selectedDate.value == null) return '';
+    return DateFormat('d MMM yyyy').format(selectedDate.value!);
+  }
+
+  void setKind(String kind) {
+    if (selectedKind.value != kind) {
+      selectedKind.value = kind;
+      fetchExpenses();
+    }
+  }
+
+  void setCategoryId(String catId) {
+    if (selectedCategoryId.value != catId) {
+      selectedCategoryId.value = catId;
+      fetchExpenses();
+    }
+  }
+
+  void setUnpaidOnly(bool val) {
+    if (unpaidOnly.value != val) {
+      unpaidOnly.value = val;
+      fetchExpenses();
+    }
+  }
+
+  /// Batch-apply all filters and fetch only once
+  void applyFilters({
+    required String kind,
+    required String categoryId,
+    required bool unpaid,
+    DateTime? date,
+  }) {
+    final changed = selectedKind.value != kind ||
+        selectedCategoryId.value != categoryId ||
+        unpaidOnly.value != unpaid ||
+        selectedDate.value != date;
+    selectedKind.value = kind;
+    selectedCategoryId.value = categoryId;
+    unpaidOnly.value = unpaid;
+    selectedDate.value = date;
+    if (changed) fetchExpenses();
   }
 
   // ── Lookups Fetching ─────────────────────────────────────
@@ -101,7 +167,6 @@ class ExpensesController extends GetxController {
       _fetchSubjects(),
       _fetchParties(),
       _fetchSites(),
-      _fetchStaffUsers(),
     ]);
     isLoadingLookups.value = false;
   }
@@ -169,22 +234,7 @@ class ExpensesController extends GetxController {
     }
   }
 
-  Future<void> _fetchStaffUsers() async {
-    try {
-      final res = await _api.call(
-        endPoint: getUsersUrl,
-        isShowToast: false,
-      );
-      if (res.success && res.data != null) {
-        final List list = res.data is List ? res.data : (res.data['items'] ?? []);
-        staffUsers.value = list.map((e) => UserModel.fromJson(e)).toList();
-      }
-    } catch (e) {
-      log('Error fetching staff users: $e');
-    }
-  }
-
-  // ── Expenses Fetching ────────────────────────────────────
+  // ── Expenses Fetching (API based filtering & pagination) ──
   Future<void> fetchExpenses({bool loadMore = false}) async {
     if (loadMore) {
       if (isLoadingMore.value || !hasMore.value || nextCursor.value == null) return;
@@ -200,6 +250,20 @@ class ExpensesController extends GetxController {
         'to': toDateString,
         'limit': '50',
       };
+
+      if (selectedKind.value != 'all') {
+        queryParams['kind'] = selectedKind.value;
+      }
+      if (selectedCategoryId.value != 'all') {
+        queryParams['categoryId'] = selectedCategoryId.value;
+      }
+      if (unpaidOnly.value) {
+        queryParams['unpaidOnly'] = 'true';
+      }
+      final trimmedSearch = searchQuery.value.trim();
+      if (trimmedSearch.isNotEmpty) {
+        queryParams['search'] = trimmedSearch;
+      }
       if (loadMore && nextCursor.value != null && nextCursor.value!.isNotEmpty) {
         queryParams['cursor'] = nextCursor.value!;
       }
@@ -244,80 +308,16 @@ class ExpensesController extends GetxController {
     ]);
   }
 
-  // ── Filtered Expenses ────────────────────────────────────
-  List<ExpenseModel> get filteredExpenses {
-    return allExpenses.where((exp) {
-      // Kind filter
-      if (selectedKind.value != 'all' && exp.kind.toLowerCase() != selectedKind.value.toLowerCase()) {
-        return false;
-      }
-
-      // Category filter
-      if (selectedCategoryId.value != 'all' && exp.categoryId != selectedCategoryId.value) {
-        return false;
-      }
-
-      // Unpaid only filter
-      if (unpaidOnly.value && !exp.isUnpaid) {
-        return false;
-      }
-
-      // Search query
-      final q = searchQuery.value.trim().toLowerCase();
-      if (q.isNotEmpty) {
-        final labelMatch = exp.label.toLowerCase().contains(q);
-        final categoryMatch = getCategoryName(exp.categoryId).toLowerCase().contains(q);
-        final siteMatch = getSiteName(exp.siteId).toLowerCase().contains(q);
-        final subjectMatch = getSubjectName(exp.subjectId).toLowerCase().contains(q);
-        final kindMatch = exp.kind.toLowerCase().contains(q);
-        final counterpartyMatch = getCounterpartyName(exp.counterparty).toLowerCase().contains(q);
-        if (!labelMatch && !categoryMatch && !siteMatch && !subjectMatch && !kindMatch && !counterpartyMatch) {
-          return false;
-        }
-      }
-
-      return true;
-    }).toList();
-  }
-
-  // ── Financial Metrics for current list ───────────────────
-  double get totalSpentRupees {
-    return filteredExpenses.fold(0.0, (sum, item) => sum + item.amountRupees);
-  }
-
-  double get totalUnpaidRupees {
-    return filteredExpenses.fold(0.0, (sum, item) => sum + item.unpaidRupees);
-  }
-
-  String get formattedTotalSpent {
-    final formatter = NumberFormat.currency(
-      locale: 'en_IN',
-      symbol: '₹',
-      decimalDigits: totalSpentRupees % 1 == 0 ? 0 : 2,
-    );
-    return formatter.format(totalSpentRupees);
-  }
-
-  String get formattedTotalUnpaid {
-    final formatter = NumberFormat.currency(
-      locale: 'en_IN',
-      symbol: '₹',
-      decimalDigits: totalUnpaidRupees % 1 == 0 ? 0 : 2,
-    );
-    return formatter.format(totalUnpaidRupees);
-  }
-
   // ── Record Expense ───────────────────────────────────────
   Future<bool> recordExpense({
     required double amountRupees,
     required DateTime incurredOn,
     required String categoryId,
     required String label,
+    required String siteId,
     String? subjectId,
-    String? siteId,
-    required String counterpartyKind, // 'none', 'party', 'staff'
+    required String counterpartyKind, // 'none', 'party'
     String? partyId,
-    String? staffUserId,
     String? notes,
     String? billFilePath,
   }) async {
@@ -330,8 +330,6 @@ class ExpensesController extends GetxController {
       final counterpartyMap = <String, dynamic>{'kind': counterpartyKind};
       if (counterpartyKind == 'party' && partyId != null && partyId.isNotEmpty) {
         counterpartyMap['partyId'] = partyId;
-      } else if (counterpartyKind == 'staff' && staffUserId != null && staffUserId.isNotEmpty) {
-        counterpartyMap['staffUserId'] = staffUserId;
       }
 
       final body = <String, dynamic>{
@@ -339,8 +337,8 @@ class ExpensesController extends GetxController {
         'incurredOn': incurredOnStr,
         'categoryId': categoryId,
         'label': label.trim(),
+        'siteId': siteId.trim(),
         'subjectId': subjectId != null && subjectId.isNotEmpty ? subjectId : null,
-        'siteId': siteId != null && siteId.isNotEmpty ? siteId : null,
         'counterparty': counterpartyMap,
         if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
       };
@@ -463,20 +461,49 @@ class ExpensesController extends GetxController {
     return p?.displayName ?? p?.contactName ?? '';
   }
 
-  String getStaffName(String? staffUserId) {
-    if (staffUserId == null || staffUserId.isEmpty) return '';
-    final u = staffUsers.firstWhereOrNull((item) => item.id == staffUserId);
-    return u?.name ?? '';
-  }
-
   String getCounterpartyName(ExpenseCounterpartyModel? cp) {
     if (cp == null) return '';
     if (cp.kind == 'party' && cp.partyId != null) {
       return getPartyName(cp.partyId);
     }
-    if (cp.kind == 'staff' && cp.staffUserId != null) {
-      return getStaffName(cp.staffUserId);
-    }
     return '';
   }
+
+  // ── Filter Helpers ──────────────────────────────────────────
+  int get activeFilterCount {
+    int count = 0;
+    if (selectedKind.value != 'all') count++;
+    if (selectedCategoryId.value != 'all') count++;
+    if (unpaidOnly.value) count++;
+    if (selectedDate.value != null) count++;
+    return count;
+  }
+
+  void clearAllFilters() {
+    selectedKind.value = 'all';
+    selectedCategoryId.value = 'all';
+    unpaidOnly.value = false;
+    selectedDate.value = null;
+    fetchExpenses();
+  }
+
+  String getKindLabel(String kind) {
+    switch (kind) {
+      case 'operating':
+        return 'Operating';
+      case 'labour':
+        return 'Labour';
+      case 'asset_purchase':
+        return 'Asset Purchase';
+      case 'loan_repayment':
+        return 'Loan Repayment';
+      case 'owner_drawing':
+        return 'Owner Drawing';
+      case 'tax':
+        return 'Tax';
+      default:
+        return kind;
+    }
+  }
 }
+

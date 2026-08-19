@@ -22,18 +22,23 @@ class ExpenseCard extends StatelessWidget {
     final counterpartyName = ctrl.getCounterpartyName(expense.counterparty);
 
     final kindColor = _getKindColor(expense.kind);
+    final kindIcon = _getKindIcon(expense.kind);
 
     return Container(
-      margin: EdgeInsets.symmetric(horizontal: 20.w, vertical: 6.h),
+      margin: EdgeInsets.symmetric(horizontal: 16.w, vertical: 5.h),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(color: AppColors.divider),
+        borderRadius: BorderRadius.circular(14.r),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 3),
+          ),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 4,
+            offset: const Offset(0, 1),
           ),
         ],
       ),
@@ -41,150 +46,193 @@ class ExpenseCard extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: () => showExpenseDetailSheet(context, expense),
-          borderRadius: BorderRadius.circular(16.r),
-          child: Padding(
-            padding: EdgeInsets.all(14.r),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Top row: Kind + Category + Date
-                Row(
-                  children: [
-                    Container(
-                      padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 3.h),
-                      decoration: BoxDecoration(
-                        color: kindColor.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(6.r),
-                      ),
-                      child: AppText(
-                        categoryName.isNotEmpty ? categoryName : expense.kind.toUpperCase(),
-                        size: 11,
-                        weight: FontWeight.w700,
-                        family: context.fontBold,
-                        color: kindColor,
+          borderRadius: BorderRadius.circular(14.r),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(14.r),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // ── Left Accent Bar ──────────────────────
+                  Container(
+                    width: 4.w,
+                    decoration: BoxDecoration(
+                      color: kindColor,
+                      borderRadius: BorderRadius.only(
+                        topLeft: Radius.circular(14.r),
+                        bottomLeft: Radius.circular(14.r),
                       ),
                     ),
-                    const Spacer(),
-                    Icon(Icons.calendar_today_outlined, size: 12.w, color: AppColors.textMuted),
-                    4.wBox,
-                    AppText(
-                      expense.formattedIncurredDate,
-                      size: 12,
-                      color: AppColors.textMuted,
-                      family: context.fontRegular,
-                    ),
-                  ],
-                ),
-                8.hBox,
+                  ),
 
-                // Main title & Amount
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: AppText(
-                        expense.label.isNotEmpty ? expense.label : 'Expense',
-                        size: 14,
-                        weight: FontWeight.w700,
-                        family: context.fontBold,
-                        color: AppColors.textH1,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    12.wBox,
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        AppText(
-                          expense.formattedAmount,
-                          size: 16,
-                          weight: FontWeight.w800,
-                          family: context.fontBold,
-                          color: AppColors.textH1,
-                        ),
-                        if (expense.isUnpaid) ...[
-                          2.hBox,
-                          Container(
-                            padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 2.h),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFEF3C7),
-                              borderRadius: BorderRadius.circular(4.r),
-                            ),
-                            child: AppText(
-                              'Unpaid ${expense.formattedUnpaid}',
-                              size: 10,
-                              weight: FontWeight.w700,
-                              family: context.fontBold,
-                              color: const Color(0xFFB45309),
-                            ),
+                  // ── Card Body ───────────────────────────
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(12.w, 12.h, 14.w, 12.h),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Top row: Category pill + Date
+                          Row(
+                            children: [
+                              Container(
+                                padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 3.h),
+                                decoration: BoxDecoration(
+                                  color: kindColor.withValues(alpha: 0.08),
+                                  borderRadius: BorderRadius.circular(6.r),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(kindIcon, size: 11.w, color: kindColor),
+                                    4.wBox,
+                                    AppText(
+                                      categoryName.isNotEmpty ? categoryName : expense.kind.toUpperCase(),
+                                      size: 11,
+                                      weight: FontWeight.w600,
+                                      family: context.fontBold,
+                                      color: kindColor,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const Spacer(),
+                              AppText(
+                                expense.formattedIncurredDate,
+                                size: 11,
+                                color: AppColors.textCaption,
+                                family: context.fontRegular,
+                              ),
+                            ],
+                          ),
+                          8.hBox,
+
+                          // Middle row: Label + Amount
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: AppText(
+                                  expense.label.isNotEmpty ? expense.label : 'Expense',
+                                  size: 14,
+                                  weight: FontWeight.w700,
+                                  family: context.fontBold,
+                                  color: AppColors.textH1,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              8.wBox,
+                              AppText(
+                                expense.formattedAmount,
+                                size: 16,
+                                weight: FontWeight.w800,
+                                family: context.fontBold,
+                                color: AppColors.textH1,
+                                letterSpacing: -0.3,
+                              ),
+                            ],
+                          ),
+                          8.hBox,
+
+                          // Bottom row: Meta info + Badges
+                          Row(
+                            children: [
+                              // Site
+                              if (siteName.isNotEmpty) ...[
+                                Icon(Icons.location_on_outlined, size: 13.w, color: AppColors.textCaption),
+                                3.wBox,
+                                Flexible(
+                                  child: AppText(
+                                    siteName,
+                                    size: 11,
+                                    color: AppColors.textMuted,
+                                    family: context.fontMedium,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                              // Counterparty
+                              if (counterpartyName.isNotEmpty) ...[
+                                if (siteName.isNotEmpty) ...[
+                                  Padding(
+                                    padding: EdgeInsets.symmetric(horizontal: 6.w),
+                                    child: Container(
+                                      width: 3.w,
+                                      height: 3.w,
+                                      decoration: BoxDecoration(
+                                        color: AppColors.textCaption.withValues(alpha: 0.5),
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                                Icon(Icons.person_outline_rounded, size: 13.w, color: AppColors.textCaption),
+                                3.wBox,
+                                Flexible(
+                                  child: AppText(
+                                    counterpartyName,
+                                    size: 11,
+                                    color: AppColors.textMuted,
+                                    family: context.fontMedium,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                              const Spacer(),
+
+                              // Unpaid badge
+                              if (expense.isUnpaid) ...[
+                                Container(
+                                  padding: EdgeInsets.symmetric(horizontal: 7.w, vertical: 2.5.h),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFEF3C7),
+                                    borderRadius: BorderRadius.circular(5.r),
+                                  ),
+                                  child: AppText(
+                                    'Unpaid ${expense.formattedUnpaid}',
+                                    size: 10,
+                                    weight: FontWeight.w700,
+                                    family: context.fontBold,
+                                    color: const Color(0xFFB45309),
+                                  ),
+                                ),
+                                6.wBox,
+                              ],
+
+                              // Bill badge
+                              if (expense.hasBill)
+                                Container(
+                                  padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 2.5.h),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFECFDF5),
+                                    borderRadius: BorderRadius.circular(5.r),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.receipt_outlined, size: 10.w, color: const Color(0xFF10B981)),
+                                      3.wBox,
+                                      AppText(
+                                        'Bill',
+                                        size: 10,
+                                        weight: FontWeight.w600,
+                                        color: const Color(0xFF10B981),
+                                        family: context.fontBold,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                            ],
                           ),
                         ],
-                      ],
+                      ),
                     ),
-                  ],
-                ),
-                8.hBox,
-
-                // Bottom badges (Site, Counterparty, Bill attached)
-                Row(
-                  children: [
-                    if (siteName.isNotEmpty) ...[
-                      Icon(Icons.domain_rounded, size: 13.w, color: AppColors.textMuted),
-                      4.wBox,
-                      Flexible(
-                        child: AppText(
-                          siteName,
-                          size: 11,
-                          color: AppColors.textMuted,
-                          family: context.fontMedium,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      8.wBox,
-                    ],
-                    if (counterpartyName.isNotEmpty) ...[
-                      Icon(Icons.person_outline_rounded, size: 13.w, color: AppColors.textMuted),
-                      4.wBox,
-                      Flexible(
-                        child: AppText(
-                          counterpartyName,
-                          size: 11,
-                          color: AppColors.textMuted,
-                          family: context.fontMedium,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      8.wBox,
-                    ],
-                    const Spacer(),
-                    if (expense.hasBill)
-                      Container(
-                        padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 2.h),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(4.r),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.receipt_rounded, size: 11.w, color: AppColors.primary),
-                            3.wBox,
-                            AppText(
-                              'Bill',
-                              size: 10,
-                              weight: FontWeight.w700,
-                              color: AppColors.primary,
-                              family: context.fontBold,
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -208,6 +256,25 @@ class ExpenseCard extends StatelessWidget {
         return const Color(0xFFEF4444);
       default:
         return const Color(0xFF64748B);
+    }
+  }
+
+  IconData _getKindIcon(String kind) {
+    switch (kind.toLowerCase()) {
+      case 'labour':
+        return Icons.engineering_outlined;
+      case 'operating':
+        return Icons.settings_outlined;
+      case 'asset_purchase':
+        return Icons.shopping_cart_outlined;
+      case 'loan_repayment':
+        return Icons.account_balance_outlined;
+      case 'owner_drawing':
+        return Icons.account_balance_wallet_outlined;
+      case 'tax':
+        return Icons.gavel_outlined;
+      default:
+        return Icons.receipt_long_outlined;
     }
   }
 }
