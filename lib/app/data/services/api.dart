@@ -109,7 +109,7 @@ class Api {
   Future<ApiResponse> uploadMultipart({
     required String endPoint,
     required String filePath,
-    required String clientEvidenceId,
+    String? clientEvidenceId,
     String? actingAs,
   }) async {
     try {
@@ -121,7 +121,9 @@ class Api {
       if (userToken != null) {
         request.headers['Authorization'] = 'Bearer $userToken';
       }
-      request.fields['clientEvidenceId'] = clientEvidenceId;
+      if (clientEvidenceId != null && clientEvidenceId.isNotEmpty) {
+        request.fields['clientEvidenceId'] = clientEvidenceId;
+      }
       if (actingAs != null && actingAs.isNotEmpty) {
         request.fields['actingAs'] = actingAs;
       }

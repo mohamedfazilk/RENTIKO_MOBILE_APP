@@ -718,7 +718,8 @@ class _OperationsGrid extends StatelessWidget {
                 icon: Icons.receipt_long_rounded,
                 color: const Color(0xFFF59E0B),
                 gradientColors: const [Color(0xFFF59E0B), Color(0xFFFBBF24)],
-                onTap: () => showToast('Expenses module is coming soon!'),
+                onTap: () => Get.toNamed(AppRoutes.expenses),
+                isActive: true,
               ),
               _OperationCard(
                 title: 'Complaints',

@@ -1,5 +1,5 @@
 // Change to true for production environment
-const bool isProduction = true;
+const bool isProduction = false;
 
 const String baseUrl = isProduction
     ? 'https://api.myrentiko.com'
@@ -54,3 +54,9 @@ String siteWorkEntryHistoryUrl(String siteId, String workEntryId) =>
     'api/tenant/sites/$siteId/my-work-entries/$workEntryId/history';
 String siteWorkEntryDetailUrl(String siteId, String workEntryId) =>
     'api/tenant/sites/$siteId/my-work-entries/$workEntryId';
+
+// ── Expenses ──────────────────────────────────────────────────────────────────
+const String expensesUrl = 'api/tenant/expenses';
+const String expenseCategoriesUrl = 'api/tenant/settings/expense-categories';
+const String expenseSubjectsUrl = 'api/tenant/settings/expense-subjects';
+String expenseBillUrl(String expenseId) => 'api/tenant/expenses/$expenseId/bill';
