@@ -1,10 +1,8 @@
-// Change to true for production environment
-const bool isProduction = true;
+import '../../../../core/config/app_config.dart';
 
-const String baseUrl = isProduction
-    ? 'https://api.myrentiko.com'
-    // 'https://rentiko-prod.up.railway.app'
-    : 'https://staging-api.myrentiko.com';
+// Base URL dynamically loaded from the active flavor AppConfig
+String get baseUrl => AppConfig.instance.baseUrl;
+bool get isProduction => AppConfig.instance.isProduction;
 
 // ── Auth ────────────────────────────admi──────────────────────────────────────────
 const String loginUrl = 'api/auth/login';

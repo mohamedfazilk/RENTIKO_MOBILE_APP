@@ -30,6 +30,20 @@ android {
         versionName = flutter.versionName
     }
 
+    flavorDimensions += listOf("default")
+
+    productFlavors {
+        create("staging") {
+            dimension = "default"
+            applicationIdSuffix = ".staging"
+            resValue("string", "app_name", "Rentiko Staging")
+        }
+        create("production") {
+            dimension = "default"
+            resValue("string", "app_name", "Rentiko")
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.
