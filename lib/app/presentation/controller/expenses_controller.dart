@@ -312,11 +312,11 @@ class ExpensesController extends GetxController {
   Future<bool> recordExpense({
     required double amountRupees,
     required DateTime incurredOn,
-    required String categoryId,
+    String? categoryId,
     required String label,
     required String siteId,
     String? subjectId,
-    required String counterpartyKind, // 'none', 'party'
+    String counterpartyKind = 'none', // 'none', 'party'
     String? partyId,
     String? notes,
     String? billFilePath,
@@ -335,7 +335,7 @@ class ExpensesController extends GetxController {
       final body = <String, dynamic>{
         'amountPaise': amountPaise,
         'incurredOn': incurredOnStr,
-        'categoryId': categoryId,
+        if (categoryId != null && categoryId.isNotEmpty) 'categoryId': categoryId,
         'label': label.trim(),
         'siteId': siteId.trim(),
         'subjectId': subjectId != null && subjectId.isNotEmpty ? subjectId : null,

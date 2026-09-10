@@ -976,16 +976,24 @@ void _showSelectSiteBottomSheet(BuildContext context) {
 
   Get.bottomSheet(
     isScrollControlled: true,
-    Container(
-      height: MediaQuery.of(context).size.height * 0.80,
-      padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 16.h),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Column(
+    backgroundColor: Colors.transparent,
+    Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
+        constraints: BoxConstraints(
+          maxHeight: (MediaQuery.of(context).size.height -
+                  MediaQuery.of(context).viewInsets.bottom) *
+              0.85,
+        ),
+        padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 16.h),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
+        ),
+        child: SafeArea(
+          top: false,
+          bottom: MediaQuery.of(context).viewInsets.bottom == 0,
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Header Row
@@ -1214,6 +1222,7 @@ void _showSelectSiteBottomSheet(BuildContext context) {
           ],
         ),
       ),
+    ),
     ),
   ).then((_) {
     rentalsCtrl.searchInputCtrl.clear();

@@ -999,19 +999,30 @@ void _showCreateSiteBottomSheet(BuildContext context, SitesController ctrl) {
   }
 
   Get.bottomSheet(
-    Container(
-      height: MediaQuery.of(context).size.height * 0.85,
-      padding: EdgeInsets.fromLTRB(
-        20.w,
-        20.h,
-        20.w,
-        MediaQuery.of(context).padding.bottom + 20.h,
-      ),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
-      ),
-      child: Column(
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
+        constraints: BoxConstraints(
+          maxHeight: (MediaQuery.of(context).size.height -
+                  MediaQuery.of(context).viewInsets.bottom) *
+              0.88,
+        ),
+        padding: EdgeInsets.fromLTRB(
+          20.w,
+          20.h,
+          20.w,
+          20.h,
+        ),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
+        ),
+        child: SafeArea(
+          top: false,
+          bottom: MediaQuery.of(context).viewInsets.bottom == 0,
+          child: Column(
         children: [
           // Header
           Row(
@@ -1480,7 +1491,8 @@ void _showCreateSiteBottomSheet(BuildContext context, SitesController ctrl) {
         ],
       ),
     ),
-    isScrollControlled: true,
+    ),
+    ),
   );
 }
 
@@ -1489,14 +1501,25 @@ void _showCustomerPicker(BuildContext context, SitesController ctrl) {
   ctrl.fetchParties(isRefresh: true);
 
   Get.bottomSheet(
-    Container(
-      height: MediaQuery.of(context).size.height * 0.75,
-      padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 16.h),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
-      ),
-      child: Column(
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
+        constraints: BoxConstraints(
+          maxHeight: (MediaQuery.of(context).size.height -
+                  MediaQuery.of(context).viewInsets.bottom) *
+              0.80,
+        ),
+        padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 16.h),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
+        ),
+        child: SafeArea(
+          top: false,
+          bottom: MediaQuery.of(context).viewInsets.bottom == 0,
+          child: Column(
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1637,7 +1660,8 @@ void _showCustomerPicker(BuildContext context, SitesController ctrl) {
         ],
       ),
     ),
-    isScrollControlled: true,
+    ),
+    ),
   );
 }
 
@@ -1646,18 +1670,30 @@ void _showCustomerPicker(BuildContext context, SitesController ctrl) {
 // ─────────────────────────────────────────────────────────────────────────────
 void _showEditSiteBottomSheet(BuildContext context, SitesController ctrl) {
   Get.bottomSheet(
-    Container(
-      padding: EdgeInsets.fromLTRB(
-        20.w,
-        20.h,
-        20.w,
-        MediaQuery.of(context).padding.bottom + 20.h,
-      ),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
-      ),
-      child: SingleChildScrollView(
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
+        constraints: BoxConstraints(
+          maxHeight: (MediaQuery.of(context).size.height -
+                  MediaQuery.of(context).viewInsets.bottom) *
+              0.88,
+        ),
+        padding: EdgeInsets.fromLTRB(
+          20.w,
+          20.h,
+          20.w,
+          20.h,
+        ),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
+        ),
+        child: SafeArea(
+          top: false,
+          bottom: MediaQuery.of(context).viewInsets.bottom == 0,
+          child: SingleChildScrollView(
         child: Form(
           key: ctrl.editFormKey,
           child: Column(
@@ -2007,7 +2043,8 @@ void _showEditSiteBottomSheet(BuildContext context, SitesController ctrl) {
         ),
       ),
     ),
-    isScrollControlled: true,
+    ),
+    ),
   );
 }
 

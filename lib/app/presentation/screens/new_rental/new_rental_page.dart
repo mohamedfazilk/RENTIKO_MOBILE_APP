@@ -879,20 +879,25 @@ class NewRentalPage extends StatelessWidget {
   void _showManualEntrySheet(BuildContext context, NewRentalController ctrl) {
     final textController = TextEditingController();
     Get.bottomSheet(
-      Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              20.w,
-              0,
-              20.w,
-              MediaQuery.of(context).viewInsets.bottom + 16.h,
-            ),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
+          ),
+          child: SafeArea(
+            top: false,
+            bottom: MediaQuery.of(context).viewInsets.bottom == 0,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                20.w,
+                0,
+                20.w,
+                16.h,
+              ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1056,7 +1061,7 @@ class NewRentalPage extends StatelessWidget {
           ),
         ),
       ),
-      isScrollControlled: true,
+      ),
     );
   }
 }

@@ -11,7 +11,6 @@ import 'package:rentiko/core/theme/colors.dart';
 import 'package:rentiko/shared/widgets/app_text.dart';
 import 'package:rentiko/app/presentation/controller/expenses_controller.dart';
 import 'package:rentiko/app/data/models/site_model.dart';
-import 'package:rentiko/app/data/models/customer_party_model.dart';
 
 void showRecordExpenseSheet(BuildContext context) {
   Get.bottomSheet(
@@ -39,13 +38,8 @@ class _RecordExpenseSheetState extends State<RecordExpenseSheet> {
   final TextEditingController _notesCtrl = TextEditingController();
 
   DateTime _incurredOn = DateTime.now();
-  String? _selectedCategoryId;
   String? _selectedSiteId;
   bool _showMoreDetails = false;
-
-  String? _selectedSubjectId;
-  String _counterpartyKind = 'none'; // 'none', 'party'
-  String? _selectedPartyId;
 
   File? _billImageFile;
   final ImagePicker _picker = ImagePicker();
@@ -53,9 +47,6 @@ class _RecordExpenseSheetState extends State<RecordExpenseSheet> {
   @override
   void initState() {
     super.initState();
-    if (ctrl.categories.isNotEmpty) {
-      _selectedCategoryId = ctrl.categories.first.id;
-    }
   }
 
   @override
@@ -144,11 +135,6 @@ class _RecordExpenseSheetState extends State<RecordExpenseSheet> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
 
-    if (_selectedCategoryId == null || _selectedCategoryId!.isEmpty) {
-      Get.snackbar('Validation', 'Please choose an expense category');
-      return;
-    }
-
     if (_selectedSiteId == null || _selectedSiteId!.isEmpty) {
       Get.snackbar('Validation', 'Please select a site');
       return;
@@ -160,15 +146,17 @@ class _RecordExpenseSheetState extends State<RecordExpenseSheet> {
       return;
     }
 
+    final defaultCategoryId = ctrl.categories.firstWhereOrNull(
+          (c) => c.name.toLowerCase().contains('uncategor'),
+        )?.id ??
+        (ctrl.categories.isNotEmpty ? ctrl.categories.first.id : null);
+
     final success = await ctrl.recordExpense(
       amountRupees: amount,
       incurredOn: _incurredOn,
-      categoryId: _selectedCategoryId!,
+      categoryId: defaultCategoryId,
       label: _labelCtrl.text.trim(),
       siteId: _selectedSiteId!,
-      subjectId: _selectedSubjectId,
-      counterpartyKind: _counterpartyKind,
-      partyId: _counterpartyKind == 'party' ? _selectedPartyId : null,
       notes: _notesCtrl.text.trim().isNotEmpty ? _notesCtrl.text.trim() : null,
       billFilePath: _billImageFile?.path,
     );
@@ -180,28 +168,32 @@ class _RecordExpenseSheetState extends State<RecordExpenseSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.90,
-      ),
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-      ),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28.r)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.15),
-            blurRadius: 20,
-            offset: const Offset(0, -4),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: Form(
-          key: _formKey,
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final screenHeight = MediaQuery.of(context).size.height;
+    final availableHeight = screenHeight - bottomInset;
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: Container(
+        constraints: BoxConstraints(
+          maxHeight: availableHeight * 0.90,
+        ),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28.r)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.15),
+              blurRadius: 20,
+              offset: const Offset(0, -4),
+            ),
+          ],
+        ),
+        child: SafeArea(
+          top: false,
+          bottom: bottomInset == 0,
+          child: Form(
+            key: _formKey,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -348,111 +340,40 @@ class _RecordExpenseSheetState extends State<RecordExpenseSheet> {
                     ),
                     16.hBox,
 
-                    // Row: Date & Category
-                    Row(
-                      children: [
-                        // Field 3: When did this cost happen?
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _buildFieldLabel('When did this happen?'),
-                              6.hBox,
-                              InkWell(
-                                onTap: _pickIncurredDate,
-                                borderRadius: BorderRadius.circular(12.r),
-                                child: Container(
-                                  padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 13.h),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.surface,
-                                    borderRadius: BorderRadius.circular(12.r),
-                                    border: Border.all(color: AppColors.divider),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Icon(
-                                        Icons.calendar_today_rounded,
-                                        size: 16.w,
-                                        color: AppColors.primary,
-                                      ),
-                                      8.wBox,
-                                      Expanded(
-                                        child: AppText(
-                                          DateFormat('dd MMM yyyy').format(_incurredOn),
-                                          size: 13,
-                                          weight: FontWeight.w600,
-                                          family: context.fontSemiBold,
-                                          color: AppColors.textH1,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
+                    // Field 3: When did this happen?
+                    _buildFieldLabel('When did this happen?'),
+                    6.hBox,
+                    InkWell(
+                      onTap: _pickIncurredDate,
+                      borderRadius: BorderRadius.circular(12.r),
+                      child: Container(
+                        padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 13.h),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(12.r),
+                          border: Border.all(color: AppColors.divider),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.calendar_today_rounded,
+                              size: 16.w,
+                              color: AppColors.primary,
+                            ),
+                            10.wBox,
+                            Expanded(
+                              child: AppText(
+                                DateFormat('dd MMM yyyy').format(_incurredOn),
+                                size: 14,
+                                weight: FontWeight.w600,
+                                family: context.fontSemiBold,
+                                color: AppColors.textH1,
                               ),
-                            ],
-                          ),
+                            ),
+                            const Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.textMuted),
+                          ],
                         ),
-                        12.wBox,
-
-                        // Field 4: Which category fits?
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _buildFieldLabel('Which category fits? *'),
-                              6.hBox,
-                              Obx(() {
-                                if (ctrl.categories.isEmpty) {
-                                  return Container(
-                                    padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 13.h),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.surface,
-                                      borderRadius: BorderRadius.circular(12.r),
-                                      border: Border.all(color: AppColors.divider),
-                                    ),
-                                    child: AppText('Loading...', size: 13, color: AppColors.textMuted),
-                                  );
-                                }
-                                return Container(
-                                  padding: EdgeInsets.symmetric(horizontal: 12.w),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.surface,
-                                    borderRadius: BorderRadius.circular(12.r),
-                                    border: Border.all(color: AppColors.divider),
-                                  ),
-                                  child: DropdownButtonHideUnderline(
-                                    child: DropdownButton<String>(
-                                      value: _selectedCategoryId,
-                                      isExpanded: true,
-                                      icon: const Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.textMuted),
-                                      hint: AppText('Choose category', size: 13, color: AppColors.textCaption),
-                                      items: ctrl.categories.map((cat) {
-                                        return DropdownMenuItem<String>(
-                                          value: cat.id,
-                                          child: AppText(
-                                            cat.name,
-                                            size: 13,
-                                            weight: FontWeight.w600,
-                                            family: context.fontSemiBold,
-                                            color: AppColors.textH1,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        );
-                                      }).toList(),
-                                      onChanged: (val) {
-                                        setState(() {
-                                          _selectedCategoryId = val;
-                                        });
-                                      },
-                                    ),
-                                  ),
-                                );
-                              }),
-                            ],
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                     16.hBox,
 
@@ -547,75 +468,6 @@ class _RecordExpenseSheetState extends State<RecordExpenseSheet> {
                     ),
 
                     if (_showMoreDetails) ...[
-                      16.hBox,
-
-                      // Subject: "What is this cost linked to?"
-                      _buildFieldLabel('What is this cost linked to?'),
-                      6.hBox,
-                      Obx(() {
-                        return Container(
-                          padding: EdgeInsets.symmetric(horizontal: 12.w),
-                          decoration: BoxDecoration(
-                            color: AppColors.surface,
-                            borderRadius: BorderRadius.circular(12.r),
-                            border: Border.all(color: AppColors.divider),
-                          ),
-                          child: DropdownButtonHideUnderline(
-                            child: DropdownButton<String?>(
-                              value: _selectedSubjectId,
-                              isExpanded: true,
-                              icon: const Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.textMuted),
-                              hint: AppText('No subject', size: 14, color: AppColors.textMuted),
-                              items: [
-                                DropdownMenuItem<String?>(
-                                  value: null,
-                                  child: AppText('No subject', size: 14, color: AppColors.textMuted),
-                                ),
-                                ...ctrl.subjects.map((sub) {
-                                  return DropdownMenuItem<String?>(
-                                    value: sub.id,
-                                    child: AppText(
-                                      sub.label,
-                                      size: 14,
-                                      weight: FontWeight.w600,
-                                      family: context.fontSemiBold,
-                                      color: AppColors.textH1,
-                                    ),
-                                  );
-                                }),
-                              ],
-                              onChanged: (val) {
-                                setState(() {
-                                  _selectedSubjectId = val;
-                                });
-                              },
-                            ),
-                          ),
-                        );
-                      }),
-                      16.hBox,
-
-                      // Supplier / Vendor (Counterparty)
-                      _buildFieldLabel('Supplier / vendor'),
-                      6.hBox,
-                      Container(
-                        padding: EdgeInsets.all(4.r),
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(12.r),
-                          border: Border.all(color: AppColors.divider),
-                        ),
-                        child: Row(
-                          children: [
-                            _buildCounterpartyTab('none', 'None'),
-                            _buildCounterpartyTab('party', 'Supplier / Party'),
-                          ],
-                        ),
-                      ),
-                      if (_counterpartyKind == 'party') ...[
-                        8.hBox,
-                        _buildPartySelector(),
-                      ],
                       16.hBox,
 
                       // Bill photo
@@ -832,6 +684,7 @@ class _RecordExpenseSheetState extends State<RecordExpenseSheet> {
           ),
         ),
       ),
+    ),
     );
   }
 
@@ -843,83 +696,6 @@ class _RecordExpenseSheetState extends State<RecordExpenseSheet> {
       family: context.fontSemiBold,
       color: AppColors.textH2,
     );
-  }
-
-  Widget _buildCounterpartyTab(String kind, String label) {
-    final isSelected = _counterpartyKind == kind;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () {
-          setState(() {
-            _counterpartyKind = kind;
-            if (kind == 'none') {
-              _selectedPartyId = null;
-            }
-          });
-        },
-        child: Container(
-          padding: EdgeInsets.symmetric(vertical: 8.h),
-          decoration: BoxDecoration(
-            color: isSelected ? Colors.white : Colors.transparent,
-            borderRadius: BorderRadius.circular(8.r),
-            boxShadow: isSelected
-                ? [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.05),
-                      blurRadius: 4,
-                      offset: const Offset(0, 1),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Center(
-            child: AppText(
-              label,
-              size: 12,
-              weight: isSelected ? FontWeight.w700 : FontWeight.w500,
-              family: isSelected ? context.fontBold : context.fontMedium,
-              color: isSelected ? AppColors.primary : AppColors.textMuted,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPartySelector() {
-    return Obx(() {
-      final selectedParty = ctrl.parties.firstWhereOrNull((p) => p.id == _selectedPartyId);
-      return InkWell(
-        onTap: _showPartyPickerModal,
-        borderRadius: BorderRadius.circular(12.r),
-        child: Container(
-          padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(12.r),
-            border: Border.all(color: AppColors.divider),
-          ),
-          child: Row(
-            children: [
-              Icon(Icons.person_pin_rounded, size: 18.w, color: AppColors.primary),
-              10.wBox,
-              Expanded(
-                child: AppText(
-                  selectedParty?.displayName ?? 'Choose supplier / party...',
-                  size: 13,
-                  weight: selectedParty != null ? FontWeight.w600 : FontWeight.w400,
-                  family: selectedParty != null ? context.fontSemiBold : context.fontRegular,
-                  color: selectedParty != null ? AppColors.textH1 : AppColors.textCaption,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const Icon(Icons.search_rounded, size: 18, color: AppColors.textMuted),
-            ],
-          ),
-        ),
-      );
-    });
   }
 
   Future<void> _pickIncurredDate() async {
@@ -953,199 +729,108 @@ class _RecordExpenseSheetState extends State<RecordExpenseSheet> {
     final filtered = RxList<SiteModel>(ctrl.sites);
 
     Get.bottomSheet(
-      Container(
-        height: MediaQuery.of(context).size.height * 0.7,
-        padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 16.h),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
-        ),
-        child: Column(
-          children: [
-            Row(
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+        child: Container(
+          constraints: BoxConstraints(
+            maxHeight: (MediaQuery.of(context).size.height - MediaQuery.of(context).viewInsets.bottom) * 0.80,
+          ),
+          padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 16.h),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
+          ),
+          child: SafeArea(
+            top: false,
+            bottom: MediaQuery.of(context).viewInsets.bottom == 0,
+            child: Column(
               children: [
-                AppText(
-                  'Select Site *',
-                  size: 17,
-                  weight: FontWeight.w700,
-                  family: context.fontBold,
-                  color: AppColors.textH1,
+                Row(
+                  children: [
+                    AppText(
+                      'Select Site *',
+                      size: 17,
+                      weight: FontWeight.w700,
+                      family: context.fontBold,
+                      color: AppColors.textH1,
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () => Get.back(),
+                    ),
+                  ],
                 ),
-                const Spacer(),
-                IconButton(
-                  icon: const Icon(Icons.close_rounded),
-                  onPressed: () => Get.back(),
+                10.hBox,
+                TextField(
+                  controller: searchCtrl,
+                  onChanged: (q) {
+                    if (q.trim().isEmpty) {
+                      filtered.value = ctrl.sites;
+                    } else {
+                      filtered.value = ctrl.sites
+                          .where((s) =>
+                              s.name.toLowerCase().contains(q.toLowerCase()) ||
+                              (s.eventLocation?.toLowerCase().contains(q.toLowerCase()) ?? false))
+                          .toList();
+                    }
+                  },
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.search_rounded, color: AppColors.textMuted),
+                    hintText: 'Search site by name or location...',
+                    hintStyle: TextStyle(fontSize: 13.sp, color: AppColors.textCaption),
+                    filled: true,
+                    fillColor: AppColors.surface,
+                    contentPadding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10.r),
+                      borderSide: const BorderSide(color: AppColors.divider),
+                    ),
+                  ),
+                ),
+                12.hBox,
+                Expanded(
+                  child: Obx(() {
+                    return ListView.separated(
+                      itemCount: filtered.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1, color: AppColors.divider),
+                      itemBuilder: (ctx, idx) {
+                        final site = filtered[idx];
+                        final isSelected = site.id == _selectedSiteId;
+                        return ListTile(
+                          leading: Icon(
+                            Icons.domain_rounded,
+                            color: isSelected ? AppColors.primary : AppColors.textMuted,
+                          ),
+                          title: AppText(
+                            site.name,
+                            size: 14,
+                            weight: FontWeight.w600,
+                            family: context.fontSemiBold,
+                            color: isSelected ? AppColors.primary : AppColors.textH1,
+                          ),
+                          subtitle: site.eventLocation != null && site.eventLocation!.isNotEmpty
+                              ? AppText(site.eventLocation!, size: 12, color: AppColors.textMuted)
+                              : null,
+                          trailing: isSelected
+                              ? const Icon(Icons.check_rounded, color: AppColors.primary)
+                              : null,
+                          onTap: () {
+                            setState(() => _selectedSiteId = site.id);
+                            Get.back();
+                          },
+                        );
+                      },
+                    );
+                  }),
                 ),
               ],
             ),
-            10.hBox,
-            TextField(
-              controller: searchCtrl,
-              onChanged: (q) {
-                if (q.trim().isEmpty) {
-                  filtered.value = ctrl.sites;
-                } else {
-                  filtered.value = ctrl.sites
-                      .where((s) =>
-                          s.name.toLowerCase().contains(q.toLowerCase()) ||
-                          (s.eventLocation?.toLowerCase().contains(q.toLowerCase()) ?? false))
-                      .toList();
-                }
-              },
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.search_rounded, color: AppColors.textMuted),
-                hintText: 'Search site by name or location...',
-                hintStyle: TextStyle(fontSize: 13.sp, color: AppColors.textCaption),
-                filled: true,
-                fillColor: AppColors.surface,
-                contentPadding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10.r),
-                  borderSide: const BorderSide(color: AppColors.divider),
-                ),
-              ),
-            ),
-            12.hBox,
-            Expanded(
-              child: Obx(() {
-                return ListView.separated(
-                  itemCount: filtered.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1, color: AppColors.divider),
-                  itemBuilder: (ctx, idx) {
-                    final site = filtered[idx];
-                    final isSelected = site.id == _selectedSiteId;
-                    return ListTile(
-                      leading: Icon(
-                        Icons.domain_rounded,
-                        color: isSelected ? AppColors.primary : AppColors.textMuted,
-                      ),
-                      title: AppText(
-                        site.name,
-                        size: 14,
-                        weight: FontWeight.w600,
-                        family: context.fontSemiBold,
-                        color: isSelected ? AppColors.primary : AppColors.textH1,
-                      ),
-                      subtitle: site.eventLocation != null && site.eventLocation!.isNotEmpty
-                          ? AppText(site.eventLocation!, size: 12, color: AppColors.textMuted)
-                          : null,
-                      trailing: isSelected
-                          ? const Icon(Icons.check_rounded, color: AppColors.primary)
-                          : null,
-                      onTap: () {
-                        setState(() => _selectedSiteId = site.id);
-                        Get.back();
-                      },
-                    );
-                  },
-                );
-              }),
-            ),
-          ],
+          ),
         ),
       ),
-      isScrollControlled: true,
-    );
-  }
-
-  void _showPartyPickerModal() {
-    final searchCtrl = TextEditingController();
-    final filtered = RxList<CustomerPartyModel>(ctrl.parties);
-
-    Get.bottomSheet(
-      Container(
-        height: MediaQuery.of(context).size.height * 0.7,
-        padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 16.h),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
-        ),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                AppText(
-                  'Select Supplier / Party',
-                  size: 17,
-                  weight: FontWeight.w700,
-                  family: context.fontBold,
-                  color: AppColors.textH1,
-                ),
-                const Spacer(),
-                IconButton(
-                  icon: const Icon(Icons.close_rounded),
-                  onPressed: () => Get.back(),
-                ),
-              ],
-            ),
-            10.hBox,
-            TextField(
-              controller: searchCtrl,
-              onChanged: (q) {
-                if (q.trim().isEmpty) {
-                  filtered.value = ctrl.parties;
-                } else {
-                  filtered.value = ctrl.parties
-                      .where((p) =>
-                          p.displayName.toLowerCase().contains(q.toLowerCase()) ||
-                          p.contactName.toLowerCase().contains(q.toLowerCase()) ||
-                          (p.mobile?.contains(q) ?? false))
-                      .toList();
-                }
-              },
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.search_rounded, color: AppColors.textMuted),
-                hintText: 'Search supplier name, mobile...',
-                hintStyle: TextStyle(fontSize: 13.sp, color: AppColors.textCaption),
-                filled: true,
-                fillColor: AppColors.surface,
-                contentPadding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10.r),
-                  borderSide: const BorderSide(color: AppColors.divider),
-                ),
-              ),
-            ),
-            12.hBox,
-            Expanded(
-              child: Obx(() {
-                return ListView.separated(
-                  itemCount: filtered.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1, color: AppColors.divider),
-                  itemBuilder: (ctx, idx) {
-                    final party = filtered[idx];
-                    final isSelected = party.id == _selectedPartyId;
-                    return ListTile(
-                      leading: Icon(
-                        Icons.person_pin_rounded,
-                        color: isSelected ? AppColors.primary : AppColors.textMuted,
-                      ),
-                      title: AppText(
-                        party.displayName,
-                        size: 14,
-                        weight: FontWeight.w600,
-                        family: context.fontSemiBold,
-                        color: isSelected ? AppColors.primary : AppColors.textH1,
-                      ),
-                      subtitle: party.subtitleText.isNotEmpty
-                          ? AppText(party.subtitleText, size: 12, color: AppColors.textMuted)
-                          : null,
-                      trailing: isSelected
-                          ? const Icon(Icons.check_rounded, color: AppColors.primary)
-                          : null,
-                      onTap: () {
-                        setState(() => _selectedPartyId = party.id);
-                        Get.back();
-                      },
-                    );
-                  },
-                );
-              }),
-            ),
-          ],
-        ),
-      ),
-      isScrollControlled: true,
     );
   }
 }
