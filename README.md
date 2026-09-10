@@ -1,16 +1,95 @@
-# rentiko
+# Rentiko App
 
-A new Flutter project.
+Rentiko is an event and equipment rental management mobile application built with Flutter.
 
-## Getting Started
+---
 
-This project is a starting point for a Flutter application.
+## 🚀 Environment Flavors
 
-A few resources to get you started if this is your first Flutter project:
+The project supports two flavors: **Staging** and **Production**.
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+| Environment | Flavor | Entry Point | Base URL | App Name | Application ID |
+|---|---|---|---|---|---|
+| **Staging** | `staging` | `lib/main_staging.dart` | `https://staging-api.myrentiko.com` | Rentiko Staging | `com.example.rentiko.staging` |
+| **Production** | `production` | `lib/main_production.dart` | `https://api.myrentiko.com` | Rentiko | `com.example.rentiko` |
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+---
+
+## 🛠️ Build Commands
+
+### 1. Staging Builds
+
+#### Run in Debug Mode:
+```bash
+flutter run -t lib/main_staging.dart --flavor staging
+```
+
+#### Build Release APK:
+```bash
+flutter build apk --release --flavor staging -t lib/main_staging.dart
+```
+
+#### Build Release APK (Split per ABI - Smaller size):
+```bash
+flutter build apk --release --flavor staging -t lib/main_staging.dart --split-per-abi
+```
+
+#### Build Release App Bundle (AAB):
+```bash
+flutter build appbundle --release --flavor staging -t lib/main_staging.dart
+```
+
+*Output Location (APK):* `build/app/outputs/flutter-apk/app-staging-release.apk`  
+*Output Location (AAB):* `build/app/outputs/bundle/stagingRelease/app-staging-release.aab`
+
+---
+
+### 2. Production Builds
+
+#### Run in Debug Mode:
+```bash
+flutter run -t lib/main_production.dart --flavor production
+```
+
+#### Build Release APK:
+```bash
+flutter build apk --release --flavor production -t lib/main_production.dart
+```
+
+#### Build Release APK (Split per ABI - Smaller size):
+```bash
+flutter build apk --release --flavor production -t lib/main_production.dart --split-per-abi
+```
+
+#### Build Release App Bundle (AAB - Play Store Upload):
+```bash
+flutter build appbundle --release --flavor production -t lib/main_production.dart
+```
+
+*Output Location (APK):* `build/app/outputs/flutter-apk/app-production-release.apk`  
+*Output Location (AAB):* `build/app/outputs/bundle/productionRelease/app-production-release.aab`
+
+---
+
+## 🎨 Launcher Icons Generation
+
+To update launcher icons per environment:
+
+```bash
+# Staging App Icon
+dart run flutter_launcher_icons -f flutter_launcher_icons-staging.yaml
+
+# Production App Icon
+dart run flutter_launcher_icons -f flutter_launcher_icons-production.yaml
+```
+
+---
+
+## 🧹 Maintenance & Clean Build
+
+If you face any build or caching issues, run:
+
+```bash
+flutter clean
+flutter pub get
+```
