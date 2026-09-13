@@ -35,11 +35,12 @@ android {
     productFlavors {
         create("staging") {
             dimension = "default"
-            applicationIdSuffix = ".staging"
+            applicationId = "com.example.rentiko.staging"
             resValue("string", "app_name", "Rentiko Staging")
         }
         create("production") {
             dimension = "default"
+            applicationId = "com.example.rentiko"
             resValue("string", "app_name", "Rentiko")
         }
     }
