@@ -48,6 +48,11 @@ class VerificationScanSearchBar extends StatelessWidget {
                       ctrl.searchQuery.value = v;
                       ctrl.highlightedItemId.value = '';
                     },
+                    onSubmitted: (v) {
+                      if (v.trim().isNotEmpty) {
+                        _handleScannedResult(context, ctrl, v.trim());
+                      }
+                    },
                     style: TextStyle(
                       fontSize: 13.sp,
                       color: AppColors.textH1,
@@ -125,11 +130,25 @@ class VerificationScanSearchBar extends StatelessWidget {
                         ),
                       ],
                     ),
-                    child: Icon(
-                      Icons.qr_code_scanner_rounded,
-                      color: Colors.white,
-                      size: 20.w,
-                    ),
+                    child: Obx(() {
+                      if (ctrl.isScanning.value) {
+                        return Center(
+                          child: SizedBox(
+                            width: 18.w,
+                            height: 18.w,
+                            child: const CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          ),
+                        );
+                      }
+                      return Icon(
+                        Icons.qr_code_scanner_rounded,
+                        color: Colors.white,
+                        size: 20.w,
+                      );
+                    }),
                   ),
                 ),
               ),
@@ -355,21 +374,14 @@ void showVerificationScannerSheet(
 }
 
 // ── Match Handler ─────────────────────────────────────────────────────────────
-void _handleScannedResult(
+Future<void> _handleScannedResult(
   BuildContext context,
   VerificationController ctrl,
   String rawCode,
-) {
-  final match = ctrl.findItemByCode(rawCode);
-  if (match != null) {
-    ctrl.highlightedItemId.value = match.sanitizedId;
-    ctrl.searchCtrl.text = rawCode;
-    ctrl.searchQuery.value = rawCode;
+) async {
+  final match = await ctrl.handleScan(rawCode);
+  if (match != null && context.mounted) {
     showQuickVerdictSheet(context, ctrl, match);
-  } else {
-    ctrl.searchCtrl.text = rawCode;
-    ctrl.searchQuery.value = rawCode;
-    showToast('Filtered items by scanned code: "$rawCode"');
   }
 }
 

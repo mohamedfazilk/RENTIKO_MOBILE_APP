@@ -9,6 +9,7 @@ import '../presentation/screens/verification/warehouse_verification_page.dart';
 import '../presentation/screens/history/rental_history_page.dart';
 import '../presentation/screens/work_entries/work_entries_page.dart';
 import '../presentation/screens/expenses/expenses_page.dart';
+import '../presentation/screens/salary/salary_page.dart';
 import 'app_routes.dart';
 
 class AppPages {
@@ -52,6 +53,10 @@ class AppPages {
     GetPage(
       name: AppRoutes.expenses,
       page: () => const ExpensesPage(),
+    ),
+    GetPage(
+      name: AppRoutes.salary,
+      page: () => const SalaryPage(),
     ),
   ];
 }

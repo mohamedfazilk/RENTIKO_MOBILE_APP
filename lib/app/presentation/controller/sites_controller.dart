@@ -25,7 +25,7 @@ class SitesController extends GetxController {
 
   // Search & Filter
   final searchCtrl = TextEditingController();
-  final RxString selectedFilter = 'all'.obs;
+  final RxString selectedFilter = 'ongoing'.obs;
   final RxString searchQuery = ''.obs;
 
   // Date Range Filtering
@@ -35,13 +35,13 @@ class SitesController extends GetxController {
 
   int get activeFiltersCount {
     int count = 0;
-    if (selectedFilter.value != 'all') count++;
+    if (selectedFilter.value != 'ongoing') count++;
     if (dateFilterMode.value != 'all') count++;
     return count;
   }
 
   void resetAllFilters() {
-    selectedFilter.value = 'all';
+    selectedFilter.value = 'ongoing';
     dateFilterMode.value = 'all';
     dateFrom.value = null;
     dateTo.value = null;

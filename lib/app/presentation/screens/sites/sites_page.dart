@@ -270,14 +270,14 @@ class _SearchAndFilterBar extends StatelessWidget {
 
           // Active filter pills row (shown only when filters active)
           Obx(() {
-            final hasFilter = ctrl.selectedFilter.value != 'all';
+            final hasFilter = ctrl.selectedFilter.value != 'ongoing';
             final hasDate = ctrl.dateFilterMode.value != 'all';
             if (!hasFilter && !hasDate) return const SizedBox.shrink();
 
             String statusLabel = '';
             switch (ctrl.selectedFilter.value) {
-              case 'ongoing':
-                statusLabel = 'Ongoing';
+              case 'all':
+                statusLabel = 'All Sites';
                 break;
               case 'upcoming':
                 statusLabel = 'Upcoming';
@@ -287,6 +287,9 @@ class _SearchAndFilterBar extends StatelessWidget {
                 break;
               case 'cancelled':
                 statusLabel = 'Cancelled';
+                break;
+              default:
+                statusLabel = ctrl.selectedFilter.value;
                 break;
             }
 
@@ -310,7 +313,7 @@ class _SearchAndFilterBar extends StatelessWidget {
                   if (hasFilter) ...[
                     _ActiveFilterPill(
                       label: statusLabel,
-                      onRemove: () => ctrl.selectedFilter.value = 'all',
+                      onRemove: () => ctrl.selectedFilter.value = 'ongoing',
                     ),
                     6.wBox,
                   ],
@@ -547,14 +550,14 @@ void _showSiteFilterBottomSheet(BuildContext context, SitesController ctrl) {
                   runSpacing: 8.h,
                   children: [
                     _FilterOptionChip(
-                      label: 'All Sites',
-                      isSelected: currentStatus == 'all',
-                      onTap: () => ctrl.selectedFilter.value = 'all',
-                    ),
-                    _FilterOptionChip(
                       label: 'Ongoing',
                       isSelected: currentStatus == 'ongoing',
                       onTap: () => ctrl.selectedFilter.value = 'ongoing',
+                    ),
+                    _FilterOptionChip(
+                      label: 'All Sites',
+                      isSelected: currentStatus == 'all',
+                      onTap: () => ctrl.selectedFilter.value = 'all',
                     ),
                     _FilterOptionChip(
                       label: 'Upcoming',

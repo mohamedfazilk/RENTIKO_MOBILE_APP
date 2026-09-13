@@ -59,3 +59,10 @@ const String expenseCategoriesUrl = 'api/tenant/settings/expense-categories';
 const String expenseSubjectsUrl = 'api/tenant/settings/expense-subjects';
 String expenseBillUrl(String expenseId) =>
     'api/tenant/expenses/$expenseId/bill';
+
+// ── Salary ────────────────────────────────────────────────────────────────────
+const String mySalaryTotalsUrl = 'api/tenant/me/salary';
+const String mySalaryRequestsUrl = 'api/tenant/me/salary-requests';
+String mySalaryRequestDetailUrl(String requestId) =>
+    'api/tenant/me/salary-requests/$requestId';
+

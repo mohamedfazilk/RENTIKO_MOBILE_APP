@@ -57,8 +57,6 @@ class HomePage extends StatelessWidget {
                             ),
                             children: [
                               16.hBox,
-                              _HomeSiteStats(ctrl: ctrl),
-                              14.hBox,
                               _ScanCTA(),
                               20.hBox,
                               _OperationsSectionHeader(),
@@ -515,124 +513,6 @@ class _ScanCTA extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// ─────────────────────────────────────────────────────────────────────────────
-//  Home Site Quick Stats
-// ─────────────────────────────────────────────────────────────────────────────
-class _HomeSiteStats extends StatelessWidget {
-  const _HomeSiteStats({required this.ctrl});
-  final HomeController ctrl;
-
-  @override
-  Widget build(BuildContext context) {
-    return Obx(() {
-      return Container(
-        margin: EdgeInsets.symmetric(horizontal: 20.w),
-        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16.r),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-          border: Border.all(color: AppColors.divider.withValues(alpha: 0.8)),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: _HomeStatItem(
-                icon: Icons.play_circle_outline_rounded,
-                iconColor: const Color(0xFF10B981),
-                label: 'Ongoing',
-                count: '${ctrl.ongoingSitesCount}',
-                onTap: () {
-                  ctrl.selectedSiteFilter.value = 'ongoing';
-                },
-              ),
-            ),
-            Container(width: 1, height: 32.h, color: AppColors.divider),
-            Expanded(
-              child: _HomeStatItem(
-                icon: Icons.calendar_today_rounded,
-                iconColor: const Color(0xFF2563EB),
-                label: 'Upcoming',
-                count: '${ctrl.upcomingSitesCount}',
-                onTap: () {
-                  ctrl.selectedSiteFilter.value = 'upcoming';
-                },
-              ),
-            ),
-            Container(width: 1, height: 32.h, color: AppColors.divider),
-            Expanded(
-              child: _HomeStatItem(
-                icon: Icons.domain_rounded,
-                iconColor: const Color(0xFF8B5CF6),
-                label: 'Total Sites',
-                count: '${ctrl.recentSites.length}',
-                onTap: () {
-                  ctrl.selectedSiteFilter.value = 'all';
-                },
-              ),
-            ),
-          ],
-        ),
-      );
-    });
-  }
-}
-
-class _HomeStatItem extends StatelessWidget {
-  const _HomeStatItem({
-    required this.icon,
-    required this.iconColor,
-    required this.label,
-    required this.count,
-    required this.onTap,
-  });
-  final IconData icon;
-  final Color iconColor;
-  final String label;
-  final String count;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 14.w, color: iconColor),
-              4.wBox,
-              AppText(
-                label,
-                size: 11,
-                color: AppColors.textMuted,
-                family: context.fontRegular,
-              ),
-            ],
-          ),
-          4.hBox,
-          AppText(
-            count,
-            size: 16,
-            weight: FontWeight.w700,
-            family: context.fontBold,
-            color: AppColors.textH1,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
 //  Operations Section Header
 // ─────────────────────────────────────────────────────────────────────────────
 class _OperationsSectionHeader extends StatelessWidget {
@@ -711,7 +591,8 @@ class _OperationsGrid extends StatelessWidget {
                 icon: Icons.payments_rounded,
                 color: const Color(0xFF10B981),
                 gradientColors: const [Color(0xFF10B981), Color(0xFF34D399)],
-                onTap: () => showToast('Salary module is coming soon!'),
+                onTap: () => Get.toNamed(AppRoutes.salary),
+                isActive: true,
               ),
               _OperationCard(
                 title: 'Expenses',
@@ -978,10 +859,13 @@ void _showSelectSiteBottomSheet(BuildContext context) {
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: Container(
         constraints: BoxConstraints(
-          maxHeight: (MediaQuery.of(context).size.height -
+          maxHeight:
+              (MediaQuery.of(context).size.height -
                   MediaQuery.of(context).viewInsets.bottom) *
               0.85,
         ),
@@ -994,235 +878,240 @@ void _showSelectSiteBottomSheet(BuildContext context) {
           top: false,
           bottom: MediaQuery.of(context).viewInsets.bottom == 0,
           child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Header Row
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: EdgeInsets.all(8.w),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(10.r),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Header Row
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: EdgeInsets.all(8.w),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(10.r),
+                        ),
+                        child: Icon(
+                          Icons.domain_rounded,
+                          color: AppColors.primary,
+                          size: 20.w,
+                        ),
                       ),
-                      child: Icon(
-                        Icons.domain_rounded,
-                        color: AppColors.primary,
-                        size: 20.w,
+                      10.wBox,
+                      AppText(
+                        'Select Site for Rental',
+                        size: 18,
+                        weight: FontWeight.w700,
+                        family: context.fontBold,
+                        color: AppColors.textH1,
                       ),
-                    ),
-                    10.wBox,
-                    AppText(
-                      'Select Site for Rental',
-                      size: 18,
-                      weight: FontWeight.w700,
-                      family: context.fontBold,
-                      color: AppColors.textH1,
-                    ),
-                  ],
-                ),
-                IconButton(
-                  onPressed: () => Get.back(),
-                  icon: const Icon(Icons.close_rounded),
-                ),
-              ],
-            ),
-            4.hBox,
-            AppText(
-              'Select an upcoming site to start load-out and scan equipment.',
-              size: 12,
-              color: AppColors.textMuted,
-              family: context.fontRegular,
-            ),
-            12.hBox,
-
-            // Search Input Bar
-            Container(
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(12.r),
-                border: Border.all(color: AppColors.divider),
+                    ],
+                  ),
+                  IconButton(
+                    onPressed: () => Get.back(),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
               ),
-              child: TextField(
-                controller: rentalsCtrl.searchInputCtrl,
-                onTapOutside: (_) =>
-                    FocusManager.instance.primaryFocus?.unfocus(),
-                onChanged: (val) {
-                  rentalsCtrl.searchQuery.value = val;
-                },
-                style: TextStyle(
-                  fontSize: 14.sp,
-                  color: AppColors.textH1,
-                  fontFamily: context.fontRegular,
+              4.hBox,
+              AppText(
+                'Select an upcoming site to start load-out and scan equipment.',
+                size: 12,
+                color: AppColors.textMuted,
+                family: context.fontRegular,
+              ),
+              12.hBox,
+
+              // Search Input Bar
+              Container(
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(12.r),
+                  border: Border.all(color: AppColors.divider),
                 ),
-                decoration: InputDecoration(
-                  hintText: 'Search site, customer, company...',
-                  hintStyle: TextStyle(
-                    fontSize: 13.sp,
-                    color: AppColors.textCaption,
+                child: TextField(
+                  controller: rentalsCtrl.searchInputCtrl,
+                  onTapOutside: (_) =>
+                      FocusManager.instance.primaryFocus?.unfocus(),
+                  onChanged: (val) {
+                    rentalsCtrl.searchQuery.value = val;
+                  },
+                  style: TextStyle(
+                    fontSize: 14.sp,
+                    color: AppColors.textH1,
                     fontFamily: context.fontRegular,
                   ),
-                  prefixIcon: Icon(
-                    Icons.search_rounded,
-                    color: AppColors.textCaption,
-                    size: 20.w,
-                  ),
-                  suffixIcon: Obx(
-                    () => rentalsCtrl.searchQuery.value.isNotEmpty
-                        ? IconButton(
-                            icon: Icon(
-                              Icons.clear_rounded,
-                              size: 18.w,
-                              color: AppColors.textCaption,
-                            ),
-                            onPressed: () {
-                              rentalsCtrl.searchInputCtrl.clear();
-                              rentalsCtrl.searchQuery.value = '';
-                            },
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-                  border: InputBorder.none,
-                  contentPadding: EdgeInsets.symmetric(
-                    horizontal: 14.w,
-                    vertical: 12.h,
+                  decoration: InputDecoration(
+                    hintText: 'Search site, customer, company...',
+                    hintStyle: TextStyle(
+                      fontSize: 13.sp,
+                      color: AppColors.textCaption,
+                      fontFamily: context.fontRegular,
+                    ),
+                    prefixIcon: Icon(
+                      Icons.search_rounded,
+                      color: AppColors.textCaption,
+                      size: 20.w,
+                    ),
+                    suffixIcon: Obx(
+                      () => rentalsCtrl.searchQuery.value.isNotEmpty
+                          ? IconButton(
+                              icon: Icon(
+                                Icons.clear_rounded,
+                                size: 18.w,
+                                color: AppColors.textCaption,
+                              ),
+                              onPressed: () {
+                                rentalsCtrl.searchInputCtrl.clear();
+                                rentalsCtrl.searchQuery.value = '';
+                              },
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                    border: InputBorder.none,
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 14.w,
+                      vertical: 12.h,
+                    ),
                   ),
                 ),
               ),
-            ),
-            14.hBox,
+              14.hBox,
 
-            // Rentals List
-            Expanded(
-              child: Obx(() {
-                if (rentalsCtrl.isLoading.value) {
-                  return const Center(
-                    child: CircularProgressIndicator(color: AppColors.primary),
-                  );
-                }
+              // Rentals List
+              Expanded(
+                child: Obx(() {
+                  if (rentalsCtrl.isLoading.value) {
+                    return const Center(
+                      child: CircularProgressIndicator(
+                        color: AppColors.primary,
+                      ),
+                    );
+                  }
 
-                final displayRentals = rentalsCtrl.rentals;
+                  final displayRentals = rentalsCtrl.rentals;
 
-                if (displayRentals.isEmpty) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.location_off_rounded,
-                          size: 40.w,
-                          color: AppColors.textCaption,
-                        ),
-                        12.hBox,
-                        AppText(
-                          'No upcoming rentals found',
-                          size: 14,
-                          color: AppColors.textMuted,
-                          family: context.fontSemiBold,
-                        ),
-                      ],
-                    ),
-                  );
-                }
+                  if (displayRentals.isEmpty) {
+                    return Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.location_off_rounded,
+                            size: 40.w,
+                            color: AppColors.textCaption,
+                          ),
+                          12.hBox,
+                          AppText(
+                            'No upcoming rentals found',
+                            size: 14,
+                            color: AppColors.textMuted,
+                            family: context.fontSemiBold,
+                          ),
+                        ],
+                      ),
+                    );
+                  }
 
-                final itemCount =
-                    displayRentals.length +
-                    (rentalsCtrl.isLoadingMore.value ? 1 : 0);
+                  final itemCount =
+                      displayRentals.length +
+                      (rentalsCtrl.isLoadingMore.value ? 1 : 0);
 
-                return ListView.separated(
-                  controller: rentalsCtrl.scrollController,
-                  itemCount: itemCount,
-                  separatorBuilder: (_, __) => 10.hBox,
-                  itemBuilder: (ctx, i) {
-                    if (i == displayRentals.length) {
-                      return Padding(
-                        padding: EdgeInsets.symmetric(vertical: 14.h),
-                        child: const Center(
-                          child: CircularProgressIndicator(
-                            color: AppColors.primary,
-                            strokeWidth: 2.5,
+                  return ListView.separated(
+                    controller: rentalsCtrl.scrollController,
+                    itemCount: itemCount,
+                    separatorBuilder: (_, __) => 10.hBox,
+                    itemBuilder: (ctx, i) {
+                      if (i == displayRentals.length) {
+                        return Padding(
+                          padding: EdgeInsets.symmetric(vertical: 14.h),
+                          child: const Center(
+                            child: CircularProgressIndicator(
+                              color: AppColors.primary,
+                              strokeWidth: 2.5,
+                            ),
+                          ),
+                        );
+                      }
+
+                      final rental = displayRentals[i];
+                      final site = rental.toSiteModel();
+                      return GestureDetector(
+                        onTap: () async {
+                          Get.back();
+                          final result = await Get.toNamed(
+                            AppRoutes.newRental,
+                            arguments: site,
+                          );
+                          if (result == true &&
+                              Get.isRegistered<HomeController>()) {
+                            Get.find<HomeController>().currentTabIndex.value =
+                                1;
+                          }
+                        },
+                        child: Container(
+                          padding: EdgeInsets.all(14.w),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(12.r),
+                            border: Border.all(color: AppColors.divider),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: EdgeInsets.all(8.w),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primary.withValues(
+                                    alpha: 0.1,
+                                  ),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  Icons.domain_rounded,
+                                  color: AppColors.primary,
+                                  size: 18.w,
+                                ),
+                              ),
+                              12.wBox,
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    AppText(
+                                      rental.siteName,
+                                      size: 14,
+                                      weight: FontWeight.w700,
+                                      family: context.fontBold,
+                                      color: AppColors.textH1,
+                                    ),
+                                    2.hBox,
+                                    AppText(
+                                      'Customer: ${rental.customerName} • ${rental.displayDateRange}',
+                                      size: 11,
+                                      color: AppColors.textMuted,
+                                      family: context.fontRegular,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Icon(
+                                Icons.arrow_forward_ios_rounded,
+                                size: 14.w,
+                                color: AppColors.textCaption,
+                              ),
+                            ],
                           ),
                         ),
                       );
-                    }
-
-                    final rental = displayRentals[i];
-                    final site = rental.toSiteModel();
-                    return GestureDetector(
-                      onTap: () async {
-                        Get.back();
-                        final result = await Get.toNamed(
-                          AppRoutes.newRental,
-                          arguments: site,
-                        );
-                        if (result == true &&
-                            Get.isRegistered<HomeController>()) {
-                          Get.find<HomeController>().currentTabIndex.value = 1;
-                        }
-                      },
-                      child: Container(
-                        padding: EdgeInsets.all(14.w),
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(12.r),
-                          border: Border.all(color: AppColors.divider),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              padding: EdgeInsets.all(8.w),
-                              decoration: BoxDecoration(
-                                color: AppColors.primary.withValues(alpha: 0.1),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                Icons.domain_rounded,
-                                color: AppColors.primary,
-                                size: 18.w,
-                              ),
-                            ),
-                            12.wBox,
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  AppText(
-                                    rental.siteName,
-                                    size: 14,
-                                    weight: FontWeight.w700,
-                                    family: context.fontBold,
-                                    color: AppColors.textH1,
-                                  ),
-                                  2.hBox,
-                                  AppText(
-                                    'Customer: ${rental.customerName} • ${rental.displayDateRange}',
-                                    size: 11,
-                                    color: AppColors.textMuted,
-                                    family: context.fontRegular,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Icon(
-                              Icons.arrow_forward_ios_rounded,
-                              size: 14.w,
-                              color: AppColors.textCaption,
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                );
-              }),
-            ),
-          ],
+                    },
+                  );
+                }),
+              ),
+            ],
+          ),
         ),
       ),
-    ),
     ),
   ).then((_) {
     rentalsCtrl.searchInputCtrl.clear();

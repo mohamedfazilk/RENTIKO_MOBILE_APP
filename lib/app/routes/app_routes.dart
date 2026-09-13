@@ -9,5 +9,6 @@ class AppRoutes {
   static const rentalHistory = '/rentalHistory';
   static const workEntries = '/workEntries';
   static const expenses = '/expenses';
+  static const salary = '/salary';
 }
 

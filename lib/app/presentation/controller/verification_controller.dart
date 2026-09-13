@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:uuid/uuid.dart';
 import '../../../../core/dialog/app_snackbar.dart';
 import '../../data/models/rental_workspace_model.dart';
+import '../../data/models/scan_result_model.dart';
 import '../../data/services/api.dart';
 import '../../data/services/urls.dart';
 import 'rentals_controller.dart';
@@ -205,12 +206,163 @@ class VerificationController extends GetxController {
       if (v.item.code.toLowerCase() == clean ||
           (v.item.unitCode != null &&
               v.item.unitCode!.toLowerCase() == clean) ||
+          (v.issue?.productCode != null &&
+              v.issue!.productCode.toLowerCase() == clean) ||
+          (v.issue?.unitCode != null &&
+              v.issue!.unitCode!.toLowerCase() == clean) ||
           v.item.productId.toLowerCase() == clean ||
+          (v.issue?.productId != null &&
+              v.issue!.productId.toLowerCase() == clean) ||
           v.item.name.toLowerCase() == clean) {
         return v;
       }
     }
     return null;
+  }
+
+  ItemVerdict? findItemByScanResult(ScanResultModel scanResult) {
+    final unit = scanResult.unit;
+    final product = scanResult.product;
+
+    final uId = unit?.id.trim().toLowerCase() ?? '';
+    final uCode = unit?.unitCode.trim().toLowerCase() ?? '';
+    final uProdId = unit?.productId.trim().toLowerCase() ?? '';
+
+    final pId = product?.id.trim().toLowerCase() ?? '';
+    final pCode = product?.productCode.trim().toLowerCase() ?? '';
+    final pName = product?.name.trim().toLowerCase() ?? '';
+
+    final isBoxScan = scanResult.isBox;
+
+    bool matchesVerdict(ItemVerdict v) {
+      final item = v.item;
+      final issue = v.issue;
+
+      // 1. Unit match
+      if (uId.isNotEmpty) {
+        if (item.unitId?.toLowerCase() == uId) return true;
+        if (issue?.unitId?.toLowerCase() == uId) return true;
+        if (item.boxUnitId?.toLowerCase() == uId) return true;
+        if (item.units.any((u) => u.id.toLowerCase() == uId)) return true;
+        if (item.boxes.any((b) => b.id.toLowerCase() == uId)) return true;
+      }
+      if (uCode.isNotEmpty) {
+        if (item.unitCode?.toLowerCase() == uCode) return true;
+        if (issue?.unitCode?.toLowerCase() == uCode) return true;
+        if (item.units.any((u) => u.code.toLowerCase() == uCode)) return true;
+        if (item.contents.any((c) => (c.unitCode ?? '').toLowerCase() == uCode)) {
+          return true;
+        }
+      }
+
+      // 2. Box match
+      if (isBoxScan) {
+        if (uId.isNotEmpty && item.boxUnitId?.toLowerCase() == uId) return true;
+        if (item.boxes.any(
+          (b) =>
+              (uId.isNotEmpty && b.id.toLowerCase() == uId) ||
+              (uCode.isNotEmpty && b.code.toLowerCase() == uCode),
+        )) {
+          return true;
+        }
+        if (pId.isNotEmpty && item.productId.toLowerCase() == pId) return true;
+        if (pCode.isNotEmpty && item.code.toLowerCase() == pCode) return true;
+      }
+
+      // 3. Product match
+      if (pId.isNotEmpty) {
+        if (item.productId.toLowerCase() == pId) return true;
+        if (issue?.productId.toLowerCase() == pId) return true;
+        if (item.contents.any((c) => (c.productId ?? '').toLowerCase() == pId)) {
+          return true;
+        }
+      }
+      if (pCode.isNotEmpty) {
+        if (item.code.toLowerCase() == pCode) return true;
+        if (issue?.productCode.toLowerCase() == pCode) return true;
+        if (item.contents.any((c) => c.code.toLowerCase() == pCode)) {
+          return true;
+        }
+      }
+
+      // 4. Parent product ID of unit
+      if (uProdId.isNotEmpty) {
+        if (item.productId.toLowerCase() == uProdId) return true;
+        if (issue?.productId.toLowerCase() == uProdId) return true;
+      }
+
+      // 5. Product name match
+      if (pName.isNotEmpty && item.name.toLowerCase() == pName) return true;
+
+      return false;
+    }
+
+    for (final v in issueVerdicts) {
+      if (matchesVerdict(v)) return v;
+    }
+    for (final v in verdicts) {
+      if (matchesVerdict(v)) return v;
+    }
+
+    return null;
+  }
+
+  // ── Scan Logic (Resolves backend payload like Rental Load-Out) ──────────────
+  final RxBool isScanning = false.obs;
+
+  Future<ItemVerdict?> handleScan(String rawPayload) async {
+    final clean = rawPayload.trim();
+    if (clean.isEmpty || isScanning.value) return null;
+
+    // 1. Direct local code check first (for standard barcodes or typed codes)
+    final directMatch = findItemByCode(clean);
+    if (directMatch != null) {
+      highlightedItemId.value = directMatch.sanitizedId;
+      return directMatch;
+    }
+
+    // 2. Call backend scan/resolve API (identical to Rental Load-Out)
+    isScanning.value = true;
+    try {
+      final response = await _api.call(
+        endPoint: scanResolveUrl,
+        method: Method.post,
+        body: {'payload': clean},
+        isShowToast: false,
+      );
+
+      if (response.success && response.data != null) {
+        log('📦 Verification Scan Response: ${response.data}');
+        final result = ScanResultModel.fromJson(response.data);
+        if (result.isValid) {
+          final resolvedMatch = findItemByScanResult(result);
+          if (resolvedMatch != null) {
+            highlightedItemId.value = resolvedMatch.sanitizedId;
+            return resolvedMatch;
+          } else {
+            // Item exists in catalog/tenant, but is not part of this site's rental
+            final itemName = result.product?.name ??
+                result.unit?.unitCode ??
+                result.product?.productCode ??
+                'Item';
+            showToast(
+              'Scanned item "$itemName" is not in this site\'s rental list.',
+              isError: true,
+            );
+            return null;
+          }
+        }
+      }
+
+      showToast('Unrecognized code: $clean', isError: true);
+      return null;
+    } catch (e) {
+      log('Verification scan resolve error: $e');
+      showToast('Error resolving scanned item: $e', isError: true);
+      return null;
+    } finally {
+      isScanning.value = false;
+    }
   }
 
   void clearSearch() {

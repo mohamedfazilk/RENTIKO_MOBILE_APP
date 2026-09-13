@@ -66,9 +66,6 @@ class WorkEntriesPage extends StatelessWidget {
         color: AppColors.primary,
         child: Column(
           children: [
-            // ── Summary Cards Header ───────────────────────────────────────
-            _SummaryStatsHeader(ctrl: ctrl),
-
             // ── Filter Chips and Search Bar ───────────────────────────────
             _FilterAndSearchBar(ctrl: ctrl),
 
@@ -129,112 +126,6 @@ class WorkEntriesPage extends StatelessWidget {
           family: context.fontSemiBold,
         ),
       ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-//  Summary Stats Header Widget
-// ─────────────────────────────────────────────────────────────────────────────
-class _SummaryStatsHeader extends StatelessWidget {
-  const _SummaryStatsHeader({required this.ctrl});
-  final WorkEntriesController ctrl;
-
-  @override
-  Widget build(BuildContext context) {
-    return Obx(() {
-      return Container(
-        margin: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 8.h),
-        padding: EdgeInsets.all(14.w),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16.r),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-          border: Border.all(color: AppColors.divider.withValues(alpha: 0.8)),
-        ),
-        child: Row(
-          children: [
-            // Total Hours
-            Expanded(
-              child: _StatColumn(
-                icon: Icons.access_time_filled_rounded,
-                iconColor: const Color(0xFF2563EB),
-                label: 'Total Hours',
-                value: ctrl.formattedTotalDuration,
-              ),
-            ),
-            Container(width: 1, height: 40.h, color: AppColors.divider),
-            // Total Estimated Amount
-            Expanded(
-              child: _StatColumn(
-                icon: Icons.account_balance_wallet_rounded,
-                iconColor: const Color(0xFF10B981),
-                label: 'Est. Amount',
-                value: ctrl.formattedTotalAmount,
-              ),
-            ),
-            Container(width: 1, height: 40.h, color: AppColors.divider),
-            // Pending Entries
-            Expanded(
-              child: _StatColumn(
-                icon: Icons.pending_actions_rounded,
-                iconColor: const Color(0xFFF59E0B),
-                label: 'Pending',
-                value: '${ctrl.pendingCount}',
-              ),
-            ),
-          ],
-        ),
-      );
-    });
-  }
-}
-
-class _StatColumn extends StatelessWidget {
-  const _StatColumn({
-    required this.icon,
-    required this.iconColor,
-    required this.label,
-    required this.value,
-  });
-
-  final IconData icon;
-  final Color iconColor;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 14.w, color: iconColor),
-            4.wBox,
-            AppText(
-              label,
-              size: 10,
-              color: AppColors.textMuted,
-              family: context.fontRegular,
-            ),
-          ],
-        ),
-        4.hBox,
-        AppText(
-          value,
-          size: 14,
-          weight: FontWeight.w700,
-          family: context.fontBold,
-          color: AppColors.textH1,
-        ),
-      ],
     );
   }
 }
@@ -622,48 +513,6 @@ class _WorkEntryCard extends StatelessWidget {
                   10.hBox,
                 ],
 
-                // Cost & Rate info
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    if (entry.ratePaise != null && entry.ratePaise! > 0)
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.speed_rounded,
-                            size: 14.w,
-                            color: AppColors.textCaption,
-                          ),
-                          4.wBox,
-                          AppText(
-                            'Rate: ${entry.displayRate}',
-                            size: 12,
-                            color: AppColors.textMuted,
-                            family: context.fontRegular,
-                          ),
-                        ],
-                      ),
-                    const Spacer(),
-                    Row(
-                      children: [
-                        AppText(
-                          'Estimated: ',
-                          size: 11,
-                          color: AppColors.textMuted,
-                          family: context.fontRegular,
-                        ),
-                        AppText(
-                          entry.displayTotalAmount,
-                          size: 14,
-                          weight: FontWeight.w700,
-                          family: context.fontBold,
-                          color: const Color(0xFF059669),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-
                 // Removal Reason Warning Box
                 if (entry.isRemoved) ...[
                   12.hBox,
@@ -863,19 +712,17 @@ void _showSubmitOrEditWorkEntrySheet(
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: Container(
         constraints: BoxConstraints(
-          maxHeight: (MediaQuery.of(context).size.height -
+          maxHeight:
+              (MediaQuery.of(context).size.height -
                   MediaQuery.of(context).viewInsets.bottom) *
               0.90,
         ),
-        padding: EdgeInsets.fromLTRB(
-          20.w,
-          20.h,
-          20.w,
-          24.h,
-        ),
+        padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 24.h),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
@@ -883,421 +730,425 @@ void _showSubmitOrEditWorkEntrySheet(
         child: SafeArea(
           top: false,
           bottom: MediaQuery.of(context).viewInsets.bottom == 0,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: EdgeInsets.all(8.w),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(10.r),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Header
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: EdgeInsets.all(8.w),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(10.r),
+                          ),
+                          child: Icon(
+                            isEditing
+                                ? Icons.edit_calendar_rounded
+                                : Icons.add_alarm_rounded,
+                            color: AppColors.primary,
+                            size: 20.w,
+                          ),
                         ),
-                        child: Icon(
-                          isEditing
-                              ? Icons.edit_calendar_rounded
-                              : Icons.add_alarm_rounded,
-                          color: AppColors.primary,
-                          size: 20.w,
+                        10.wBox,
+                        AppText(
+                          isEditing ? 'Revise Work Entry' : 'Log Work Entry',
+                          size: 18,
+                          weight: FontWeight.w700,
+                          family: context.fontBold,
+                          color: AppColors.textH1,
                         ),
-                      ),
-                      10.wBox,
-                      AppText(
-                        isEditing ? 'Revise Work Entry' : 'Log Work Entry',
-                        size: 18,
-                        weight: FontWeight.w700,
-                        family: context.fontBold,
-                        color: AppColors.textH1,
-                      ),
-                    ],
-                  ),
-                  IconButton(
-                    onPressed: () => Get.back(),
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-                ],
-              ),
-              6.hBox,
-              AppText(
-                isEditing
-                    ? 'Submit a revision for pending work entry.'
-                    : 'Record completed work interval and duration.',
-                size: 12,
-                color: AppColors.textMuted,
-                family: context.fontRegular,
-              ),
-              20.hBox,
-
-              // 1. Date Selector Tile
-              AppText(
-                'WORK DATE',
-                size: 11,
-                weight: FontWeight.w700,
-                color: AppColors.textCaption,
-                family: context.fontSemiBold,
-                letterSpacing: 0.8,
-              ),
-              8.hBox,
-              Obx(
-                () => InkWell(
-                  onTap: () async {
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate: selectedDate.value,
-                      firstDate: DateTime(2020),
-                      lastDate: DateTime(2030),
-                    );
-                    if (picked != null) {
-                      selectedDate.value = picked;
-                    }
-                  },
-                  borderRadius: BorderRadius.circular(12.r),
-                  child: Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 14.w,
-                      vertical: 12.h,
+                      ],
                     ),
+                    IconButton(
+                      onPressed: () => Get.back(),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+                6.hBox,
+                AppText(
+                  isEditing
+                      ? 'Submit a revision for pending work entry.'
+                      : 'Record completed work interval and duration.',
+                  size: 12,
+                  color: AppColors.textMuted,
+                  family: context.fontRegular,
+                ),
+                20.hBox,
+
+                // 1. Date Selector Tile
+                AppText(
+                  'WORK DATE',
+                  size: 11,
+                  weight: FontWeight.w700,
+                  color: AppColors.textCaption,
+                  family: context.fontSemiBold,
+                  letterSpacing: 0.8,
+                ),
+                8.hBox,
+                Obx(
+                  () => InkWell(
+                    onTap: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: selectedDate.value,
+                        firstDate: DateTime(2020),
+                        lastDate: DateTime(2030),
+                      );
+                      if (picked != null) {
+                        selectedDate.value = picked;
+                      }
+                    },
+                    borderRadius: BorderRadius.circular(12.r),
+                    child: Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 14.w,
+                        vertical: 12.h,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(12.r),
+                        border: Border.all(color: AppColors.divider),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.calendar_month_rounded,
+                            size: 18.w,
+                            color: AppColors.primary,
+                          ),
+                          10.wBox,
+                          AppText(
+                            DateFormat(
+                              'EEEE, dd MMMM yyyy',
+                            ).format(selectedDate.value),
+                            size: 14,
+                            weight: FontWeight.w600,
+                            color: AppColors.textH1,
+                            family: context.fontSemiBold,
+                          ),
+                          const Spacer(),
+                          Icon(
+                            Icons.arrow_drop_down_rounded,
+                            size: 24.w,
+                            color: AppColors.textCaption,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                20.hBox,
+
+                // 2. Start Time & End Time Row
+                Row(
+                  children: [
+                    // Start Time
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          AppText(
+                            'START TIME',
+                            size: 11,
+                            weight: FontWeight.w700,
+                            color: AppColors.textCaption,
+                            family: context.fontSemiBold,
+                            letterSpacing: 0.8,
+                          ),
+                          8.hBox,
+                          Obx(
+                            () => InkWell(
+                              onTap: () async {
+                                final picked = await showTimePicker(
+                                  context: context,
+                                  initialTime: startTimeOfDay.value,
+                                );
+                                if (picked != null) {
+                                  startTimeOfDay.value = picked;
+                                }
+                              },
+                              borderRadius: BorderRadius.circular(12.r),
+                              child: Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 12.w,
+                                  vertical: 12.h,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.surface,
+                                  borderRadius: BorderRadius.circular(12.r),
+                                  border: Border.all(color: AppColors.divider),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.access_time_rounded,
+                                      size: 18.w,
+                                      color: AppColors.primary,
+                                    ),
+                                    8.wBox,
+                                    AppText(
+                                      startTimeOfDay.value.format(context),
+                                      size: 13,
+                                      weight: FontWeight.w700,
+                                      color: AppColors.textH1,
+                                      family: context.fontBold,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    12.wBox,
+                    // End Time
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          AppText(
+                            'END TIME',
+                            size: 11,
+                            weight: FontWeight.w700,
+                            color: AppColors.textCaption,
+                            family: context.fontSemiBold,
+                            letterSpacing: 0.8,
+                          ),
+                          8.hBox,
+                          Obx(
+                            () => InkWell(
+                              onTap: () async {
+                                final picked = await showTimePicker(
+                                  context: context,
+                                  initialTime: endTimeOfDay.value,
+                                );
+                                if (picked != null) {
+                                  endTimeOfDay.value = picked;
+                                }
+                              },
+                              borderRadius: BorderRadius.circular(12.r),
+                              child: Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 12.w,
+                                  vertical: 12.h,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.surface,
+                                  borderRadius: BorderRadius.circular(12.r),
+                                  border: Border.all(color: AppColors.divider),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.update_rounded,
+                                      size: 18.w,
+                                      color: const Color(0xFF10B981),
+                                    ),
+                                    8.wBox,
+                                    AppText(
+                                      endTimeOfDay.value.format(context),
+                                      size: 13,
+                                      weight: FontWeight.w700,
+                                      color: AppColors.textH1,
+                                      family: context.fontBold,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                20.hBox,
+
+                // 3. Calculated Duration Preview
+                Obx(() {
+                  final d = selectedDate.value;
+                  final st = startTimeOfDay.value;
+                  final et = endTimeOfDay.value;
+
+                  final startDT = DateTime(
+                    d.year,
+                    d.month,
+                    d.day,
+                    st.hour,
+                    st.minute,
+                  );
+                  final endDT = DateTime(
+                    d.year,
+                    d.month,
+                    d.day,
+                    et.hour,
+                    et.minute,
+                  );
+
+                  final isNotLater = !endDT.isAfter(startDT);
+                  final isFutureEnd = endDT.isAfter(DateTime.now());
+                  final isInvalid = isNotLater || isFutureEnd;
+
+                  final diffMinutes = isInvalid
+                      ? 0
+                      : endDT.difference(startDT).inMinutes;
+                  final hours = diffMinutes ~/ 60;
+                  final mins = diffMinutes % 60;
+
+                  String errorMessage = '';
+                  if (isNotLater) {
+                    errorMessage = 'End time must be later than start time.';
+                  } else if (isFutureEnd) {
+                    errorMessage =
+                        'Work must end before you record it (cannot be in future)';
+                  }
+
+                  return Container(
+                    width: double.infinity,
+                    padding: EdgeInsets.all(14.w),
                     decoration: BoxDecoration(
-                      color: AppColors.surface,
+                      color: isInvalid
+                          ? Colors.red.withValues(alpha: 0.08)
+                          : AppColors.primary.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(12.r),
-                      border: Border.all(color: AppColors.divider),
+                      border: Border.all(
+                        color: isInvalid
+                            ? Colors.red.withValues(alpha: 0.3)
+                            : AppColors.primary.withValues(alpha: 0.2),
+                      ),
                     ),
                     child: Row(
                       children: [
                         Icon(
-                          Icons.calendar_month_rounded,
-                          size: 18.w,
-                          color: AppColors.primary,
+                          isInvalid
+                              ? Icons.warning_amber_rounded
+                              : Icons.timer_outlined,
+                          color: isInvalid ? Colors.red : AppColors.primary,
+                          size: 20.w,
                         ),
                         10.wBox,
-                        AppText(
-                          DateFormat(
-                            'EEEE, dd MMMM yyyy',
-                          ).format(selectedDate.value),
-                          size: 14,
-                          weight: FontWeight.w600,
-                          color: AppColors.textH1,
-                          family: context.fontSemiBold,
-                        ),
-                        const Spacer(),
-                        Icon(
-                          Icons.arrow_drop_down_rounded,
-                          size: 24.w,
-                          color: AppColors.textCaption,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              20.hBox,
-
-              // 2. Start Time & End Time Row
-              Row(
-                children: [
-                  // Start Time
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        AppText(
-                          'START TIME',
-                          size: 11,
-                          weight: FontWeight.w700,
-                          color: AppColors.textCaption,
-                          family: context.fontSemiBold,
-                          letterSpacing: 0.8,
-                        ),
-                        8.hBox,
-                        Obx(
-                          () => InkWell(
-                            onTap: () async {
-                              final picked = await showTimePicker(
-                                context: context,
-                                initialTime: startTimeOfDay.value,
-                              );
-                              if (picked != null) {
-                                startTimeOfDay.value = picked;
-                              }
-                            },
-                            borderRadius: BorderRadius.circular(12.r),
-                            child: Container(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 12.w,
-                                vertical: 12.h,
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              AppText(
+                                isInvalid
+                                    ? 'Invalid Time Interval'
+                                    : 'Calculated Duration',
+                                size: 11,
+                                weight: FontWeight.w700,
+                                color: isInvalid
+                                    ? Colors.red
+                                    : AppColors.primary,
+                                family: context.fontBold,
                               ),
-                              decoration: BoxDecoration(
-                                color: AppColors.surface,
-                                borderRadius: BorderRadius.circular(12.r),
-                                border: Border.all(color: AppColors.divider),
+                              2.hBox,
+                              AppText(
+                                isInvalid
+                                    ? errorMessage
+                                    : '${hours}h ${mins}m ($diffMinutes minutes total)',
+                                size: 13,
+                                weight: FontWeight.w600,
+                                color: isInvalid
+                                    ? Colors.red
+                                    : AppColors.textH1,
+                                family: context.fontSemiBold,
                               ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.access_time_rounded,
-                                    size: 18.w,
-                                    color: AppColors.primary,
-                                  ),
-                                  8.wBox,
-                                  AppText(
-                                    startTimeOfDay.value.format(context),
-                                    size: 13,
-                                    weight: FontWeight.w700,
-                                    color: AppColors.textH1,
-                                    family: context.fontBold,
-                                  ),
-                                ],
-                              ),
-                            ),
+                            ],
                           ),
                         ),
                       ],
                     ),
-                  ),
-                  12.wBox,
-                  // End Time
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        AppText(
-                          'END TIME',
-                          size: 11,
-                          weight: FontWeight.w700,
-                          color: AppColors.textCaption,
-                          family: context.fontSemiBold,
-                          letterSpacing: 0.8,
-                        ),
-                        8.hBox,
-                        Obx(
-                          () => InkWell(
-                            onTap: () async {
-                              final picked = await showTimePicker(
-                                context: context,
-                                initialTime: endTimeOfDay.value,
-                              );
-                              if (picked != null) {
-                                endTimeOfDay.value = picked;
+                  );
+                }),
+                24.hBox,
+
+                // 4. Submit / Revise Action Button
+                Obx(() {
+                  final d = selectedDate.value;
+                  final st = startTimeOfDay.value;
+                  final et = endTimeOfDay.value;
+
+                  final startDT = DateTime(
+                    d.year,
+                    d.month,
+                    d.day,
+                    st.hour,
+                    st.minute,
+                  );
+                  final endDT = DateTime(
+                    d.year,
+                    d.month,
+                    d.day,
+                    et.hour,
+                    et.minute,
+                  );
+                  final isInvalid =
+                      !endDT.isAfter(startDT) || endDT.isAfter(DateTime.now());
+
+                  return SizedBox(
+                    width: double.infinity,
+                    height: 50.h,
+                    child: ElevatedButton(
+                      onPressed: (ctrl.isSubmitting.value || isInvalid)
+                          ? null
+                          : () async {
+                              if (isEditing) {
+                                final success = await ctrl.reviseWorkEntry(
+                                  workEntryId: editingEntry.id,
+                                  expectedVersion: editingEntry.version ?? 1,
+                                  startTime: startDT,
+                                  endTime: endDT,
+                                );
+                                if (success) Get.back();
+                              } else {
+                                final success = await ctrl.submitWorkEntry(
+                                  startTime: startDT,
+                                  endTime: endDT,
+                                );
+                                if (success) Get.back();
                               }
                             },
-                            borderRadius: BorderRadius.circular(12.r),
-                            child: Container(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 12.w,
-                                vertical: 12.h,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.surface,
-                                borderRadius: BorderRadius.circular(12.r),
-                                border: Border.all(color: AppColors.divider),
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.update_rounded,
-                                    size: 18.w,
-                                    color: const Color(0xFF10B981),
-                                  ),
-                                  8.wBox,
-                                  AppText(
-                                    endTimeOfDay.value.format(context),
-                                    size: 13,
-                                    weight: FontWeight.w700,
-                                    color: AppColors.textH1,
-                                    family: context.fontBold,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14.r),
                         ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              20.hBox,
-
-              // 3. Calculated Duration Preview
-              Obx(() {
-                final d = selectedDate.value;
-                final st = startTimeOfDay.value;
-                final et = endTimeOfDay.value;
-
-                final startDT = DateTime(
-                  d.year,
-                  d.month,
-                  d.day,
-                  st.hour,
-                  st.minute,
-                );
-                final endDT = DateTime(
-                  d.year,
-                  d.month,
-                  d.day,
-                  et.hour,
-                  et.minute,
-                );
-
-                final isNotLater = !endDT.isAfter(startDT);
-                final isFutureEnd = endDT.isAfter(DateTime.now());
-                final isInvalid = isNotLater || isFutureEnd;
-
-                final diffMinutes = isInvalid
-                    ? 0
-                    : endDT.difference(startDT).inMinutes;
-                final hours = diffMinutes ~/ 60;
-                final mins = diffMinutes % 60;
-
-                String errorMessage = '';
-                if (isNotLater) {
-                  errorMessage = 'End time must be later than start time.';
-                } else if (isFutureEnd) {
-                  errorMessage =
-                      'Work must end before you record it (cannot be in future)';
-                }
-
-                return Container(
-                  width: double.infinity,
-                  padding: EdgeInsets.all(14.w),
-                  decoration: BoxDecoration(
-                    color: isInvalid
-                        ? Colors.red.withValues(alpha: 0.08)
-                        : AppColors.primary.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(12.r),
-                    border: Border.all(
-                      color: isInvalid
-                          ? Colors.red.withValues(alpha: 0.3)
-                          : AppColors.primary.withValues(alpha: 0.2),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        isInvalid
-                            ? Icons.warning_amber_rounded
-                            : Icons.timer_outlined,
-                        color: isInvalid ? Colors.red : AppColors.primary,
-                        size: 20.w,
                       ),
-                      10.wBox,
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            AppText(
-                              isInvalid
-                                  ? 'Invalid Time Interval'
-                                  : 'Calculated Duration',
-                              size: 11,
+                      child: ctrl.isSubmitting.value
+                          ? SizedBox(
+                              width: 20.w,
+                              height: 20.w,
+                              child: const CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2,
+                              ),
+                            )
+                          : AppText(
+                              isEditing
+                                  ? 'Submit Revision'
+                                  : 'Confirm & Save Entry',
+                              size: 15,
                               weight: FontWeight.w700,
-                              color: isInvalid ? Colors.red : AppColors.primary,
-                              family: context.fontBold,
-                            ),
-                            2.hBox,
-                            AppText(
-                              isInvalid
-                                  ? errorMessage
-                                  : '${hours}h ${mins}m ($diffMinutes minutes total)',
-                              size: 13,
-                              weight: FontWeight.w600,
-                              color: isInvalid ? Colors.red : AppColors.textH1,
+                              color: Colors.white,
                               family: context.fontSemiBold,
                             ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }),
-              24.hBox,
-
-              // 4. Submit / Revise Action Button
-              Obx(() {
-                final d = selectedDate.value;
-                final st = startTimeOfDay.value;
-                final et = endTimeOfDay.value;
-
-                final startDT = DateTime(
-                  d.year,
-                  d.month,
-                  d.day,
-                  st.hour,
-                  st.minute,
-                );
-                final endDT = DateTime(
-                  d.year,
-                  d.month,
-                  d.day,
-                  et.hour,
-                  et.minute,
-                );
-                final isInvalid =
-                    !endDT.isAfter(startDT) || endDT.isAfter(DateTime.now());
-
-                return SizedBox(
-                  width: double.infinity,
-                  height: 50.h,
-                  child: ElevatedButton(
-                    onPressed: (ctrl.isSubmitting.value || isInvalid)
-                        ? null
-                        : () async {
-                            if (isEditing) {
-                              final success = await ctrl.reviseWorkEntry(
-                                workEntryId: editingEntry.id,
-                                expectedVersion: editingEntry.version ?? 1,
-                                startTime: startDT,
-                                endTime: endDT,
-                              );
-                              if (success) Get.back();
-                            } else {
-                              final success = await ctrl.submitWorkEntry(
-                                startTime: startDT,
-                                endTime: endDT,
-                              );
-                              if (success) Get.back();
-                            }
-                          },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14.r),
-                      ),
                     ),
-                    child: ctrl.isSubmitting.value
-                        ? SizedBox(
-                            width: 20.w,
-                            height: 20.w,
-                            child: const CircularProgressIndicator(
-                              color: Colors.white,
-                              strokeWidth: 2,
-                            ),
-                          )
-                        : AppText(
-                            isEditing
-                                ? 'Submit Revision'
-                                : 'Confirm & Save Entry',
-                            size: 15,
-                            weight: FontWeight.w700,
-                            color: Colors.white,
-                            family: context.fontSemiBold,
-                          ),
-                  ),
-                );
-              }),
-            ],
+                  );
+                }),
+              ],
+            ),
           ),
         ),
       ),
-    ),
     ),
   );
 }
