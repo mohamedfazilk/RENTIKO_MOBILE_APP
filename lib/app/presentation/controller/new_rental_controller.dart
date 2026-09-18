@@ -14,6 +14,7 @@ import 'rentals_controller.dart';
 import 'sites_controller.dart';
 
 class ScannedItem {
+  final String uniqueId;
   final ProductModel product;
   final RxInt quantity;
   final RxList<ProductUnitModel> units;
@@ -22,16 +23,28 @@ class ScannedItem {
   final int originalQuantity;
 
   ScannedItem({
+    String? uniqueId,
     required this.product,
     required int initialQuantity,
     List<ProductUnitModel>? initialUnits,
     this.kind = 'product',
     this.isFromExistingWorkspace = false,
     int? originalQuantity,
-  }) : quantity = initialQuantity.obs,
+  }) : uniqueId = uniqueId ?? const Uuid().v4(),
+       quantity = initialQuantity.obs,
        units = (initialUnits ?? []).obs,
        originalQuantity =
            originalQuantity ?? (isFromExistingWorkspace ? initialQuantity : 0);
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ScannedItem &&
+          runtimeType == other.runtimeType &&
+          uniqueId == other.uniqueId;
+
+  @override
+  int get hashCode => uniqueId.hashCode;
 }
 
 class NewRentalController extends GetxController {
@@ -377,6 +390,10 @@ class NewRentalController extends GetxController {
         return;
       }
 
+      removedWorkspaceItems.removeWhere(
+        (item) => item.product.id == newProduct.id && item.kind == 'box',
+      );
+
       scannedItems.add(
         ScannedItem(
           product: newProduct,
@@ -406,6 +423,14 @@ class NewRentalController extends GetxController {
         return;
       }
 
+      removedWorkspaceItems.removeWhere(
+        (item) => item.units.any(
+          (u) =>
+              (u.id.isNotEmpty && u.id == unit.id) ||
+              (u.unitCode.isNotEmpty && u.unitCode == unit.unitCode),
+        ),
+      );
+
       scannedItems.add(
         ScannedItem(
           product: newProduct,
@@ -419,6 +444,10 @@ class NewRentalController extends GetxController {
     }
 
     // For bulk products
+    removedWorkspaceItems.removeWhere(
+      (item) => item.product.id == newProduct.id && item.kind == 'product',
+    );
+
     final existingIndex = scannedItems.indexWhere(
       (item) => item.product.id == newProduct.id && item.kind == 'product',
     );
@@ -445,8 +474,17 @@ class NewRentalController extends GetxController {
   }
 
   // ── Quantity Controls ─────────────────────────────────────────────────────
-  void incrementQty(int index) {
-    final item = scannedItems[index];
+  void incrementQty(dynamic target) {
+    final ScannedItem? item;
+    if (target is ScannedItem) {
+      item = target;
+    } else if (target is int && target >= 0 && target < scannedItems.length) {
+      item = scannedItems[target];
+    } else {
+      item = null;
+    }
+    if (item == null) return;
+
     final maxAvailable = item.product.maxAvailableStock;
     if (item.quantity.value < maxAvailable) {
       item.quantity.value++;
@@ -457,20 +495,38 @@ class NewRentalController extends GetxController {
     }
   }
 
-  void decrementQty(int index) {
-    final item = scannedItems[index];
+  void decrementQty(dynamic target) {
+    final ScannedItem? item;
+    if (target is ScannedItem) {
+      item = target;
+    } else if (target is int && target >= 0 && target < scannedItems.length) {
+      item = scannedItems[target];
+    } else {
+      item = null;
+    }
+    if (item == null) return;
+
     if (item.quantity.value > 1) {
       item.quantity.value--;
     } else {
-      removeItem(index);
+      removeItem(item);
     }
   }
 
-  void updateQty(int index, String value) {
+  void updateQty(dynamic target, String value) {
     final parsed = int.tryParse(value);
     if (parsed == null) return;
 
-    final item = scannedItems[index];
+    final ScannedItem? item;
+    if (target is ScannedItem) {
+      item = target;
+    } else if (target is int && target >= 0 && target < scannedItems.length) {
+      item = scannedItems[target];
+    } else {
+      item = null;
+    }
+    if (item == null) return;
+
     final maxAvailable = item.product.maxAvailableStock;
     if (parsed < 1) {
       item.quantity.value = 1;
@@ -486,12 +542,23 @@ class NewRentalController extends GetxController {
   }
 
   // ── Remove Item ──────────────────────────────────────────────────────────
-  Future<void> removeItem(int index) async {
-    final item = scannedItems[index];
-    if (item.isFromExistingWorkspace) {
-      removedWorkspaceItems.add(item);
+  void removeItem(dynamic target) {
+    final ScannedItem? item;
+    if (target is ScannedItem) {
+      item = target;
+    } else if (target is int && target >= 0 && target < scannedItems.length) {
+      item = scannedItems[target];
+    } else {
+      item = null;
     }
-    scannedItems.removeAt(index);
+    if (item == null) return;
+
+    if (item.isFromExistingWorkspace) {
+      if (!removedWorkspaceItems.contains(item)) {
+        removedWorkspaceItems.add(item);
+      }
+    }
+    scannedItems.remove(item);
   }
 
   // ── Submit Load-Out / Updates ──────────────────────────────────────────────

@@ -150,6 +150,7 @@ class NewRentalPage extends StatelessWidget {
                                     itemBuilder: (ctx, index) {
                                       final item = ctrl.scannedItems[index];
                                       return ScannedProductCard(
+                                        key: ValueKey(item.uniqueId),
                                         item: item,
                                         index: index,
                                         ctrl: ctrl,

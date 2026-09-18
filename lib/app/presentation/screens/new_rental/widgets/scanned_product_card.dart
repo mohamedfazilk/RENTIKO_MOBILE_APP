@@ -10,7 +10,7 @@ import '../../../../../core/dialog/app_snackbar.dart';
 import '../../../../../shared/widgets/app_text.dart';
 import '../../../controller/new_rental_controller.dart';
 
-class ScannedProductCard extends StatelessWidget {
+class ScannedProductCard extends StatefulWidget {
   final ScannedItem item;
   final int index;
   final NewRentalController ctrl;
@@ -23,9 +23,38 @@ class ScannedProductCard extends StatelessWidget {
   });
 
   @override
+  State<ScannedProductCard> createState() => _ScannedProductCardState();
+}
+
+class _ScannedProductCardState extends State<ScannedProductCard> {
+  late final TextEditingController _txtCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _txtCtrl =
+        TextEditingController(text: widget.item.quantity.value.toString());
+  }
+
+  @override
+  void didUpdateWidget(covariant ScannedProductCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.item.uniqueId != widget.item.uniqueId ||
+        oldWidget.item.quantity.value != widget.item.quantity.value) {
+      _txtCtrl.text = widget.item.quantity.value.toString();
+    }
+  }
+
+  @override
+  void dispose() {
+    _txtCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    // Generate a unique controller for the textfield to sync with RxInt
-    final txtCtrl = TextEditingController(text: item.quantity.value.toString());
+    final item = widget.item;
+    final ctrl = widget.ctrl;
 
     final unitCodeStr = (item.kind == 'unit' && item.units.isNotEmpty)
         ? item.units.first.unitCode
@@ -37,9 +66,7 @@ class ScannedProductCard extends StatelessWidget {
               : unitCodeStr)
         : item.product.productCode;
 
-    final cardKey = item.kind == 'unit' && unitCodeStr.isNotEmpty
-        ? unitCodeStr
-        : '${item.product.id}_$index';
+    final cardKey = item.uniqueId;
 
     final isUnit = item.kind == 'unit' || item.kind == 'unit_product';
     final fallbackIcon = isUnit
@@ -212,20 +239,20 @@ class ScannedProductCard extends StatelessWidget {
                         _buildActionBtn(
                           icon: Icons.remove,
                           color: AppColors.primary,
-                          onTap: () => ctrl.decrementQty(index),
+                          onTap: () => ctrl.decrementQty(item),
                         ),
                         4.wBox,
                         SizedBox(
                           width: 32.w,
                           child: Obx(() {
                             final currentQty = item.quantity.value;
-                            if (int.tryParse(txtCtrl.text) != currentQty &&
-                                txtCtrl.text.isNotEmpty) {
-                              txtCtrl.text = currentQty.toString();
+                            if (int.tryParse(_txtCtrl.text) != currentQty &&
+                                _txtCtrl.text.isNotEmpty) {
+                              _txtCtrl.text = currentQty.toString();
                             }
 
                             return TextField(
-                              controller: txtCtrl,
+                              controller: _txtCtrl,
                               keyboardType: TextInputType.number,
                               textAlign: TextAlign.center,
                               onTapOutside: (_) =>
@@ -250,10 +277,12 @@ class ScannedProductCard extends StatelessWidget {
                                   final maxAvailable =
                                       item.product.maxAvailableStock;
                                   if (parsed > maxAvailable) {
-                                    txtCtrl.text = maxAvailable.toString();
-                                    txtCtrl
+                                    _txtCtrl.text = maxAvailable.toString();
+                                    _txtCtrl
                                         .selection = TextSelection.fromPosition(
-                                      TextPosition(offset: txtCtrl.text.length),
+                                      TextPosition(
+                                        offset: _txtCtrl.text.length,
+                                      ),
                                     );
                                     item.quantity.value = maxAvailable;
                                     if (!Get.isSnackbarOpen) {
@@ -274,7 +303,7 @@ class ScannedProductCard extends StatelessWidget {
                         _buildActionBtn(
                           icon: Icons.add,
                           color: AppColors.primary,
-                          onTap: () => ctrl.incrementQty(index),
+                          onTap: () => ctrl.incrementQty(item),
                         ),
                       ],
                     ),
@@ -315,7 +344,7 @@ class ScannedProductCard extends StatelessWidget {
       return Dismissible(
         key: ValueKey(cardKey),
         direction: DismissDirection.endToStart,
-        onDismissed: (_) => ctrl.removeItem(index),
+        onDismissed: (_) => ctrl.removeItem(item),
         background: Container(
           margin: EdgeInsets.only(bottom: 12.h),
           padding: EdgeInsets.only(right: 20.w),
