@@ -16,7 +16,6 @@ import '../../controller/verification_controller.dart';
 import 'widgets/verification_scan_search_bar.dart';
 
 class SiteVerificationPage extends StatelessWidget {
-
   const SiteVerificationPage({super.key});
 
   @override
@@ -290,7 +289,6 @@ class SiteVerificationPage extends StatelessWidget {
                     ),
                   ),
                 ),
-
 
                 // ── Bottom Submit Button ─────────────────────────────────────────
                 _buildBottomSubmitBar(context, ctrl),
@@ -611,10 +609,10 @@ class SiteVerificationPage extends StatelessWidget {
                   onPressed: isSubmitting
                       ? null
                       : () => _showVerificationConfirmDialog(
-                            context: context,
-                            ctrl: ctrl,
-                            isWarehouse: false,
-                          ),
+                          context: context,
+                          ctrl: ctrl,
+                          isWarehouse: false,
+                        ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: canSubmit
                         ? AppColors.primary
@@ -1129,7 +1127,6 @@ class _VerificationItemCard extends StatelessWidget {
               ),
             ),
 
-
             // ── Box Contents Accordion / Toggle ─────────────────────────────
             if (verdict.item.contents.isNotEmpty) ...[
               const Divider(height: 1, color: Color(0xFFF1F5F9)),
@@ -1328,7 +1325,11 @@ class _VerificationItemCard extends StatelessWidget {
                   isSelected: currentRes == VerdictResult.ok,
                   bgColor: const Color(0xFFDCFCE7),
                   fgColor: const Color(0xFF15803D),
-                  onTap: () => cv.result.value = VerdictResult.ok,
+                  onTap: () {
+                    cv.result.value = VerdictResult.ok;
+                    cv.damagedQty.value = 0;
+                    cv.missingQty.value = 0;
+                  },
                 ),
                 6.wBox,
                 _MiniVerdictBtn(
@@ -1337,7 +1338,15 @@ class _VerificationItemCard extends StatelessWidget {
                   isSelected: currentRes == VerdictResult.damaged,
                   bgColor: const Color(0xFFFEF3C7),
                   fgColor: const Color(0xFFB45309),
-                  onTap: () => cv.result.value = VerdictResult.damaged,
+                  onTap: () {
+                    cv.result.value = VerdictResult.damaged;
+                    if (cv.damagedQty.value <= 0) {
+                      cv.damagedQty.value = cv.content.quantity > 0
+                          ? cv.content.quantity
+                          : 1;
+                    }
+                    cv.missingQty.value = 0;
+                  },
                 ),
                 6.wBox,
                 _MiniVerdictBtn(
@@ -1346,7 +1355,15 @@ class _VerificationItemCard extends StatelessWidget {
                   isSelected: currentRes == VerdictResult.missing,
                   bgColor: const Color(0xFFFEE2E2),
                   fgColor: const Color(0xFFB91C1C),
-                  onTap: () => cv.result.value = VerdictResult.missing,
+                  onTap: () {
+                    cv.result.value = VerdictResult.missing;
+                    if (cv.missingQty.value <= 0) {
+                      cv.missingQty.value = cv.content.quantity > 0
+                          ? cv.content.quantity
+                          : 1;
+                    }
+                    cv.damagedQty.value = 0;
+                  },
                 ),
               ],
             ),
@@ -1368,38 +1385,12 @@ class _VerificationItemCard extends StatelessWidget {
                 ],
               ),
               6.hBox,
-              TextField(
-                onChanged: (val) => cv.damageDescription.value = val,
-                maxLines: 2,
-                style: TextStyle(fontSize: 12.sp),
-                onTapOutside: (_) =>
-                    FocusManager.instance.primaryFocus?.unfocus(),
-                decoration: InputDecoration(
-                  hintText: 'Describe the damage...',
-                  hintStyle: TextStyle(
-                    fontSize: 12.sp,
-                    color: AppColors.textCaption,
-                  ),
-                  filled: true,
-                  fillColor: const Color(0xFFF8FAFC),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8.r),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8.r),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8.r),
-                    borderSide: const BorderSide(color: Color(0xFF2563EB)),
-                  ),
-                  contentPadding: EdgeInsets.symmetric(
-                    horizontal: 10.w,
-                    vertical: 8.h,
-                  ),
-                ),
+              _DamageDescriptionField(
+                description: cv.damageDescription,
+                hintText: 'Describe the damage...',
               ),
+              8.hBox,
+              _buildBoxContentPhotosSection(context, cv),
             ],
             if (currentRes == VerdictResult.missing) ...[
               8.hBox,
@@ -1483,33 +1474,9 @@ class _VerificationItemCard extends StatelessWidget {
           ],
         ),
         6.hBox,
-        TextField(
-          onChanged: (val) => verdict.damageDescription.value = val,
-          maxLines: 2,
-          style: TextStyle(fontSize: 13.sp),
-          onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-          decoration: InputDecoration(
-            hintText: 'Describe the damage...',
-            hintStyle: TextStyle(fontSize: 13.sp, color: AppColors.textCaption),
-            filled: true,
-            fillColor: const Color(0xFFF8FAFC),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10.r),
-              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10.r),
-              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10.r),
-              borderSide: const BorderSide(color: AppColors.primary),
-            ),
-            contentPadding: EdgeInsets.symmetric(
-              horizontal: 12.w,
-              vertical: 10.h,
-            ),
-          ),
+        _DamageDescriptionField(
+          description: verdict.damageDescription,
+          hintText: 'Describe the damage...',
         ),
         12.hBox,
 
@@ -1739,15 +1706,205 @@ class _VerificationItemCard extends StatelessWidget {
     }
   }
 
-  IconData _getItemIcon(String kind) {
-    switch (kind) {
-      case 'unit_product':
-        return Icons.precision_manufacturing_outlined;
-      case 'box':
-        return Icons.inventory_2_outlined;
-      default:
-        return Icons.category_outlined;
-    }
+  void _pickBoxContentImage(BuildContext context, BoxContentVerdict cv) {
+    Get.bottomSheet(
+      Container(
+        padding: EdgeInsets.all(20.w),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Add Damage Photo (${cv.content.name})',
+                style: TextStyle(
+                  fontSize: 15.sp,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textH1,
+                ),
+              ),
+              16.hBox,
+              ListTile(
+                leading: const Icon(
+                  Icons.camera_alt_outlined,
+                  color: AppColors.primary,
+                ),
+                title: const Text('Take Photo'),
+                onTap: () async {
+                  Get.back();
+                  try {
+                    final picker = ImagePicker();
+                    final img = await picker.pickImage(
+                      source: ImageSource.camera,
+                      imageQuality: 80,
+                    );
+                    if (img != null) {
+                      if (cv.photoLocalPaths.length < 5) {
+                        cv.photoLocalPaths.add(img.path);
+                        if (!verdict.photoLocalPaths.contains(img.path)) {
+                          verdict.photoLocalPaths.add(img.path);
+                        }
+                      } else {
+                        showToast('Maximum 5 photos per item', isError: true);
+                      }
+                    }
+                  } catch (e) {
+                    showToast('Failed to capture photo: $e', isError: true);
+                  }
+                },
+              ),
+              ListTile(
+                leading: const Icon(
+                  Icons.photo_library_outlined,
+                  color: Color(0xFF2563EB),
+                ),
+                title: const Text('Choose from Gallery'),
+                onTap: () async {
+                  Get.back();
+                  try {
+                    final picker = ImagePicker();
+                    final img = await picker.pickImage(
+                      source: ImageSource.gallery,
+                      imageQuality: 80,
+                    );
+                    if (img != null) {
+                      if (cv.photoLocalPaths.length < 5) {
+                        cv.photoLocalPaths.add(img.path);
+                        if (!verdict.photoLocalPaths.contains(img.path)) {
+                          verdict.photoLocalPaths.add(img.path);
+                        }
+                      } else {
+                        showToast('Maximum 5 photos per item', isError: true);
+                      }
+                    }
+                  } catch (e) {
+                    showToast('Failed to pick photo: $e', isError: true);
+                  }
+                },
+              ),
+              8.hBox,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBoxContentPhotosSection(
+    BuildContext context,
+    BoxContentVerdict cv,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Obx(
+          () => AppText(
+            'Photos (${cv.photoLocalPaths.length}/5)',
+            size: 11,
+            color: AppColors.textH2,
+            weight: FontWeight.w600,
+            family: context.fontSemiBold,
+          ),
+        ),
+        6.hBox,
+        Obx(
+          () => SizedBox(
+            height: 60.h,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                ...List.generate(cv.photoLocalPaths.length, (pIdx) {
+                  final path = cv.photoLocalPaths[pIdx];
+                  return Padding(
+                    padding: EdgeInsets.only(right: 6.w),
+                    child: Stack(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8.r),
+                          child: Image.file(
+                            File(path),
+                            width: 60.w,
+                            height: 60.h,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Container(
+                              width: 60.w,
+                              height: 60.h,
+                              color: const Color(0xFFF1F5F9),
+                              child: const Icon(Icons.broken_image_outlined),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          top: 2.h,
+                          right: 2.w,
+                          child: InkWell(
+                            onTap: () {
+                              final removed = cv.photoLocalPaths.removeAt(pIdx);
+                              verdict.photoLocalPaths.remove(removed);
+                            },
+                            child: Container(
+                              padding: EdgeInsets.all(2.w),
+                              decoration: const BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                Icons.close_rounded,
+                                size: 12.w,
+                                color: Colors.red,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+                if (cv.photoLocalPaths.length < 5)
+                  InkWell(
+                    onTap: () => _pickBoxContentImage(context, cv),
+                    borderRadius: BorderRadius.circular(8.r),
+                    child: Container(
+                      width: 60.w,
+                      height: 60.h,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(8.r),
+                        border: Border.all(
+                          color: const Color(0xFFE2E8F0),
+                          style: BorderStyle.solid,
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.add_a_photo_outlined,
+                            size: 16.w,
+                            color: AppColors.textCaption,
+                          ),
+                          2.hBox,
+                          Text(
+                            'Add',
+                            style: TextStyle(
+                              fontSize: 9.sp,
+                              color: AppColors.textCaption,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -1927,6 +2084,86 @@ class _MiniVerdictBtn extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+// ── Two-way Reactive Damage Description Field ────────────────────────────────
+class _DamageDescriptionField extends StatefulWidget {
+  final RxString description;
+  final String hintText;
+
+  const _DamageDescriptionField({
+    required this.description,
+    this.hintText = 'Describe the damage...',
+  });
+
+  @override
+  State<_DamageDescriptionField> createState() =>
+      _DamageDescriptionFieldState();
+}
+
+class _DamageDescriptionFieldState extends State<_DamageDescriptionField> {
+  late TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.description.value);
+  }
+
+  @override
+  void didUpdateWidget(covariant _DamageDescriptionField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.description != oldWidget.description) {
+      _controller.text = widget.description.value;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      final currentVal = widget.description.value;
+      if (_controller.text != currentVal) {
+        _controller.value = _controller.value.copyWith(
+          text: currentVal,
+          selection: TextSelection.collapsed(offset: currentVal.length),
+        );
+      }
+      return TextField(
+        controller: _controller,
+        onChanged: (val) {
+          widget.description.value = val;
+        },
+        maxLines: 2,
+        style: TextStyle(fontSize: 12.sp),
+        onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+        decoration: InputDecoration(
+          hintText: widget.hintText,
+          hintStyle: TextStyle(fontSize: 12.sp, color: AppColors.textCaption),
+          filled: true,
+          fillColor: const Color(0xFFF8FAFC),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8.r),
+            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8.r),
+            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8.r),
+            borderSide: const BorderSide(color: Color(0xFF2563EB)),
+          ),
+          contentPadding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 8.h),
+        ),
+      );
+    });
   }
 }
 

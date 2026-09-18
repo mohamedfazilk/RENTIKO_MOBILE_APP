@@ -1068,7 +1068,7 @@ void _showSelectSiteBottomSheet(BuildContext context) {
                                   shape: BoxShape.circle,
                                 ),
                                 child: Icon(
-                                  Icons.domain_rounded,
+                                  Icons.person_outline_rounded,
                                   color: AppColors.primary,
                                   size: 18.w,
                                 ),
@@ -1079,18 +1079,40 @@ void _showSelectSiteBottomSheet(BuildContext context) {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     AppText(
-                                      rental.siteName,
+                                      rental.customerName,
                                       size: 14,
                                       weight: FontWeight.w700,
                                       family: context.fontBold,
                                       color: AppColors.textH1,
                                     ),
-                                    2.hBox,
-                                    AppText(
-                                      'Customer: ${rental.customerName} • ${rental.displayDateRange}',
-                                      size: 11,
-                                      color: AppColors.textMuted,
-                                      family: context.fontRegular,
+                                    3.hBox,
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          Icons.location_on_outlined,
+                                          size: 12.w,
+                                          color: AppColors.primary,
+                                        ),
+                                        3.wBox,
+                                        Expanded(
+                                          child: AppText(
+                                            (rental.companyName != null &&
+                                                    rental
+                                                        .companyName!
+                                                        .isNotEmpty &&
+                                                    rental.companyName!
+                                                            .toLowerCase() !=
+                                                        rental.customerName
+                                                            .toLowerCase())
+                                                ? '${rental.siteName} (${rental.companyName}) • ${rental.displayDateRange}'
+                                                : '${rental.siteName} • ${rental.displayDateRange}',
+                                            size: 11,
+                                            color: AppColors.textMuted,
+                                            family: context.fontRegular,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ],
                                 ),

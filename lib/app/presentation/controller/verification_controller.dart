@@ -8,6 +8,7 @@ import '../../data/models/rental_workspace_model.dart';
 import '../../data/models/scan_result_model.dart';
 import '../../data/services/api.dart';
 import '../../data/services/urls.dart';
+import '../../../../shared/utils/fan.dart';
 import 'rentals_controller.dart';
 import 'sites_controller.dart';
 
@@ -22,12 +23,14 @@ class BoxContentVerdict {
   final RxInt damagedQty;
   final RxString damageDescription;
   final RxInt missingQty;
+  final RxList<String> photoLocalPaths;
 
   BoxContentVerdict({required this.content})
     : result = Rx<VerdictResult?>(null),
       damagedQty = (content.quantity > 0 ? content.quantity : 1).obs,
       damageDescription = ''.obs,
-      missingQty = (content.quantity > 0 ? content.quantity : 1).obs;
+      missingQty = (content.quantity > 0 ? content.quantity : 1).obs,
+      photoLocalPaths = <String>[].obs;
 
   bool get isOverridden => result.value != null;
 }
@@ -184,9 +187,24 @@ class VerificationController extends GetxController {
     final clean = code.trim().toLowerCase();
     if (clean.isEmpty) return null;
 
-    // 1. Search in main verdicts
-    for (final v in verdicts) {
-      if (v.item.code.toLowerCase() == clean ||
+    final upper = code.trim().toUpperCase();
+    String rawUnit = '';
+    if (upper.startsWith('RTK:U:')) {
+      rawUnit = code.trim().substring(6).trim().toLowerCase();
+    } else if (upper.startsWith('RTK:UID:')) {
+      rawUnit = code.trim().substring(8).trim().toLowerCase();
+    }
+
+    bool matches(ItemVerdict v) {
+      if (rawUnit.isNotEmpty) {
+        if ((v.item.unitCode ?? '').toLowerCase() == rawUnit) return true;
+        if ((v.issue?.unitCode ?? '').toLowerCase() == rawUnit) return true;
+        if (v.item.units.any((u) => u.code.toLowerCase() == rawUnit || u.id.toLowerCase() == rawUnit)) return true;
+        if (v.item.contents.any((c) => (c.unitCode ?? '').toLowerCase() == rawUnit || (c.boxUnitId ?? '').toLowerCase() == rawUnit)) return true;
+        return false;
+      }
+
+      return v.item.code.toLowerCase() == clean ||
           (v.item.unitCode != null &&
               v.item.unitCode!.toLowerCase() == clean) ||
           v.item.units.any(
@@ -196,26 +214,25 @@ class VerificationController extends GetxController {
             (b) => b.code.toLowerCase() == clean || b.id.toLowerCase() == clean,
           ) ||
           v.item.productId.toLowerCase() == clean ||
-          v.item.name.toLowerCase() == clean) {
-        return v;
-      }
+          v.item.name.toLowerCase() == clean ||
+          v.item.contents.any(
+            (c) =>
+                (c.unitCode != null && c.unitCode!.toLowerCase() == clean) ||
+                (c.boxUnitId != null && c.boxUnitId!.toLowerCase() == clean) ||
+                c.code.toLowerCase() == clean ||
+                (c.productId != null && c.productId!.toLowerCase() == clean) ||
+                c.name.toLowerCase() == clean,
+          );
+    }
+
+    // 1. Search in main verdicts
+    for (final v in verdicts) {
+      if (matches(v)) return v;
     }
 
     // 2. Search in issue verdicts
     for (final v in issueVerdicts) {
-      if (v.item.code.toLowerCase() == clean ||
-          (v.item.unitCode != null &&
-              v.item.unitCode!.toLowerCase() == clean) ||
-          (v.issue?.productCode != null &&
-              v.issue!.productCode.toLowerCase() == clean) ||
-          (v.issue?.unitCode != null &&
-              v.issue!.unitCode!.toLowerCase() == clean) ||
-          v.item.productId.toLowerCase() == clean ||
-          (v.issue?.productId != null &&
-              v.issue!.productId.toLowerCase() == clean) ||
-          v.item.name.toLowerCase() == clean) {
-        return v;
-      }
+      if (matches(v)) return v;
     }
     return null;
   }
@@ -226,33 +243,46 @@ class VerificationController extends GetxController {
 
     final uId = unit?.id.trim().toLowerCase() ?? '';
     final uCode = unit?.unitCode.trim().toLowerCase() ?? '';
-    final uProdId = unit?.productId.trim().toLowerCase() ?? '';
 
     final pId = product?.id.trim().toLowerCase() ?? '';
     final pCode = product?.productCode.trim().toLowerCase() ?? '';
     final pName = product?.name.trim().toLowerCase() ?? '';
 
     final isBoxScan = scanResult.isBox;
+    final isUnitScan = scanResult.isUnit || unit != null;
 
     bool matchesVerdict(ItemVerdict v) {
       final item = v.item;
       final issue = v.issue;
 
       // 1. Unit match
-      if (uId.isNotEmpty) {
-        if (item.unitId?.toLowerCase() == uId) return true;
-        if (issue?.unitId?.toLowerCase() == uId) return true;
-        if (item.boxUnitId?.toLowerCase() == uId) return true;
-        if (item.units.any((u) => u.id.toLowerCase() == uId)) return true;
-        if (item.boxes.any((b) => b.id.toLowerCase() == uId)) return true;
-      }
-      if (uCode.isNotEmpty) {
-        if (item.unitCode?.toLowerCase() == uCode) return true;
-        if (issue?.unitCode?.toLowerCase() == uCode) return true;
-        if (item.units.any((u) => u.code.toLowerCase() == uCode)) return true;
-        if (item.contents.any((c) => (c.unitCode ?? '').toLowerCase() == uCode)) {
-          return true;
+      if (isUnitScan) {
+        if (uId.isNotEmpty) {
+          if (item.unitId?.toLowerCase() == uId) return true;
+          if (issue?.unitId?.toLowerCase() == uId) return true;
+          if (item.boxUnitId?.toLowerCase() == uId) return true;
+          if (item.units.any((u) => u.id.toLowerCase() == uId)) return true;
+          if (item.boxes.any((b) => b.id.toLowerCase() == uId)) return true;
+          if (item.contents.any(
+            (c) =>
+                (c.boxUnitId ?? '').toLowerCase() == uId ||
+                c.boxContentId.toLowerCase() == uId,
+          )) {
+            return true;
+          }
         }
+        if (uCode.isNotEmpty) {
+          if (item.unitCode?.toLowerCase() == uCode) return true;
+          if (issue?.unitCode?.toLowerCase() == uCode) return true;
+          if (item.units.any((u) => u.code.toLowerCase() == uCode)) return true;
+          if (item.contents.any(
+            (c) => (c.unitCode ?? '').toLowerCase() == uCode,
+          )) {
+            return true;
+          }
+        }
+        // Unit scan should NOT fall through to general product matching!
+        return false;
       }
 
       // 2. Box match
@@ -267,13 +297,16 @@ class VerificationController extends GetxController {
         }
         if (pId.isNotEmpty && item.productId.toLowerCase() == pId) return true;
         if (pCode.isNotEmpty && item.code.toLowerCase() == pCode) return true;
+        return false;
       }
 
-      // 3. Product match
+      // 3. Product match (bulk/non-serialized items)
       if (pId.isNotEmpty) {
         if (item.productId.toLowerCase() == pId) return true;
         if (issue?.productId.toLowerCase() == pId) return true;
-        if (item.contents.any((c) => (c.productId ?? '').toLowerCase() == pId)) {
+        if (item.contents.any(
+          (c) => (c.productId ?? '').toLowerCase() == pId,
+        )) {
           return true;
         }
       }
@@ -285,13 +318,7 @@ class VerificationController extends GetxController {
         }
       }
 
-      // 4. Parent product ID of unit
-      if (uProdId.isNotEmpty) {
-        if (item.productId.toLowerCase() == uProdId) return true;
-        if (issue?.productId.toLowerCase() == uProdId) return true;
-      }
-
-      // 5. Product name match
+      // 4. Product name match
       if (pName.isNotEmpty && item.name.toLowerCase() == pName) return true;
 
       return false;
@@ -309,6 +336,7 @@ class VerificationController extends GetxController {
 
   // ── Scan Logic (Resolves backend payload like Rental Load-Out) ──────────────
   final RxBool isScanning = false.obs;
+  ScanResultModel? lastScanResult;
 
   Future<ItemVerdict?> handleScan(String rawPayload) async {
     final clean = rawPayload.trim();
@@ -317,7 +345,9 @@ class VerificationController extends GetxController {
     // 1. Direct local code check first (for standard barcodes or typed codes)
     final directMatch = findItemByCode(clean);
     if (directMatch != null) {
+      lastScanResult = null;
       highlightedItemId.value = directMatch.sanitizedId;
+      vibrateFnSound();
       return directMatch;
     }
 
@@ -335,13 +365,16 @@ class VerificationController extends GetxController {
         log('📦 Verification Scan Response: ${response.data}');
         final result = ScanResultModel.fromJson(response.data);
         if (result.isValid) {
+          lastScanResult = result;
           final resolvedMatch = findItemByScanResult(result);
           if (resolvedMatch != null) {
             highlightedItemId.value = resolvedMatch.sanitizedId;
+            vibrateFnSound();
             return resolvedMatch;
           } else {
             // Item exists in catalog/tenant, but is not part of this site's rental
-            final itemName = result.product?.name ??
+            final itemName =
+                result.product?.name ??
                 result.unit?.unitCode ??
                 result.product?.productCode ??
                 'Item';
