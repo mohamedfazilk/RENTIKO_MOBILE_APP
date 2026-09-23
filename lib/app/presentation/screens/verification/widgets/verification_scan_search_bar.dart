@@ -266,6 +266,7 @@ void showVerificationScannerSheet(
   VerificationController ctrl,
 ) {
   bool isHandled = false;
+  final MobileScannerController cameraController = MobileScannerController();
   Get.bottomSheet(
     Container(
       height: MediaQuery.of(context).size.height * 0.65,
@@ -300,11 +301,44 @@ void showVerificationScannerSheet(
                     ),
                   ],
                 ),
-                IconButton(
-                  onPressed: () {
-                    if (Get.isBottomSheetOpen == true) Get.back();
-                  },
-                  icon: const Icon(Icons.close_rounded, color: Colors.white),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ValueListenableBuilder<MobileScannerState>(
+                      valueListenable: cameraController,
+                      builder: (context, state, child) {
+                        final isTorchOn = state.torchState == TorchState.on;
+                        return Container(
+                          margin: EdgeInsets.only(right: 6.w),
+                          decoration: BoxDecoration(
+                            color: isTorchOn
+                                ? const Color(0xFFFBBF24).withValues(alpha: 0.25)
+                                : Colors.white.withValues(alpha: 0.12),
+                            shape: BoxShape.circle,
+                          ),
+                          child: IconButton(
+                            tooltip: isTorchOn ? 'Turn Flashlight Off' : 'Turn Flashlight On',
+                            onPressed: () => cameraController.toggleTorch(),
+                            icon: Icon(
+                              isTorchOn
+                                  ? Icons.flash_on_rounded
+                                  : Icons.flash_off_rounded,
+                              color: isTorchOn
+                                  ? const Color(0xFFFBBF24)
+                                  : Colors.white,
+                              size: 20.w,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                    IconButton(
+                      onPressed: () {
+                        if (Get.isBottomSheetOpen == true) Get.back();
+                      },
+                      icon: const Icon(Icons.close_rounded, color: Colors.white),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -314,6 +348,7 @@ void showVerificationScannerSheet(
             child: Stack(
               children: [
                 MobileScanner(
+                  controller: cameraController,
                   onDetect: (capture) {
                     if (isHandled) return;
                     final barcodes = capture.barcodes;
@@ -374,7 +409,9 @@ void showVerificationScannerSheet(
       ),
     ),
     isScrollControlled: true,
-  );
+  ).then((_) {
+    cameraController.dispose();
+  });
 }
 
 // ── Match Handler ─────────────────────────────────────────────────────────────

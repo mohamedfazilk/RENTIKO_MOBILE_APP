@@ -19,8 +19,11 @@ class ScannedItem {
   final RxInt quantity;
   final RxList<ProductUnitModel> units;
   final String kind; // 'product', 'unit', 'box'
-  final bool isFromExistingWorkspace;
-  final int originalQuantity;
+  bool isFromExistingWorkspace;
+  int originalQuantity;
+  String? clientLineId;
+  final Rx<String?> errorMessage = Rx<String?>(null);
+  final Rx<String?> errorCode = Rx<String?>(null);
 
   ScannedItem({
     String? uniqueId,
@@ -68,6 +71,51 @@ class NewRentalController extends GetxController {
 
   bool get hasNewItems =>
       scannedItems.any((item) => !item.isFromExistingWorkspace);
+
+  bool get hasQuantityChanges => scannedItems.any(
+    (item) =>
+        item.isFromExistingWorkspace &&
+        item.quantity.value != item.originalQuantity,
+  );
+
+  bool get hasRemovedWorkspaceItems => removedWorkspaceItems.isNotEmpty;
+
+  /// Returns true if there are uncommitted/unsaved changes.
+  /// - In New Load-Out mode: any scanned item counts as unsaved work.
+  /// - In Edit / View mode: ONLY if new items were scanned, existing items were
+  ///   removed, or quantities were modified from the original workspace.
+  bool get hasUnsavedChanges {
+    if (isReadOnly.value) return false;
+
+    if (!isEditMode.value) {
+      return scannedItems.isNotEmpty;
+    } else {
+      return hasNewItems || hasQuantityChanges || hasRemovedWorkspaceItems;
+    }
+  }
+
+  /// Returns count of newly added items in edit mode, or total in new mode
+  int get uncommittedNewItemsCount {
+    if (!isEditMode.value) {
+      return scannedItems.length;
+    }
+    return scannedItems.where((item) => !item.isFromExistingWorkspace).length;
+  }
+
+  // ── Error State (Mirroring Web Workflow Console) ───────────────────────────
+  final Rx<String?> submissionErrorMessage = Rx<String?>(null);
+  final RxList<Map<String, String>> bannerErrors = <Map<String, String>>[].obs;
+  final RxMap<String, String> lineErrors = <String, String>{}.obs;
+
+  void clearErrors() {
+    submissionErrorMessage.value = null;
+    bannerErrors.clear();
+    lineErrors.clear();
+    for (var item in scannedItems) {
+      item.errorMessage.value = null;
+      item.errorCode.value = null;
+    }
+  }
 
   @override
   void onInit() {
@@ -473,6 +521,20 @@ class NewRentalController extends GetxController {
     }
   }
 
+  void _clearItemError(ScannedItem item) {
+    if (item.errorMessage.value != null || item.errorCode.value != null) {
+      item.errorMessage.value = null;
+      item.errorCode.value = null;
+    }
+    if (item.clientLineId != null) {
+      lineErrors.remove(item.clientLineId);
+      bannerErrors.removeWhere((err) => err['lineId'] == item.clientLineId);
+    }
+    if (bannerErrors.isEmpty) {
+      submissionErrorMessage.value = null;
+    }
+  }
+
   // ── Quantity Controls ─────────────────────────────────────────────────────
   void incrementQty(dynamic target) {
     final ScannedItem? item;
@@ -484,6 +546,8 @@ class NewRentalController extends GetxController {
       item = null;
     }
     if (item == null) return;
+
+    _clearItemError(item);
 
     final maxAvailable = item.product.maxAvailableStock;
     if (item.quantity.value < maxAvailable) {
@@ -506,6 +570,8 @@ class NewRentalController extends GetxController {
     }
     if (item == null) return;
 
+    _clearItemError(item);
+
     if (item.quantity.value > 1) {
       item.quantity.value--;
     } else {
@@ -526,6 +592,8 @@ class NewRentalController extends GetxController {
       item = null;
     }
     if (item == null) return;
+
+    _clearItemError(item);
 
     final maxAvailable = item.product.maxAvailableStock;
     if (parsed < 1) {
@@ -552,6 +620,8 @@ class NewRentalController extends GetxController {
       item = null;
     }
     if (item == null) return;
+
+    _clearItemError(item);
 
     if (item.isFromExistingWorkspace) {
       if (!removedWorkspaceItems.contains(item)) {
@@ -621,8 +691,20 @@ class NewRentalController extends GetxController {
         return finalId;
       }
 
+      clearErrors();
+      final Map<String, ScannedItem> lineToItemMap = {};
+
       // 1. Scanned / updated items
       for (var item in scannedItems) {
+        // In edit mode, skip unchanged items from the existing workspace.
+        // As documented in the API specification:
+        // "Send only the cards that the crew changed. Gear that is on the job and not in this array keeps its current quantity."
+        if (isEditMode.value &&
+            item.isFromExistingWorkspace &&
+            item.quantity.value == item.originalQuantity) {
+          continue;
+        }
+
         final codeOrId = item.product.productCode.isNotEmpty
             ? item.product.productCode
             : item.product.id;
@@ -630,9 +712,12 @@ class NewRentalController extends GetxController {
         if (item.kind == 'unit' && item.units.isNotEmpty) {
           for (var u in item.units) {
             final unitCodeOrId = u.unitCode.isNotEmpty ? u.unitCode : u.id;
+            final lineId = generateClientLineId(unitCodeOrId);
+            item.clientLineId = lineId;
+            lineToItemMap[lineId] = item;
             lines.add({
               "kind": "unit",
-              "clientLineId": generateClientLineId(unitCodeOrId),
+              "clientLineId": lineId,
               "unitId": u.id,
               "quantity": 1,
             });
@@ -646,17 +731,23 @@ class NewRentalController extends GetxController {
               (item.units.isNotEmpty && item.units.first.unitCode.isNotEmpty)
               ? item.units.first.unitCode
               : codeOrId;
+          final lineId = generateClientLineId(boxCodeOrId);
+          item.clientLineId = lineId;
+          lineToItemMap[lineId] = item;
           lines.add({
             "kind": "box",
-            "clientLineId": generateClientLineId(boxCodeOrId),
+            "clientLineId": lineId,
             "boxUnitId": boxUnitId,
             "quantity": item.quantity.value,
           });
         } else {
           // product
+          final lineId = generateClientLineId(codeOrId);
+          item.clientLineId = lineId;
+          lineToItemMap[lineId] = item;
           lines.add({
             "kind": "product",
-            "clientLineId": generateClientLineId(codeOrId),
+            "clientLineId": lineId,
             "productId": item.product.id,
             "quantity": item.quantity.value,
           });
@@ -672,9 +763,10 @@ class NewRentalController extends GetxController {
         if (item.kind == 'unit' && item.units.isNotEmpty) {
           for (var u in item.units) {
             final unitCodeOrId = u.unitCode.isNotEmpty ? u.unitCode : u.id;
+            final lineId = generateClientLineId(unitCodeOrId);
             lines.add({
               "kind": "unit",
-              "clientLineId": generateClientLineId(unitCodeOrId),
+              "clientLineId": lineId,
               "unitId": u.id,
               "quantity": 0,
             });
@@ -688,20 +780,29 @@ class NewRentalController extends GetxController {
               (item.units.isNotEmpty && item.units.first.unitCode.isNotEmpty)
               ? item.units.first.unitCode
               : codeOrId;
+          final lineId = generateClientLineId(boxCodeOrId);
           lines.add({
             "kind": "box",
-            "clientLineId": generateClientLineId(boxCodeOrId),
+            "clientLineId": lineId,
             "boxUnitId": boxUnitId,
             "quantity": 0,
           });
         } else {
+          final lineId = generateClientLineId(codeOrId);
           lines.add({
             "kind": "product",
-            "clientLineId": generateClientLineId(codeOrId),
+            "clientLineId": lineId,
             "productId": item.product.id,
             "quantity": 0,
           });
         }
+      }
+
+      if (lines.isEmpty) {
+        showToast('No changes detected in rental load-out.', isError: false);
+        isSubmitting.value = false;
+        Get.back(result: false);
+        return;
       }
 
       final body = {"idempotencyKey": const Uuid().v4(), "lines": lines};
@@ -714,8 +815,25 @@ class NewRentalController extends GetxController {
         isShowToast: false,
       );
 
-      if (response.success) {
-        showToast('Rental items updated successfully!', isError: false);
+      final dataMap = response.data is Map
+          ? Map<String, dynamic>.from(response.data)
+          : <String, dynamic>{};
+      final results = dataMap['results'] is List
+          ? (dataMap['results'] as List)
+          : [];
+
+      final rejectedResults = results
+          .where((r) => r is Map && r['kind'] == 'rejected')
+          .toList();
+
+      if (response.success && rejectedResults.isEmpty) {
+        clearErrors();
+        showToast(
+          isEditMode.value
+              ? 'Rental items updated successfully!'
+              : 'Rental load-out committed successfully!',
+          isError: false,
+        );
         scannedItems.clear();
         removedWorkspaceItems.clear();
 
@@ -731,37 +849,72 @@ class NewRentalController extends GetxController {
 
         Get.back(result: true);
       } else {
-        final dataMap = response.data is Map
-            ? Map<String, dynamic>.from(response.data)
-            : <String, dynamic>{};
-        final errCode = dataMap['code']?.toString() ?? response.message;
-
-        final statusCode = (dataMap['statusCode'] as num?)?.toInt() ?? 0;
-
-        if (errCode == 'RentalItemsAllLinesRejected' || statusCode == 422) {
-          showToast('Rental items are already up to date!', isError: false);
-          scannedItems.clear();
-          removedWorkspaceItems.clear();
-
-          if (Get.isRegistered<RentalsController>()) {
-            Get.find<RentalsController>().fetchRentals(isRefresh: true);
-          }
-          if (Get.isRegistered<SitesController>()) {
-            Get.find<SitesController>().fetchSites(isRefresh: true);
-          }
-          if (Get.isRegistered<HomeController>()) {
-            Get.find<HomeController>().currentTabIndex.value = 1;
-          }
-
-          Get.back(result: true);
-        } else {
-          showToast(
-            response.message.isNotEmpty
+        final topMsg =
+            dataMap['message']?.toString() ??
+            (response.message.isNotEmpty
                 ? response.message
-                : 'Failed to update rental items.',
-            isError: true,
-          );
+                : 'Nothing on this list could be saved. Review the errors below and try again.');
+
+        submissionErrorMessage.value = topMsg;
+        String? firstSpecificError;
+
+        for (var r in results) {
+          if (r is Map && r['kind'] == 'rejected') {
+            final cId = r['clientLineId']?.toString();
+            final errMap = r['error'] is Map
+                ? Map<String, dynamic>.from(r['error'])
+                : {};
+            final msg = errMap['message']?.toString() ?? 'Item rejected';
+            final tag =
+                errMap['_tag']?.toString() ?? errMap['code']?.toString() ?? '';
+            final reason = errMap['reason']?.toString() ?? '';
+
+            if (cId != null) {
+              lineErrors[cId] = msg;
+            }
+
+            final matchedItem = lineToItemMap[cId];
+            if (matchedItem != null) {
+              matchedItem.errorMessage.value = msg;
+              matchedItem.errorCode.value = tag;
+            }
+
+            bannerErrors.add({
+              'lineId': cId ?? '',
+              'message': msg,
+              'tag': tag,
+              'reason': reason,
+            });
+
+            // Prioritize specific unavailability/stock messages over generic quantity errors
+            if (tag == 'RentalItemsUnitUnavailable' ||
+                tag == 'RentalItemsStockInsufficient' ||
+                firstSpecificError == null) {
+              firstSpecificError = msg;
+            }
+          } else if (r is Map && r['kind'] == 'accepted') {
+            final cId = r['clientLineId']?.toString();
+            final matchedItem = lineToItemMap[cId];
+            if (matchedItem != null) {
+              matchedItem.isFromExistingWorkspace = true;
+              matchedItem.originalQuantity = matchedItem.quantity.value;
+              matchedItem.errorMessage.value = null;
+              matchedItem.errorCode.value = null;
+            }
+          }
         }
+
+        if (bannerErrors.isEmpty) {
+          bannerErrors.add({
+            'lineId': '',
+            'message': topMsg,
+            'tag': dataMap['code']?.toString() ?? 'LoadOutRejected',
+            'reason': '',
+          });
+        }
+
+        vibrateFnSound();
+        showToast(firstSpecificError ?? topMsg, isError: true);
       }
     } catch (e) {
       log('Error submitting rental items: $e');

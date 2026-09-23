@@ -119,13 +119,14 @@ class RentalsController extends GetxController {
   // ── API Fetch Rentals ─────────────────────────────────────────────────────
   Future<void> fetchRentals({
     bool isRefresh = false,
+    bool isSilent = false,
     String? overrideStageFilter,
   }) async {
     if (overrideStageFilter != null) {
       activeOverrideStageFilter.value = overrideStageFilter;
     }
 
-    if (isRefresh) {
+    if (isRefresh && !isSilent) {
       isLoading.value = true;
       nextCursor.value = null;
       hasMore.value = false;
@@ -143,7 +144,7 @@ class RentalsController extends GetxController {
 
       if (response.success && response.data != null) {
         _parseRentalsResponse(response.data, isLoadMore: false);
-      } else {
+      } else if (!isSilent) {
         rentals.clear();
         hasMore.value = false;
         nextCursor.value = null;
@@ -151,7 +152,9 @@ class RentalsController extends GetxController {
     } catch (e) {
       log('Error fetching rentals: $e');
     } finally {
-      isLoading.value = false;
+      if (!isSilent) {
+        isLoading.value = false;
+      }
     }
   }
 
@@ -432,7 +435,7 @@ class RentalsController extends GetxController {
                   onTap: () async {
                     Get.back();
                     await Get.toNamed(AppRoutes.newRental, arguments: site);
-                    fetchRentals(isRefresh: true);
+                    fetchRentals(isSilent: true);
                   },
                 ),
 
@@ -452,7 +455,7 @@ class RentalsController extends GetxController {
                         'verificationType': 'site',
                       },
                     );
-                    fetchRentals(isRefresh: true);
+                    fetchRentals(isSilent: true);
                   },
                 ),
 
@@ -472,7 +475,7 @@ class RentalsController extends GetxController {
                         'verificationType': 'warehouse',
                       },
                     );
-                    fetchRentals(isRefresh: true);
+                    fetchRentals(isSilent: true);
                   },
                 ),
 

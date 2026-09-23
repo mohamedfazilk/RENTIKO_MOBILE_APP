@@ -186,7 +186,9 @@ class SiteVerificationPage extends StatelessWidget {
                             ),
                             8.wBox,
                             Obx(() {
-                              final count = ctrl.filteredVerdicts.length;
+                              final totalPieces = ctrl.totalPiecesCount;
+                              final cardCount = ctrl.filteredVerdicts.length;
+                              final countDisplay = totalPieces > 0 ? totalPieces : cardCount;
                               return Container(
                                 padding: EdgeInsets.symmetric(
                                   horizontal: 8.w,
@@ -197,13 +199,27 @@ class SiteVerificationPage extends StatelessWidget {
                                   borderRadius: BorderRadius.circular(10.r),
                                 ),
                                 child: AppText(
-                                  '$count',
+                                  '$countDisplay',
                                   size: 10,
                                   color: Colors.white,
                                   weight: FontWeight.w700,
                                   family: context.fontBold,
                                 ),
                               );
+                            }),
+                            8.wBox,
+                            Obx(() {
+                              final totalPieces = ctrl.totalPiecesCount;
+                              final cardCount = ctrl.filteredVerdicts.length;
+                              if (totalPieces > cardCount) {
+                                return AppText(
+                                  '($cardCount products • $totalPieces pieces)',
+                                  size: 11,
+                                  color: AppColors.textCaption,
+                                  family: context.fontRegular,
+                                );
+                              }
+                              return const SizedBox.shrink();
                             }),
                           ],
                         ),
@@ -551,20 +567,29 @@ class SiteVerificationPage extends StatelessWidget {
     return Obx(
       () => Row(
         children: [
+          if (ctrl.pendingCount > 0) ...[
+            _SummaryChip(
+              icon: Icons.hourglass_top_rounded,
+              label: '${ctrl.pendingCount} Pending',
+              bgColor: const Color(0xFFF1F5F9),
+              fgColor: const Color(0xFF475569),
+            ),
+            6.wBox,
+          ],
           _SummaryChip(
             icon: Icons.check_circle_outline_rounded,
             label: '${ctrl.okCount} OK',
             bgColor: const Color(0xFFDCFCE7),
             fgColor: const Color(0xFF15803D),
           ),
-          8.wBox,
+          6.wBox,
           _SummaryChip(
             icon: Icons.warning_amber_rounded,
             label: '${ctrl.damagedCount} Damaged',
             bgColor: const Color(0xFFFEF3C7),
             fgColor: const Color(0xFFB45309),
           ),
-          8.wBox,
+          6.wBox,
           _SummaryChip(
             icon: Icons.cancel_outlined,
             label: '${ctrl.missingCount} Missing',
@@ -583,7 +608,7 @@ class SiteVerificationPage extends StatelessWidget {
   ) {
     return SafeArea(
       child: Container(
-        padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 0.h),
+        padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 12.h),
         decoration: BoxDecoration(
           color: Colors.white,
           boxShadow: [
@@ -598,9 +623,9 @@ class SiteVerificationPage extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Obx(() {
-              final canSubmit =
-                  ctrl.verdicts.isNotEmpty || ctrl.issueVerdicts.isNotEmpty;
               final isSubmitting = ctrl.isSubmitting.value;
+              final pendingCount = ctrl.pendingCount;
+              final isAllVerified = ctrl.isAllVerified;
 
               return SizedBox(
                 width: double.infinity,
@@ -608,15 +633,24 @@ class SiteVerificationPage extends StatelessWidget {
                 child: ElevatedButton(
                   onPressed: isSubmitting
                       ? null
-                      : () => _showVerificationConfirmDialog(
-                          context: context,
-                          ctrl: ctrl,
-                          isWarehouse: false,
-                        ),
+                      : () {
+                          if (pendingCount > 0) {
+                            showToast(
+                              'Please verify all items before submitting ($pendingCount pending).',
+                              isError: true,
+                            );
+                            return;
+                          }
+                          _showVerificationConfirmDialog(
+                            context: context,
+                            ctrl: ctrl,
+                            isWarehouse: false,
+                          );
+                        },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: canSubmit
+                    backgroundColor: isAllVerified
                         ? AppColors.primary
-                        : AppColors.primary.withValues(alpha: 0.4),
+                        : AppColors.primary.withValues(alpha: 0.55),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12.r),
                     ),
@@ -657,12 +691,23 @@ class SiteVerificationPage extends StatelessWidget {
               );
             }),
             8.hBox,
-            AppText(
-              'Verify all items returned from the venue',
-              size: 11,
-              color: AppColors.textCaption,
-              family: context.fontRegular,
-            ),
+            Obx(() {
+              final pendingCount = ctrl.pendingCount;
+              if (pendingCount > 0) {
+                return AppText(
+                  '$pendingCount item${pendingCount > 1 ? "s" : ""} pending verification',
+                  size: 11,
+                  color: const Color(0xFFD97706),
+                  family: context.fontMedium,
+                );
+              }
+              return AppText(
+                'All items verified — ready to confirm',
+                size: 11,
+                color: const Color(0xFF15803D),
+                family: context.fontMedium,
+              );
+            }),
           ],
         ),
       ),
@@ -688,7 +733,7 @@ class _SummaryChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Expanded(
       child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 8.h),
+        padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 8.h),
         decoration: BoxDecoration(
           color: bgColor,
           borderRadius: BorderRadius.circular(10.r),
@@ -696,16 +741,17 @@ class _SummaryChip extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: fgColor, size: 14.w),
-            4.wBox,
+            Icon(icon, color: fgColor, size: 13.w),
+            3.wBox,
             Flexible(
               child: Text(
                 label,
                 style: TextStyle(
-                  fontSize: 11.sp,
+                  fontSize: 10.5.sp,
                   fontWeight: FontWeight.w700,
                   color: fgColor,
                 ),
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -738,41 +784,50 @@ class _VerificationItemCard extends StatelessWidget {
       final isHighlighted = ctrl.highlightedItemId.value == verdict.sanitizedId;
 
       Color borderColor;
+      Color cardBg;
       switch (result) {
         case VerdictResult.ok:
-          borderColor = const Color(0xFF15803D).withValues(alpha: 0.3);
+          borderColor = const Color(0xFF16A34A);
+          cardBg = const Color(0xFFF0FDF4);
           break;
         case VerdictResult.damaged:
-          borderColor = const Color(0xFFB45309).withValues(alpha: 0.4);
+          borderColor = const Color(0xFFD97706);
+          cardBg = const Color(0xFFFFFBEB);
           break;
         case VerdictResult.missing:
-          borderColor = const Color(0xFFB91C1C).withValues(alpha: 0.4);
+          borderColor = const Color(0xFFDC2626);
+          cardBg = const Color(0xFFFEF2F2);
           break;
         case null:
-          borderColor = const Color(0xFFE5E7EB);
+          borderColor = const Color(0xFFE2E8F0);
+          cardBg = Colors.white;
           break;
       }
 
       if (isHighlighted) {
         borderColor = AppColors.primary;
+        cardBg = AppColors.primary.withValues(alpha: 0.05);
       }
+
+      final isBox = verdict.item.kind == 'box';
+      final isUnit = verdict.item.kind == 'unit' || verdict.item.kind == 'unit_product';
 
       return AnimatedContainer(
         duration: const Duration(milliseconds: 250),
         decoration: BoxDecoration(
-          color: isHighlighted
-              ? AppColors.primary.withValues(alpha: 0.04)
-              : Colors.white,
+          color: cardBg,
           borderRadius: BorderRadius.circular(14.r),
           border: Border.all(
             color: borderColor,
-            width: isHighlighted ? 2.0 : 1.2,
+            width: isHighlighted ? 2.0 : (result != null ? 1.5 : 1.2),
           ),
           boxShadow: [
             BoxShadow(
               color: isHighlighted
                   ? AppColors.primary.withValues(alpha: 0.18)
-                  : Colors.black.withValues(alpha: 0.02),
+                  : (result != null
+                      ? borderColor.withValues(alpha: 0.08)
+                      : Colors.black.withValues(alpha: 0.02)),
               blurRadius: isHighlighted ? 12 : 8,
               offset: const Offset(0, 2),
             ),
@@ -786,23 +841,38 @@ class _VerificationItemCard extends StatelessWidget {
               padding: EdgeInsets.fromLTRB(14.w, 12.h, 14.w, 10.h),
               child: Row(
                 children: [
-                  // Product image
+                  // Product / Box / Unit image
                   Container(
                     width: 42.w,
                     height: 42.w,
                     decoration: BoxDecoration(
-                      color: AppColors.surface,
+                      color: isBox
+                          ? const Color(0xFFF3E8FF)
+                          : (isUnit
+                              ? const Color(0xFFEFF6FF)
+                              : AppColors.surface),
                       borderRadius: BorderRadius.circular(12.r),
-                      border: Border.all(color: AppColors.divider),
+                      border: Border.all(
+                        color: isBox
+                            ? const Color(0xFFE9D5FF)
+                            : (isUnit
+                                ? const Color(0xFFDBEAFE)
+                                : AppColors.divider),
+                      ),
                     ),
                     child: Center(
                       child: Icon(
-                        verdict.item.kind == 'unit' ||
-                                verdict.item.kind == 'unit_product'
-                            ? Icons.sell_outlined
-                            : Icons.inventory_2_outlined,
+                        isBox
+                            ? Icons.inventory_2_outlined
+                            : (isUnit
+                                ? Icons.sell_outlined
+                                : Icons.category_outlined),
                         size: 20.w,
-                        color: AppColors.textCaption,
+                        color: isBox
+                            ? const Color(0xFF7C3AED)
+                            : (isUnit
+                                ? const Color(0xFF2563EB)
+                                : AppColors.textCaption),
                       ),
                     ),
                   ),
@@ -857,6 +927,36 @@ class _VerificationItemCard extends StatelessWidget {
                                   color: AppColors.textMuted,
                                 ),
                               ),
+                            // KIND BADGE: BOX / UNIT / PRODUCT
+                            Container(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 6.w,
+                                vertical: 2.h,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isBox
+                                    ? const Color(0xFFF3E8FF)
+                                    : (isUnit
+                                        ? const Color(0xFFEFF6FF)
+                                        : const Color(0xFFF1F5F9)),
+                                borderRadius: BorderRadius.circular(6.r),
+                              ),
+                              child: Text(
+                                isBox
+                                    ? 'BOX'
+                                    : (isUnit ? 'UNIT' : 'PRODUCT'),
+                                style: TextStyle(
+                                  fontSize: 9.sp,
+                                  fontWeight: FontWeight.w700,
+                                  color: isBox
+                                      ? const Color(0xFF7C3AED)
+                                      : (isUnit
+                                          ? const Color(0xFF2563EB)
+                                          : const Color(0xFF475569)),
+                                ),
+                              ),
+                            ),
+                            // QUANTITY BADGE
                             Container(
                               padding: EdgeInsets.symmetric(
                                 horizontal: 6.w,
@@ -867,7 +967,11 @@ class _VerificationItemCard extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(6.r),
                               ),
                               child: Text(
-                                'Qty: ${verdict.totalQty}',
+                                isBox
+                                    ? '${verdict.totalQty} Box'
+                                    : (isUnit
+                                        ? '${verdict.totalQty} Unit'
+                                        : 'Qty: ${verdict.totalQty}'),
                                 style: TextStyle(
                                   fontSize: 10.sp,
                                   fontWeight: FontWeight.w600,

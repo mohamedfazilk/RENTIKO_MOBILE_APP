@@ -32,8 +32,9 @@ class _ScannedProductCardState extends State<ScannedProductCard> {
   @override
   void initState() {
     super.initState();
-    _txtCtrl =
-        TextEditingController(text: widget.item.quantity.value.toString());
+    _txtCtrl = TextEditingController(
+      text: widget.item.quantity.value.toString(),
+    );
   }
 
   @override
@@ -73,16 +74,24 @@ class _ScannedProductCardState extends State<ScannedProductCard> {
         ? Icons.sell_outlined
         : Icons.inventory_2_outlined;
 
-    final childCard = Container(
-      margin: EdgeInsets.only(bottom: 12.h),
-      padding: EdgeInsets.all(12.r),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(color: AppColors.divider),
-      ),
-      child: Row(
-        children: [
+    final childCard = Obx(() {
+      final hasErr = item.errorMessage.value != null;
+      return Container(
+        margin: EdgeInsets.only(bottom: 12.h),
+        padding: EdgeInsets.all(12.r),
+        decoration: BoxDecoration(
+          color: hasErr ? const Color(0xFFFFF5F5) : Colors.white,
+          borderRadius: BorderRadius.circular(16.r),
+          border: Border.all(
+            color: hasErr ? const Color(0xFFEF4444) : AppColors.divider,
+            width: hasErr ? 1.5 : 1,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
           // Image / Icon Container
           Container(
             width: 48.w,
@@ -148,8 +157,8 @@ class _ScannedProductCardState extends State<ScannedProductCard> {
                       child: AppText(
                         displayCode,
                         size: 11,
-                        color: AppColors.textCaption,
-                        family: context.fontRegular,
+                        color: AppColors.badgePopular,
+                        family: context.fontBold,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -201,10 +210,7 @@ class _ScannedProductCardState extends State<ScannedProductCard> {
           Obx(() {
             if (ctrl.isReadOnly.value) {
               return Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: 10.w,
-                  vertical: 6.h,
-                ),
+                padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.h),
                 decoration: BoxDecoration(
                   color: const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(8.r),
@@ -239,7 +245,19 @@ class _ScannedProductCardState extends State<ScannedProductCard> {
                         _buildActionBtn(
                           icon: Icons.remove,
                           color: AppColors.primary,
-                          onTap: () => ctrl.decrementQty(item),
+                          onTap: () async {
+                            if (item.quantity.value > 1) {
+                              ctrl.decrementQty(item);
+                            } else {
+                              final confirm = await _showDeleteConfirmDialog(
+                                context,
+                                item,
+                              );
+                              if (confirm == true) {
+                                ctrl.removeItem(item);
+                              }
+                            }
+                          },
                         ),
                         4.wBox,
                         SizedBox(
@@ -278,12 +296,12 @@ class _ScannedProductCardState extends State<ScannedProductCard> {
                                       item.product.maxAvailableStock;
                                   if (parsed > maxAvailable) {
                                     _txtCtrl.text = maxAvailable.toString();
-                                    _txtCtrl
-                                        .selection = TextSelection.fromPosition(
-                                      TextPosition(
-                                        offset: _txtCtrl.text.length,
-                                      ),
-                                    );
+                                    _txtCtrl.selection =
+                                        TextSelection.fromPosition(
+                                          TextPosition(
+                                            offset: _txtCtrl.text.length,
+                                          ),
+                                        );
                                     item.quantity.value = maxAvailable;
                                     if (!Get.isSnackbarOpen) {
                                       showToast(
@@ -335,7 +353,42 @@ class _ScannedProductCardState extends State<ScannedProductCard> {
           }),
         ],
       ),
-    );
+      if (hasErr) ...[
+        8.hBox,
+        Container(
+          width: double.infinity,
+          padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.h),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFEE2E2),
+            borderRadius: BorderRadius.circular(8.r),
+            border: Border.all(color: const Color(0xFFFECACA)),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.error_outline_rounded,
+                size: 14.w,
+                color: const Color(0xFFDC2626),
+              ),
+              6.wBox,
+              Expanded(
+                child: Text(
+                  item.errorMessage.value!,
+                  style: TextStyle(
+                    fontSize: 11.sp,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFFDC2626),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ],
+  ),
+);
+});
 
     return Obx(() {
       if (ctrl.isReadOnly.value) {
@@ -344,21 +397,309 @@ class _ScannedProductCardState extends State<ScannedProductCard> {
       return Dismissible(
         key: ValueKey(cardKey),
         direction: DismissDirection.endToStart,
+        confirmDismiss: (direction) async {
+          return await _showDeleteConfirmDialog(context, item);
+        },
         onDismissed: (_) => ctrl.removeItem(item),
         background: Container(
           margin: EdgeInsets.only(bottom: 12.h),
-          padding: EdgeInsets.only(right: 20.w),
+          padding: EdgeInsets.symmetric(horizontal: 20.w),
           alignment: Alignment.centerRight,
           decoration: BoxDecoration(
-            color: Colors.red.shade50,
+            color: const Color(0xFFFEE2E2),
             borderRadius: BorderRadius.circular(16.r),
-            border: Border.all(color: Colors.red.shade100),
+            border: Border.all(color: const Color(0xFFFECACA)),
           ),
-          child: Icon(Icons.delete_outline_rounded, color: Colors.red.shade400),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Icon(
+                Icons.delete_outline_rounded,
+                color: const Color(0xFFDC2626),
+                size: 22.w,
+              ),
+              6.wBox,
+              Text(
+                'Remove',
+                style: TextStyle(
+                  color: const Color(0xFFDC2626),
+                  fontSize: 13.sp,
+                  fontWeight: FontWeight.w700,
+                  fontFamily: context.fontBold,
+                ),
+              ),
+            ],
+          ),
         ),
         child: childCard,
       );
     });
+  }
+
+  Future<bool?> _showDeleteConfirmDialog(
+    BuildContext context,
+    ScannedItem item,
+  ) {
+    HapticFeedback.lightImpact();
+
+    final unitCodeStr = (item.kind == 'unit' && item.units.isNotEmpty)
+        ? item.units.first.unitCode
+        : '';
+    final displayCode = unitCodeStr.isNotEmpty
+        ? (item.product.productCode.isNotEmpty &&
+                  item.product.productCode != unitCodeStr
+              ? '$unitCodeStr  ${item.product.productCode}'
+              : unitCodeStr)
+        : item.product.productCode;
+
+    final isUnit = item.kind == 'unit' || item.kind == 'unit_product';
+    final fallbackIcon = isUnit
+        ? Icons.sell_outlined
+        : Icons.inventory_2_outlined;
+
+    return showDialog<bool>(
+      context: context,
+      barrierDismissible: true,
+      builder: (ctx) {
+        return Dialog(
+          backgroundColor: Colors.white,
+          elevation: 10,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20.r),
+          ),
+          insetPadding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 24.h),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(20.w, 24.h, 20.w, 20.h),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Top Warning Icon Avatar
+                Container(
+                  width: 58.w,
+                  height: 58.w,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0xFFFEE2E2),
+                    border: Border.all(
+                      color: const Color(0xFFFECACA),
+                      width: 1.5,
+                    ),
+                  ),
+                  child: Center(
+                    child: Icon(
+                      Icons.delete_outline_rounded,
+                      size: 28.w,
+                      color: const Color(0xFFDC2626),
+                    ),
+                  ),
+                ),
+                16.hBox,
+
+                // Title
+                Text(
+                  'Remove Product?',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 18.sp,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textH1,
+                    fontFamily: context.fontBold,
+                  ),
+                ),
+                8.hBox,
+
+                // Description
+                Text(
+                  'Are you sure you want to remove this item from the load-out list?',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 13.sp,
+                    color: AppColors.textMuted,
+                    height: 1.4,
+                    fontFamily: context.fontRegular,
+                  ),
+                ),
+                16.hBox,
+
+                // Product Preview Card
+                Container(
+                  width: double.infinity,
+                  padding: EdgeInsets.all(12.w),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(12.r),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 42.w,
+                        height: 42.w,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(8.r),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(8.r),
+                          child:
+                              (item.product.imageUrl != null &&
+                                  item.product.imageUrl!.trim().isNotEmpty)
+                              ? CachedNetworkImage(
+                                  imageUrl: item.product.imageUrl!.trim(),
+                                  fit: BoxFit.cover,
+                                  placeholder: (_, __) => Center(
+                                    child: SizedBox(
+                                      width: 14.w,
+                                      height: 14.w,
+                                      child: const CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: AppColors.primary,
+                                      ),
+                                    ),
+                                  ),
+                                  errorWidget: (_, __, ___) => Icon(
+                                    fallbackIcon,
+                                    size: 20.w,
+                                    color: AppColors.textCaption,
+                                  ),
+                                )
+                              : Icon(
+                                  fallbackIcon,
+                                  size: 20.w,
+                                  color: AppColors.textCaption,
+                                ),
+                        ),
+                      ),
+                      10.wBox,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              item.product.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13.sp,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textH1,
+                                fontFamily: context.fontBold,
+                              ),
+                            ),
+                            4.hBox,
+                            Row(
+                              children: [
+                                if (displayCode.isNotEmpty)
+                                  Flexible(
+                                    child: Text(
+                                      displayCode,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11.sp,
+                                        color: AppColors.textCaption,
+                                        fontFamily: context.fontRegular,
+                                      ),
+                                    ),
+                                  ),
+                                if (displayCode.isNotEmpty) 6.wBox,
+                                Container(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: 6.w,
+                                    vertical: 2.h,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(4.r),
+                                    border: Border.all(
+                                      color: const Color(0xFFCBD5E1),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    item.kind == 'box'
+                                        ? '${item.quantity.value} Box'
+                                        : (item.kind == 'unit'
+                                              ? '${item.quantity.value} Unit'
+                                              : 'Qty: ${item.quantity.value}'),
+                                    style: TextStyle(
+                                      fontSize: 10.sp,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textH2,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                20.hBox,
+
+                // Action Buttons (Responsive: Row with Expanded buttons)
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 44.h,
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.of(ctx).pop(false),
+                          style: OutlinedButton.styleFrom(
+                            side: const BorderSide(color: Color(0xFFCBD5E1)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10.r),
+                            ),
+                            padding: EdgeInsets.zero,
+                          ),
+                          child: Text(
+                            'Cancel',
+                            style: TextStyle(
+                              fontSize: 14.sp,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textMuted,
+                              fontFamily: context.fontSemiBold,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    12.wBox,
+                    Expanded(
+                      child: SizedBox(
+                        height: 44.h,
+                        child: ElevatedButton(
+                          onPressed: () => Navigator.of(ctx).pop(true),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFFDC2626),
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10.r),
+                            ),
+                            padding: EdgeInsets.zero,
+                          ),
+                          child: Text(
+                            'Remove',
+                            style: TextStyle(
+                              fontSize: 14.sp,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                              fontFamily: context.fontBold,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Widget _buildActionBtn({

@@ -54,15 +54,15 @@ class ItemVerdict {
   final RxBool showContents;
 
   ItemVerdict({required this.item, this.isIssue = false, this.issue})
-    : result = Rx<VerdictResult?>(isIssue ? null : VerdictResult.ok),
-      okQty = item.quantity.obs,
+    : result = Rx<VerdictResult?>(null),
+      okQty = 0.obs,
       damagedQty = 0.obs,
       damageDescription = ''.obs,
       missingQty = 0.obs,
       missingNotes = ''.obs,
       photoLocalPaths = <String>[].obs,
       uploadedPhotoIds = <String>[].obs,
-      isExpanded = isIssue.obs,
+      isExpanded = false.obs,
       showIssueDetails = false.obs,
       boxContentVerdicts = item.contents
           .map((c) => BoxContentVerdict(content: c))
@@ -113,7 +113,7 @@ class VerificationController extends GetxController {
       'all'.obs; // 'all', 'pending', 'ok', 'damaged', 'missing'
 
   List<ItemVerdict> get filteredVerdicts {
-    return verdicts.where((v) {
+    final list = verdicts.where((v) {
       if (searchQuery.value.trim().isNotEmpty) {
         final q = searchQuery.value.trim().toLowerCase();
         final nameMatch = v.item.name.toLowerCase().contains(q);
@@ -156,10 +156,30 @@ class VerificationController extends GetxController {
       }
       return true;
     }).toList();
+
+    // Sort: Scanned item at top, pending items next, verified items at bottom
+    list.sort((a, b) {
+      final aHighlighted = (highlightedItemId.value.isNotEmpty &&
+              highlightedItemId.value == a.sanitizedId)
+          ? 0
+          : 1;
+      final bHighlighted = (highlightedItemId.value.isNotEmpty &&
+              highlightedItemId.value == b.sanitizedId)
+          ? 0
+          : 1;
+      if (aHighlighted != bHighlighted) {
+        return aHighlighted.compareTo(bHighlighted);
+      }
+      final aPending = a.result.value == null ? 0 : 1;
+      final bPending = b.result.value == null ? 0 : 1;
+      return aPending.compareTo(bPending);
+    });
+
+    return list;
   }
 
   List<ItemVerdict> get filteredIssueVerdicts {
-    return issueVerdicts.where((v) {
+    final list = issueVerdicts.where((v) {
       if (searchQuery.value.trim().isNotEmpty) {
         final q = searchQuery.value.trim().toLowerCase();
         final nameMatch = v.item.name.toLowerCase().contains(q);
@@ -181,6 +201,25 @@ class VerificationController extends GetxController {
       }
       return true;
     }).toList();
+
+    list.sort((a, b) {
+      final aHighlighted = (highlightedItemId.value.isNotEmpty &&
+              highlightedItemId.value == a.sanitizedId)
+          ? 0
+          : 1;
+      final bHighlighted = (highlightedItemId.value.isNotEmpty &&
+              highlightedItemId.value == b.sanitizedId)
+          ? 0
+          : 1;
+      if (aHighlighted != bHighlighted) {
+        return aHighlighted.compareTo(bHighlighted);
+      }
+      final aPending = a.result.value == null ? 0 : 1;
+      final bPending = b.result.value == null ? 0 : 1;
+      return aPending.compareTo(bPending);
+    });
+
+    return list;
   }
 
   ItemVerdict? findItemByCode(String code) {
@@ -500,24 +539,48 @@ class VerificationController extends GetxController {
   }
 
   // ── Set Verdict ──────────────────────────────────────────────────────────
-  void setVerdict(int index, VerdictResult result, {bool isIssue = false}) {
-    final v = isIssue ? issueVerdicts[index] : verdicts[index];
-    v.result.value = result;
+  void setVerdict(dynamic target, VerdictResult result, {bool isIssue = false}) {
+    ItemVerdict? v;
+    if (target is ItemVerdict) {
+      v = target;
+    } else if (target is int) {
+      final list = isIssue ? issueVerdicts : verdicts;
+      if (target >= 0 && target < list.length) {
+        v = list[target];
+      }
+    }
+    if (v == null) return;
 
-    if (result == VerdictResult.ok) {
+    if (v.result.value == result) {
+      // Toggle off / back to pending
+      v.result.value = null;
+      v.okQty.value = 0;
       v.damagedQty.value = 0;
-      v.damageDescription.value = '';
       v.missingQty.value = 0;
+      v.damageDescription.value = '';
       v.missingNotes.value = '';
-      v.isExpanded.value = isIssue;
+      v.isExpanded.value = false;
     } else {
-      v.isExpanded.value = true;
-      if (result == VerdictResult.damaged) {
-        v.damagedQty.value = v.totalQty;
-        v.missingQty.value = 0;
-      } else if (result == VerdictResult.missing) {
-        v.missingQty.value = v.totalQty;
+      v.result.value = result;
+
+      if (result == VerdictResult.ok) {
+        v.okQty.value = v.totalQty;
         v.damagedQty.value = 0;
+        v.damageDescription.value = '';
+        v.missingQty.value = 0;
+        v.missingNotes.value = '';
+        v.isExpanded.value = isIssue;
+      } else {
+        v.isExpanded.value = true;
+        if (result == VerdictResult.damaged) {
+          v.damagedQty.value = v.totalQty;
+          v.okQty.value = 0;
+          v.missingQty.value = 0;
+        } else if (result == VerdictResult.missing) {
+          v.missingQty.value = v.totalQty;
+          v.okQty.value = 0;
+          v.damagedQty.value = 0;
+        }
       }
     }
     verdicts.refresh();
@@ -580,6 +643,33 @@ class VerificationController extends GetxController {
       issueVerdicts
           .where((v) => v.result.value == VerdictResult.missing)
           .length;
+  int get pendingCount =>
+      verdicts.where((v) => v.result.value == null).length +
+      issueVerdicts.where((v) => v.result.value == null).length;
+  int get totalItemCount => verdicts.length + issueVerdicts.length;
+  bool get isAllVerified => pendingCount == 0 && totalItemCount > 0;
+
+  int get totalPiecesCount {
+    int total = 0;
+    for (final v in verdicts) {
+      final item = v.item;
+      if (item.kind == 'box') {
+        int contentsCount = 0;
+        for (final c in item.contents) {
+          contentsCount += c.quantity > 0 ? c.quantity : 1;
+        }
+        total += (item.quantity > 0 ? item.quantity : 1) + contentsCount;
+      } else if (item.kind == 'unit' || item.kind == 'unit_product') {
+        total += item.units.isNotEmpty ? item.units.length : item.quantity;
+      } else {
+        total += item.quantity;
+      }
+    }
+    for (final v in issueVerdicts) {
+      total += v.item.quantity > 0 ? v.item.quantity : 1;
+    }
+    return total;
+  }
 
   // ── Helper to build lines payload matching OpenAPI return-verification spec ──
   List<Map<String, dynamic>> _buildVerdictsLinesPayload() {
@@ -815,6 +905,15 @@ class VerificationController extends GetxController {
 
     final allVerdicts = [...issueVerdicts, ...verdicts];
 
+    final pendingItems = allVerdicts.where((v) => v.result.value == null).toList();
+    if (pendingItems.isNotEmpty) {
+      showToast(
+        'Please verify all items before submitting (${pendingItems.length} pending).',
+        isError: true,
+      );
+      return;
+    }
+
     // Validate damage description for damaged items
     for (final v in allVerdicts) {
       if (v.result.value == VerdictResult.damaged) {
@@ -831,7 +930,7 @@ class VerificationController extends GetxController {
     final linesPayload = _buildVerdictsLinesPayload();
     if (linesPayload.isEmpty) {
       showToast(
-        'Please select a verdict for at least one item before submitting.',
+        'Please select a verdict for all items before submitting.',
         isError: true,
       );
       return;
@@ -898,6 +997,15 @@ class VerificationController extends GetxController {
 
     final allVerdicts = [...issueVerdicts, ...verdicts];
 
+    final pendingItems = allVerdicts.where((v) => v.result.value == null).toList();
+    if (pendingItems.isNotEmpty) {
+      showToast(
+        'Please verify all items before submitting (${pendingItems.length} pending).',
+        isError: true,
+      );
+      return;
+    }
+
     // Validate damage description for damaged items
     for (final v in allVerdicts) {
       if (v.result.value == VerdictResult.damaged) {
@@ -914,7 +1022,7 @@ class VerificationController extends GetxController {
     final linesPayload = _buildVerdictsLinesPayload();
     if (linesPayload.isEmpty) {
       showToast(
-        'Please select a verdict for at least one item before submitting.',
+        'Please select a verdict for all items before submitting.',
         isError: true,
       );
       return;

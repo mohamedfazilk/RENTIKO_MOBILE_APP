@@ -20,28 +20,34 @@ class NewRentalPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final ctrl = Get.put(NewRentalController());
 
-    return Scaffold(
-      backgroundColor: AppColors.surface,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new_rounded, size: 20.w),
-          color: AppColors.textH1,
-          onPressed: () => Get.back(),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
+        await _handleBack(context, ctrl);
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.surface,
+        appBar: AppBar(
+          backgroundColor: Colors.white,
+          elevation: 0,
+          leading: IconButton(
+            icon: Icon(Icons.arrow_back_ios_new_rounded, size: 20.w),
+            color: AppColors.textH1,
+            onPressed: () => _handleBack(context, ctrl),
+          ),
+          title: AppText(
+            'Rental Load-Out',
+            size: 18,
+            color: AppColors.textH1,
+            weight: FontWeight.w700,
+            family: context.fontBold,
+          ),
+          bottom: const PreferredSize(
+            preferredSize: Size.fromHeight(1),
+            child: Divider(height: 1, color: AppColors.divider),
+          ),
         ),
-        title: AppText(
-          'Rental Load-Out',
-          size: 18,
-          color: AppColors.textH1,
-          weight: FontWeight.w700,
-          family: context.fontBold,
-        ),
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1, color: AppColors.divider),
-        ),
-      ),
       body: SafeArea(
         child: Obx(() {
           final isSubmitting = ctrl.isSubmitting.value;
@@ -175,6 +181,9 @@ class NewRentalPage extends StatelessWidget {
                                   ? _buildScanMoreBtn(context, ctrl)
                                   : const SizedBox(),
                             ),
+
+                            // Error Summary Banner (matching Web Console)
+                            _buildErrorBanner(context, ctrl),
                             24.hBox,
                           ],
                         ),
@@ -379,7 +388,386 @@ class NewRentalPage extends StatelessWidget {
           );
         }),
       ),
+    ),
     );
+  }
+
+  Future<void> _handleBack(
+    BuildContext context,
+    NewRentalController ctrl,
+  ) async {
+    if (ctrl.isSubmitting.value) return;
+
+    if (!ctrl.hasUnsavedChanges) {
+      if (context.mounted) {
+        Navigator.of(context).pop();
+      }
+      return;
+    }
+
+    final shouldLeave = await _showDiscardConfirmDialog(context, ctrl);
+    if (shouldLeave == true && context.mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  Future<bool?> _showDiscardConfirmDialog(
+    BuildContext context,
+    NewRentalController ctrl,
+  ) {
+    HapticFeedback.lightImpact();
+
+    final isEdit = ctrl.isEditMode.value;
+    final siteName = ctrl.selectedSite.value?.name ?? '';
+    final totalCount = ctrl.scannedItems.length;
+    final newCount = ctrl.uncommittedNewItemsCount;
+
+    final String titleText;
+    final String descriptionText;
+    final String summaryBadgeText;
+
+    if (isEdit) {
+      titleText = 'Discard Changes?';
+      if (ctrl.hasNewItems) {
+        descriptionText = newCount == 1
+            ? 'You have added 1 new product to this rental without updating. If you leave now, this addition will be discarded.'
+            : 'You have added $newCount new products to this rental without updating. If you leave now, these additions will be discarded.';
+        summaryBadgeText =
+            '$newCount newly added product${newCount == 1 ? '' : 's'}';
+      } else {
+        descriptionText =
+            'You have modified items in this rental without updating. If you leave now, your changes will be discarded.';
+        summaryBadgeText = 'Unsaved rental modifications';
+      }
+    } else {
+      titleText = 'Discard Load-Out?';
+      descriptionText = totalCount == 1
+          ? 'You have 1 scanned product that has not been committed yet. Leaving now will discard your load-out data.'
+          : 'You have $totalCount scanned products that have not been committed yet. Leaving now will discard your load-out data.';
+      summaryBadgeText =
+          '$totalCount uncommitted product${totalCount == 1 ? '' : 's'}';
+    }
+
+    return showDialog<bool>(
+      context: context,
+      barrierDismissible: true,
+      builder: (ctx) {
+        return Dialog(
+          backgroundColor: Colors.white,
+          elevation: 10,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20.r),
+          ),
+          insetPadding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 24.h),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(20.w, 24.h, 20.w, 20.h),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Top Warning Avatar
+                Container(
+                  width: 58.w,
+                  height: 58.w,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0xFFFEF3C7),
+                    border: Border.all(
+                      color: const Color(0xFFFDE68A),
+                      width: 1.5,
+                    ),
+                  ),
+                  child: Center(
+                    child: Icon(
+                      Icons.warning_amber_rounded,
+                      size: 32.w,
+                      color: const Color(0xFFD97706),
+                    ),
+                  ),
+                ),
+                16.hBox,
+
+                // Title
+                Text(
+                  titleText,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 18.sp,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textH1,
+                    fontFamily: context.fontBold,
+                  ),
+                ),
+                8.hBox,
+
+                // Description
+                Text(
+                  descriptionText,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 13.sp,
+                    color: AppColors.textMuted,
+                    height: 1.4,
+                    fontFamily: context.fontRegular,
+                  ),
+                ),
+                16.hBox,
+
+                // Info Summary Card
+                Container(
+                  width: double.infinity,
+                  padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(12.r),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: EdgeInsets.all(8.r),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(8.r),
+                        ),
+                        child: Icon(
+                          Icons.inventory_2_outlined,
+                          size: 18.w,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      10.wBox,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              siteName.isNotEmpty ? siteName : 'Selected Site',
+                              style: TextStyle(
+                                fontSize: 13.sp,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textH1,
+                                fontFamily: context.fontBold,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            2.hBox,
+                            Text(
+                              summaryBadgeText,
+                              style: TextStyle(
+                                fontSize: 11.sp,
+                                color: AppColors.textMuted,
+                                fontFamily: context.fontRegular,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                20.hBox,
+
+                // Action Buttons (Responsive: Row with Expanded buttons)
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 44.h,
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.of(ctx).pop(false),
+                          style: OutlinedButton.styleFrom(
+                            side: const BorderSide(color: Color(0xFFCBD5E1)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10.r),
+                            ),
+                            padding: EdgeInsets.zero,
+                          ),
+                          child: Text(
+                            'No, Stay',
+                            style: TextStyle(
+                              fontSize: 14.sp,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textMuted,
+                              fontFamily: context.fontSemiBold,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    12.wBox,
+                    Expanded(
+                      child: SizedBox(
+                        height: 44.h,
+                        child: ElevatedButton(
+                          onPressed: () => Navigator.of(ctx).pop(true),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFFDC2626),
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10.r),
+                            ),
+                            padding: EdgeInsets.zero,
+                          ),
+                          child: Text(
+                            'Yes, Discard',
+                            style: TextStyle(
+                              fontSize: 14.sp,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                              fontFamily: context.fontBold,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  // ── Error Summary Banner (Mirroring Web Console) ───────────────────────────
+  Widget _buildErrorBanner(BuildContext context, NewRentalController ctrl) {
+    return Obx(() {
+      if (ctrl.bannerErrors.isEmpty &&
+          ctrl.submissionErrorMessage.value == null) {
+        return const SizedBox.shrink();
+      }
+
+      final topMsg =
+          ctrl.submissionErrorMessage.value ??
+          'No items were loaded. Review the errors below and try again.';
+
+      return Container(
+        margin: EdgeInsets.only(top: 14.h),
+        padding: EdgeInsets.all(12.w),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFEF2F2),
+          borderRadius: BorderRadius.circular(14.r),
+          border: Border.all(color: const Color(0xFFFCA5A5)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: EdgeInsets.all(4.r),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFFEE2E2),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.error_outline_rounded,
+                    size: 16.w,
+                    color: const Color(0xFFDC2626),
+                  ),
+                ),
+                8.wBox,
+                Expanded(
+                  child: Text(
+                    topMsg,
+                    style: TextStyle(
+                      fontSize: 12.sp,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFFB91C1C),
+                      fontFamily: context.fontBold,
+                    ),
+                  ),
+                ),
+                InkWell(
+                  onTap: () => ctrl.clearErrors(),
+                  borderRadius: BorderRadius.circular(12.r),
+                  child: Padding(
+                    padding: EdgeInsets.all(2.w),
+                    child: Icon(
+                      Icons.close_rounded,
+                      size: 16.w,
+                      color: const Color(0xFF991B1B),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (ctrl.bannerErrors.isNotEmpty) ...[
+              8.hBox,
+              ...ctrl.bannerErrors.map((err) {
+                final lineId = err['lineId'] ?? '';
+                final msg = err['message'] ?? '';
+                final tag = err['tag'] ?? '';
+
+                return Container(
+                  margin: EdgeInsets.only(top: 6.h),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 10.w,
+                    vertical: 8.h,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(10.r),
+                    border: Border.all(color: const Color(0xFFFECACA)),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '•',
+                        style: TextStyle(
+                          fontSize: 14.sp,
+                          fontWeight: FontWeight.w900,
+                          color: const Color(0xFFDC2626),
+                        ),
+                      ),
+                      8.wBox,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (lineId.isNotEmpty)
+                              Text(
+                                lineId,
+                                style: TextStyle(
+                                  fontSize: 10.sp,
+                                  fontFamily: context.fontRegular,
+                                  color: const Color(0xFFEF4444),
+                                ),
+                              ),
+                            Text(
+                              msg,
+                              style: TextStyle(
+                                fontSize: 12.sp,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF991B1B),
+                                fontFamily: context.fontSemiBold,
+                              ),
+                            ),
+                            if (tag.isNotEmpty)
+                              Text(
+                                tag,
+                                style: TextStyle(
+                                  fontSize: 10.sp,
+                                  fontFamily: context.fontRegular,
+                                  color: const Color(0xFFDC2626),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+            ],
+          ],
+        ),
+      );
+    });
   }
 
   // ── Display Only Site & Customer Details Card ─────────────────────────────
@@ -818,62 +1206,150 @@ class NewRentalPage extends StatelessWidget {
   // ── QR/Barcode Scanner Bottom Sheet ────────────────────────────────────────
   void _openScanner(BuildContext context, NewRentalController ctrl) {
     bool isHandled = false;
+    final MobileScannerController cameraController = MobileScannerController();
     Get.bottomSheet(
       Container(
-        height: 450.h,
+        height: MediaQuery.of(context).size.height * 0.65,
         decoration: BoxDecoration(
           color: Colors.black,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
         ),
         child: Column(
           children: [
-            Padding(
+            Container(
               padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
+              color: Colors.black.withValues(alpha: 0.85),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Scan Product / Unit Code',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontFamily: context.fontBold,
-                      fontSize: 16.sp,
-                    ),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.qr_code_scanner_rounded,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                      8.wBox,
+                      Text(
+                        'Scan Product / Unit Code',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontFamily: context.fontBold,
+                          fontSize: 16.sp,
+                        ),
+                      ),
+                    ],
                   ),
-                  IconButton(
-                    onPressed: () {
-                      if (Get.isBottomSheetOpen == true) {
-                        Get.back();
-                      }
-                    },
-                    icon: const Icon(Icons.close_rounded, color: Colors.white),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ValueListenableBuilder<MobileScannerState>(
+                        valueListenable: cameraController,
+                        builder: (context, state, child) {
+                          final isTorchOn = state.torchState == TorchState.on;
+                          return Container(
+                            margin: EdgeInsets.only(right: 6.w),
+                            decoration: BoxDecoration(
+                              color: isTorchOn
+                                  ? const Color(0xFFFBBF24).withValues(alpha: 0.25)
+                                  : Colors.white.withValues(alpha: 0.12),
+                              shape: BoxShape.circle,
+                            ),
+                            child: IconButton(
+                              tooltip: isTorchOn ? 'Turn Flashlight Off' : 'Turn Flashlight On',
+                              onPressed: () => cameraController.toggleTorch(),
+                              icon: Icon(
+                                isTorchOn
+                                    ? Icons.flash_on_rounded
+                                    : Icons.flash_off_rounded,
+                                color: isTorchOn
+                                    ? const Color(0xFFFBBF24)
+                                    : Colors.white,
+                                size: 20.w,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                      IconButton(
+                        onPressed: () {
+                          if (Get.isBottomSheetOpen == true) {
+                            Get.back();
+                          }
+                        },
+                        icon: const Icon(Icons.close_rounded, color: Colors.white),
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
             Expanded(
-              child: MobileScanner(
-                onDetect: (capture) {
-                  if (isHandled) return;
-                  final barcodes = capture.barcodes;
-                  if (barcodes.isNotEmpty && barcodes.first.rawValue != null) {
-                    final code = barcodes.first.rawValue!;
-                    if (code.trim().isNotEmpty) {
-                      isHandled = true;
-                      if (Get.isBottomSheetOpen == true) {
-                        Get.back();
+              child: Stack(
+                children: [
+                  MobileScanner(
+                    controller: cameraController,
+                    onDetect: (capture) {
+                      if (isHandled) return;
+                      final barcodes = capture.barcodes;
+                      if (barcodes.isNotEmpty && barcodes.first.rawValue != null) {
+                        final code = barcodes.first.rawValue!;
+                        if (code.trim().isNotEmpty) {
+                          isHandled = true;
+                          if (Get.isBottomSheetOpen == true) {
+                            Get.back();
+                          }
+                          ctrl.handleScan(code);
+                        }
                       }
-                      ctrl.handleScan(code);
-                    }
-                  }
-                },
+                    },
+                  ),
+                  // Reticle frame
+                  Center(
+                    child: Container(
+                      width: 230.w,
+                      height: 230.w,
+                      decoration: BoxDecoration(
+                        border: Border.all(color: AppColors.primary, width: 2.5),
+                        borderRadius: BorderRadius.circular(16.r),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: 20.h,
+                    left: 0,
+                    right: 0,
+                    child: Center(
+                      child: Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 16.w,
+                          vertical: 8.h,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.7),
+                          borderRadius: BorderRadius.circular(20.r),
+                        ),
+                        child: Text(
+                          'Align barcode / QR within frame',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 12.sp,
+                            fontFamily: context.fontMedium,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
         ),
       ),
       isScrollControlled: true,
-    );
+    ).then((_) {
+      cameraController.dispose();
+    });
   }
 
   // ── Manual Code Entry Bottom Sheet ─────────────────────────────────────────
