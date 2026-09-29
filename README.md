@@ -32,6 +32,8 @@ flutter build apk --release --flavor staging -t lib/main_staging.dart
 #### Build Release APK (Split per ABI - Smaller size):
 ```bash
 flutter build apk --release --flavor staging -t lib/main_staging.dart --split-per-abi
+
+app-arm64-v8a-staging-release.apk
 ```
 
 #### Build Release App Bundle (AAB):
