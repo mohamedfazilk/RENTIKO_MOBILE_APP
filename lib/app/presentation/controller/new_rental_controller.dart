@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import '../../../../core/dialog/app_snackbar.dart';
 import '../../../../shared/utils/fan.dart';
 import '../../data/models/product_model.dart';
+import '../../data/models/rental_workspace_model.dart';
 import '../../data/models/scan_result_model.dart';
 import '../../data/models/site_model.dart';
 import '../../data/services/api.dart';
@@ -24,6 +25,8 @@ class ScannedItem {
   String? clientLineId;
   final Rx<String?> errorMessage = Rx<String?>(null);
   final Rx<String?> errorCode = Rx<String?>(null);
+  final List<RentalBoxContent> contents;
+  final RxBool showContents = false.obs;
 
   ScannedItem({
     String? uniqueId,
@@ -33,9 +36,11 @@ class ScannedItem {
     this.kind = 'product',
     this.isFromExistingWorkspace = false,
     int? originalQuantity,
+    List<RentalBoxContent>? contents,
   }) : uniqueId = uniqueId ?? const Uuid().v4(),
        quantity = initialQuantity.obs,
        units = (initialUnits ?? []).obs,
+       contents = contents ?? const [],
        originalQuantity =
            originalQuantity ?? (isFromExistingWorkspace ? initialQuantity : 0);
 
@@ -100,6 +105,25 @@ class NewRentalController extends GetxController {
       return scannedItems.length;
     }
     return scannedItems.where((item) => !item.isFromExistingWorkspace).length;
+  }
+
+  /// Calculates total physical pieces (mirroring Site Verification and Rentals list)
+  int get totalPiecesCount {
+    int total = 0;
+    for (final item in scannedItems) {
+      if (item.kind == 'box') {
+        int contentsCount = 0;
+        for (final c in item.contents) {
+          contentsCount += c.quantity > 0 ? c.quantity : 1;
+        }
+        total += (item.quantity.value > 0 ? item.quantity.value : 1) + contentsCount;
+      } else if (item.kind == 'unit' || item.kind == 'unit_product') {
+        total += item.units.isNotEmpty ? item.units.length : item.quantity.value;
+      } else {
+        total += item.quantity.value;
+      }
+    }
+    return total;
   }
 
   // ── Error State (Mirroring Web Workflow Console) ───────────────────────────
@@ -340,6 +364,32 @@ class NewRentalController extends GetxController {
                   ? unitsList.length
                   : qty;
 
+              final contentsList = <RentalBoxContent>[];
+              if (map['contents'] is List) {
+                for (var c in map['contents']) {
+                  if (c is Map) {
+                    contentsList.add(RentalBoxContent.fromJson(Map<String, dynamic>.from(c)));
+                  }
+                }
+              }
+              if (contentsList.isEmpty && map['boxes'] is List && (map['boxes'] as List).isNotEmpty) {
+                final firstBox = (map['boxes'] as List).first;
+                if (firstBox is Map && firstBox['contents'] is List) {
+                  for (var c in firstBox['contents']) {
+                    if (c is Map) {
+                      contentsList.add(RentalBoxContent.fromJson(Map<String, dynamic>.from(c)));
+                    }
+                  }
+                }
+              }
+              if (contentsList.isEmpty && map['box'] is Map && (map['box'] as Map)['contents'] is List) {
+                for (var c in (map['box'] as Map)['contents']) {
+                  if (c is Map) {
+                    contentsList.add(RentalBoxContent.fromJson(Map<String, dynamic>.from(c)));
+                  }
+                }
+              }
+
               if (normalizedKind == 'unit' && unitsList.isNotEmpty) {
                 for (var u in unitsList) {
                   scannedItems.add(
@@ -362,6 +412,7 @@ class NewRentalController extends GetxController {
                     kind: normalizedKind,
                     isFromExistingWorkspace: true,
                     originalQuantity: effectiveQty,
+                    contents: contentsList,
                   ),
                 );
               }
@@ -401,6 +452,7 @@ class NewRentalController extends GetxController {
             unit: result.unit,
             scanKind: result.kind,
             isBoxScan: result.isBox,
+            contents: result.contents,
           );
         } else {
           showToast('This code is not a valid product or unit.', isError: true);
@@ -417,6 +469,7 @@ class NewRentalController extends GetxController {
     ProductUnitModel? unit,
     String? scanKind,
     bool isBoxScan = false,
+    List<RentalBoxContent>? contents,
   }) {
     final isBox =
         isBoxScan ||
@@ -448,6 +501,7 @@ class NewRentalController extends GetxController {
           initialQuantity: 1,
           initialUnits: unit != null ? [unit] : [],
           kind: 'box',
+          contents: contents ?? const [],
         ),
       );
       vibrateFnSound();

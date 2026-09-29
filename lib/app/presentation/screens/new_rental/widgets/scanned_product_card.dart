@@ -353,6 +353,92 @@ class _ScannedProductCardState extends State<ScannedProductCard> {
           }),
         ],
       ),
+      if (item.contents.isNotEmpty) ...[
+        8.hBox,
+        const Divider(height: 1, color: Color(0xFFF1F5F9)),
+        InkWell(
+          onTap: () => item.showContents.toggle(),
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: 8.h),
+            child: Row(
+              children: [
+                Obx(
+                  () => Icon(
+                    item.showContents.value
+                        ? Icons.keyboard_arrow_down_rounded
+                        : Icons.keyboard_arrow_right_rounded,
+                    size: 18.sp,
+                    color: const Color(0xFF2563EB),
+                  ),
+                ),
+                4.wBox,
+                Text(
+                  'Contents (${item.contents.length})',
+                  style: TextStyle(
+                    fontSize: 12.sp,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF2563EB),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Obx(() {
+          if (!item.showContents.value) return const SizedBox.shrink();
+          return Container(
+            padding: EdgeInsets.only(bottom: 6.h),
+            child: Column(
+              children: item.contents.map((c) {
+                return Padding(
+                  padding: EdgeInsets.symmetric(vertical: 4.h),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 6.w,
+                        height: 6.w,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFF94A3B8),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      8.wBox,
+                      Expanded(
+                        child: Text(
+                          c.name,
+                          style: TextStyle(
+                            fontSize: 11.sp,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textH2,
+                          ),
+                        ),
+                      ),
+                      if (c.code.isNotEmpty) ...[
+                        Text(
+                          c.code,
+                          style: TextStyle(
+                            fontSize: 10.sp,
+                            color: AppColors.textCaption,
+                          ),
+                        ),
+                        8.wBox,
+                      ],
+                      Text(
+                        'Qty: ${c.quantity}',
+                        style: TextStyle(
+                          fontSize: 11.sp,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+          );
+        }),
+      ],
       if (hasErr) ...[
         8.hBox,
         Container(

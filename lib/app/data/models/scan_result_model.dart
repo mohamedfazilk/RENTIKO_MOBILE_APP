@@ -1,14 +1,17 @@
 import 'product_model.dart';
+import 'rental_workspace_model.dart';
 
 class ScanResultModel {
   final String kind;
   final ProductModel? product;
   final ProductUnitModel? unit;
+  final List<RentalBoxContent> contents;
 
   ScanResultModel({
     required this.kind,
     this.product,
     this.unit,
+    this.contents = const [],
   });
 
   factory ScanResultModel.fromJson(Map<String, dynamic> json) {
@@ -53,10 +56,27 @@ class ScanResultModel {
           Map<String, dynamic>.from(dataMap['unit']));
     }
 
+    final contentsList = <RentalBoxContent>[];
+    dynamic rawContents = dataMap['contents'];
+    if (rawContents == null && dataMap['box'] is Map) {
+      rawContents = dataMap['box']['contents'];
+    }
+    if (rawContents == null && dataMap['boxUnit'] is Map) {
+      rawContents = dataMap['boxUnit']['contents'];
+    }
+    if (rawContents is List) {
+      for (var c in rawContents) {
+        if (c is Map) {
+          contentsList.add(RentalBoxContent.fromJson(Map<String, dynamic>.from(c)));
+        }
+      }
+    }
+
     return ScanResultModel(
       kind: kindStr,
       product: parsedProduct,
       unit: parsedUnit,
+      contents: contentsList,
     );
   }
 
