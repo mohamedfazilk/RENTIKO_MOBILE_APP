@@ -13,6 +13,7 @@ import 'package:rentiko/core/theme/colors.dart';
 import 'package:rentiko/shared/widgets/app_text.dart';
 import 'package:rentiko/shared/widgets/rental_workflow_stepper.dart';
 import '../../controller/verification_controller.dart';
+import 'widgets/verification_discard_dialog.dart';
 import 'widgets/verification_scan_search_bar.dart';
 
 class SiteVerificationPage extends StatelessWidget {
@@ -22,16 +23,30 @@ class SiteVerificationPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final ctrl = Get.put(VerificationController());
 
-    return Scaffold(
-      backgroundColor: AppColors.surface,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new_rounded, size: 20.w),
-          color: AppColors.textH1,
-          onPressed: () => Get.back(),
-        ),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
+        await handleVerificationBack(
+          context: context,
+          ctrl: ctrl,
+          isWarehouse: false,
+        );
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.surface,
+        appBar: AppBar(
+          backgroundColor: Colors.white,
+          elevation: 0,
+          leading: IconButton(
+            icon: Icon(Icons.arrow_back_ios_new_rounded, size: 20.w),
+            color: AppColors.textH1,
+            onPressed: () => handleVerificationBack(
+              context: context,
+              ctrl: ctrl,
+              isWarehouse: false,
+            ),
+          ),
         title: AppText(
           'Site Verification',
           size: 18,
@@ -368,8 +383,9 @@ class SiteVerificationPage extends StatelessWidget {
           ],
         );
       }),
-    );
-  }
+    ),
+  );
+}
 
   // ── Site Header Card ───────────────────────────────────────────────────────
   Widget _buildSiteHeaderCard(

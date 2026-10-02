@@ -25,6 +25,7 @@ class ScannedItem {
   String? clientLineId;
   final Rx<String?> errorMessage = Rx<String?>(null);
   final Rx<String?> errorCode = Rx<String?>(null);
+  final Rx<String?> errorSiteName = Rx<String?>(null);
   final List<RentalBoxContent> contents;
   final RxBool showContents = false.obs;
 
@@ -116,9 +117,12 @@ class NewRentalController extends GetxController {
         for (final c in item.contents) {
           contentsCount += c.quantity > 0 ? c.quantity : 1;
         }
-        total += (item.quantity.value > 0 ? item.quantity.value : 1) + contentsCount;
+        total +=
+            (item.quantity.value > 0 ? item.quantity.value : 1) + contentsCount;
       } else if (item.kind == 'unit' || item.kind == 'unit_product') {
-        total += item.units.isNotEmpty ? item.units.length : item.quantity.value;
+        total += item.units.isNotEmpty
+            ? item.units.length
+            : item.quantity.value;
       } else {
         total += item.quantity.value;
       }
@@ -138,6 +142,7 @@ class NewRentalController extends GetxController {
     for (var item in scannedItems) {
       item.errorMessage.value = null;
       item.errorCode.value = null;
+      item.errorSiteName.value = null;
     }
   }
 
@@ -368,24 +373,34 @@ class NewRentalController extends GetxController {
               if (map['contents'] is List) {
                 for (var c in map['contents']) {
                   if (c is Map) {
-                    contentsList.add(RentalBoxContent.fromJson(Map<String, dynamic>.from(c)));
+                    contentsList.add(
+                      RentalBoxContent.fromJson(Map<String, dynamic>.from(c)),
+                    );
                   }
                 }
               }
-              if (contentsList.isEmpty && map['boxes'] is List && (map['boxes'] as List).isNotEmpty) {
+              if (contentsList.isEmpty &&
+                  map['boxes'] is List &&
+                  (map['boxes'] as List).isNotEmpty) {
                 final firstBox = (map['boxes'] as List).first;
                 if (firstBox is Map && firstBox['contents'] is List) {
                   for (var c in firstBox['contents']) {
                     if (c is Map) {
-                      contentsList.add(RentalBoxContent.fromJson(Map<String, dynamic>.from(c)));
+                      contentsList.add(
+                        RentalBoxContent.fromJson(Map<String, dynamic>.from(c)),
+                      );
                     }
                   }
                 }
               }
-              if (contentsList.isEmpty && map['box'] is Map && (map['box'] as Map)['contents'] is List) {
+              if (contentsList.isEmpty &&
+                  map['box'] is Map &&
+                  (map['box'] as Map)['contents'] is List) {
                 for (var c in (map['box'] as Map)['contents']) {
                   if (c is Map) {
-                    contentsList.add(RentalBoxContent.fromJson(Map<String, dynamic>.from(c)));
+                    contentsList.add(
+                      RentalBoxContent.fromJson(Map<String, dynamic>.from(c)),
+                    );
                   }
                 }
               }
@@ -576,9 +591,12 @@ class NewRentalController extends GetxController {
   }
 
   void _clearItemError(ScannedItem item) {
-    if (item.errorMessage.value != null || item.errorCode.value != null) {
+    if (item.errorMessage.value != null ||
+        item.errorCode.value != null ||
+        item.errorSiteName.value != null) {
       item.errorMessage.value = null;
       item.errorCode.value = null;
+      item.errorSiteName.value = null;
     }
     if (item.clientLineId != null) {
       lineErrors.remove(item.clientLineId);
@@ -923,6 +941,52 @@ class NewRentalController extends GetxController {
                 errMap['_tag']?.toString() ?? errMap['code']?.toString() ?? '';
             final reason = errMap['reason']?.toString() ?? '';
 
+            // Extract site name:
+            // 1. Primary: from error.site in response payload
+            String? siteName;
+            try {
+              if (errMap['site'] is Map) {
+                final siteMap = Map<String, dynamic>.from(errMap['site']);
+                final name =
+                    siteMap['name'] ?? siteMap['siteName'] ?? siteMap['title'];
+                if (name != null && name.toString().trim().isNotEmpty) {
+                  siteName = name.toString().trim();
+                }
+              } else if (errMap['site'] is String &&
+                  errMap['site'].toString().trim().isNotEmpty) {
+                siteName = errMap['site'].toString().trim();
+              } else if (errMap['siteName'] != null &&
+                  errMap['siteName'].toString().trim().isNotEmpty) {
+                siteName = errMap['siteName'].toString().trim();
+              }
+            } catch (_) {}
+
+            // 2. Fallback edge case: parse from error message ("assigned to <Site Name>")
+            if (siteName == null || siteName.isEmpty) {
+              try {
+                final match = RegExp(
+                  r'assigned to\s+([^.]+?)(?:\.|\s+Open\s+that|\s*$)',
+                  caseSensitive: false,
+                ).firstMatch(msg);
+                if (match != null) {
+                  var extracted = match.group(1)?.trim();
+                  if (extracted != null && extracted.isNotEmpty) {
+                    if ((extracted.startsWith("'") &&
+                            extracted.endsWith("'")) ||
+                        (extracted.startsWith('"') &&
+                            extracted.endsWith('"'))) {
+                      extracted = extracted
+                          .substring(1, extracted.length - 1)
+                          .trim();
+                    }
+                    if (extracted.isNotEmpty) {
+                      siteName = extracted;
+                    }
+                  }
+                }
+              } catch (_) {}
+            }
+
             if (cId != null) {
               lineErrors[cId] = msg;
             }
@@ -931,6 +995,7 @@ class NewRentalController extends GetxController {
             if (matchedItem != null) {
               matchedItem.errorMessage.value = msg;
               matchedItem.errorCode.value = tag;
+              matchedItem.errorSiteName.value = siteName;
             }
 
             bannerErrors.add({
@@ -938,6 +1003,7 @@ class NewRentalController extends GetxController {
               'message': msg,
               'tag': tag,
               'reason': reason,
+              'siteName': siteName ?? '',
             });
 
             // Prioritize specific unavailability/stock messages over generic quantity errors
@@ -954,6 +1020,7 @@ class NewRentalController extends GetxController {
               matchedItem.originalQuantity = matchedItem.quantity.value;
               matchedItem.errorMessage.value = null;
               matchedItem.errorCode.value = null;
+              matchedItem.errorSiteName.value = null;
             }
           }
         }

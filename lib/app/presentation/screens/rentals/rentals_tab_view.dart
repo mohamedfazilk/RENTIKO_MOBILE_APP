@@ -32,7 +32,8 @@ class RentalsTabView extends StatelessWidget {
               onRefresh: () => rentalsCtrl.fetchRentals(isRefresh: true),
               color: AppColors.primary,
               child: Obx(() {
-                if (rentalsCtrl.isLoading.value && rentalsCtrl.rentals.isEmpty) {
+                if (rentalsCtrl.isLoading.value &&
+                    rentalsCtrl.rentals.isEmpty) {
                   return const Center(
                     child: CircularProgressIndicator(color: AppColors.primary),
                   );
@@ -913,7 +914,7 @@ class _RentalCard extends StatelessWidget {
                                           fontSize: 11.sp,
                                           color: rental.isClosed
                                               ? const Color(0xFF10B981)
-                                              : AppColors.textCaption,
+                                              : AppColors.badgePopular,
                                           fontWeight: FontWeight.w500,
                                         ),
                                         maxLines: 1,

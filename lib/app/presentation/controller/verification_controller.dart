@@ -648,6 +648,19 @@ class VerificationController extends GetxController {
       issueVerdicts.where((v) => v.result.value == null).length;
   int get totalItemCount => verdicts.length + issueVerdicts.length;
   bool get isAllVerified => pendingCount == 0 && totalItemCount > 0;
+  int get verifiedCount => okCount + damagedCount + missingCount;
+
+  bool get hasUnsavedProgress =>
+      verifiedCount > 0 ||
+      verdicts.any((v) =>
+          v.overrideCount > 0 ||
+          v.photoLocalPaths.isNotEmpty ||
+          v.damageDescription.value.trim().isNotEmpty ||
+          v.missingNotes.value.trim().isNotEmpty) ||
+      issueVerdicts.any((v) =>
+          v.photoLocalPaths.isNotEmpty ||
+          v.damageDescription.value.trim().isNotEmpty ||
+          v.missingNotes.value.trim().isNotEmpty);
 
   int get totalPiecesCount {
     int total = 0;

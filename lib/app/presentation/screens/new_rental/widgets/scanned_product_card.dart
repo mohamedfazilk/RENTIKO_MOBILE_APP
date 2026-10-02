@@ -75,7 +75,8 @@ class _ScannedProductCardState extends State<ScannedProductCard> {
         : Icons.inventory_2_outlined;
 
     final childCard = Obx(() {
-      final hasErr = item.errorMessage.value != null;
+      final hasErr = item.errorMessage.value != null &&
+          item.errorMessage.value!.trim().isNotEmpty;
       return Container(
         margin: EdgeInsets.only(bottom: 12.h),
         padding: EdgeInsets.all(12.r),
@@ -450,22 +451,19 @@ class _ScannedProductCardState extends State<ScannedProductCard> {
             border: Border.all(color: const Color(0xFFFECACA)),
           ),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                Icons.error_outline_rounded,
-                size: 14.w,
-                color: const Color(0xFFDC2626),
+              Padding(
+                padding: EdgeInsets.only(top: 1.h),
+                child: Icon(
+                  Icons.error_outline_rounded,
+                  size: 14.w,
+                  color: const Color(0xFFDC2626),
+                ),
               ),
               6.wBox,
               Expanded(
-                child: Text(
-                  item.errorMessage.value!,
-                  style: TextStyle(
-                    fontSize: 11.sp,
-                    fontWeight: FontWeight.w600,
-                    color: const Color(0xFFDC2626),
-                  ),
-                ),
+                child: _buildErrorMessage(item),
               ),
             ],
           ),
@@ -805,5 +803,87 @@ class _ScannedProductCardState extends State<ScannedProductCard> {
         child: Icon(icon, size: 16.w, color: color),
       ),
     );
+  }
+
+  Widget _buildErrorMessage(ScannedItem item) {
+    final msg = item.errorMessage.value?.trim() ?? '';
+    if (msg.isEmpty) return const SizedBox.shrink();
+
+    // 1. Primary: from item.errorSiteName (API response site.name)
+    String? siteName = item.errorSiteName.value?.trim();
+
+    // 2. Fallback edgecase: extract from message if siteName is missing ("assigned to <Site Name>")
+    if (siteName == null || siteName.isEmpty) {
+      try {
+        final match = RegExp(
+          r'assigned to\s+([^.]+?)(?:\.|\s+Open\s+that|\s*$)',
+          caseSensitive: false,
+        ).firstMatch(msg);
+        if (match != null) {
+          var extracted = match.group(1)?.trim();
+          if (extracted != null && extracted.isNotEmpty) {
+            if ((extracted.startsWith("'") && extracted.endsWith("'")) ||
+                (extracted.startsWith('"') && extracted.endsWith('"'))) {
+              extracted =
+                  extracted.substring(1, extracted.length - 1).trim();
+            }
+            if (extracted.isNotEmpty) {
+              siteName = extracted;
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    final defaultStyle = TextStyle(
+      fontSize: 11.sp,
+      fontWeight: FontWeight.w600,
+      color: const Color(0xFFDC2626),
+      height: 1.35,
+    );
+
+    if (siteName == null || siteName.isEmpty) {
+      return Text(msg, style: defaultStyle);
+    }
+
+    try {
+      final pattern = RegExp(RegExp.escape(siteName), caseSensitive: false);
+      final matches = pattern.allMatches(msg);
+
+      if (matches.isEmpty) {
+        return Text(msg, style: defaultStyle);
+      }
+
+      final spans = <InlineSpan>[];
+      int lastIndex = 0;
+      for (final m in matches) {
+        if (m.start > lastIndex) {
+          spans.add(TextSpan(text: msg.substring(lastIndex, m.start)));
+        }
+        spans.add(
+          TextSpan(
+            text: msg.substring(m.start, m.end),
+            style: TextStyle(
+              fontSize: 11.sp,
+              fontWeight: FontWeight.w800,
+              color: AppColors.primaryDark, // Deep Blue (0xFF1E40AF) highlight
+            ),
+          ),
+        );
+        lastIndex = m.end;
+      }
+      if (lastIndex < msg.length) {
+        spans.add(TextSpan(text: msg.substring(lastIndex)));
+      }
+
+      return RichText(
+        text: TextSpan(
+          style: defaultStyle,
+          children: spans,
+        ),
+      );
+    } catch (_) {
+      return Text(msg, style: defaultStyle);
+    }
   }
 }
