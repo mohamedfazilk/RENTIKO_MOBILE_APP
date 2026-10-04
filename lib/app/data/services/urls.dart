@@ -24,6 +24,9 @@ String siteLoadOutUrl(String siteId) =>
     'api/tenant/sites/$siteId/rental/load-out';
 // ── Rentals ───────────────────────────────────────────────────────────────────
 const String rentalsUrl = 'api/tenant/rentals';
+const String mixedWarehouseVerificationUrl =
+    'api/tenant/rentals/warehouse-verification';
+const String warehouseCandidatesUrl = 'api/tenant/rentals/warehouse-candidates';
 String siteRentalWorkspaceUrl(String siteId) =>
     'api/tenant/sites/$siteId/rental';
 String siteRemoveItemsUrl(String siteId) =>
