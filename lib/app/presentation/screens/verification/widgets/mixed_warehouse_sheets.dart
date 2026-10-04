@@ -157,12 +157,7 @@ Future<WarehouseSiteChoice?> showSiteChoiceSheet({
             ),
             4.hBox,
             Text(
-              choices.any((c) => c.sourceCustody == 'missing')
-                  ? 'More than one Site can explain this $productName. A Site '
-                        'marked "reported missing" lost some earlier. Check the '
-                        'truck or the delivery note and pick one.'
-                  : '$productName is out on ${choices.length} Sites. '
-                        'Check the truck or the delivery note and pick one.',
+              productName,
               style: TextStyle(fontSize: 12.sp, color: AppColors.textMuted),
             ),
             14.hBox,
@@ -302,8 +297,7 @@ Future<void> showMixedScannerSheet(
                         lastMessage.value = alreadyScanned
                             ? '${line.name} is already in the list ($where)'
                             : 'Added ${line.name} → $where';
-                        if (line.hasCount ||
-                            (line.isBox && !alreadyScanned)) {
+                        if (line.hasCount || (line.isBox && !alreadyScanned)) {
                           pending = outcome;
                           if (Get.isBottomSheetOpen == true) Get.back();
                         }
@@ -332,10 +326,7 @@ Future<void> showMixedScannerSheet(
                     final message = lastMessage.value;
                     final text = scanning
                         ? 'Looking up the item…'
-                        : (message.isEmpty
-                              ? 'Point the camera at a sticker. '
-                                    'Keep scanning, the camera stays open.'
-                              : message);
+                        : (message.isEmpty ? 'Scan an item sticker' : message);
                     final color = scanning || message.isEmpty
                         ? Colors.black.withValues(alpha: 0.7)
                         : (lastIsError.value
@@ -416,13 +407,11 @@ Future<void> showSearchPickSheet(
                   ),
                 ),
               ),
-              TextButton(onPressed: () => Get.back(), child: const Text('Done')),
+              TextButton(
+                onPressed: () => Get.back(),
+                child: const Text('Done'),
+              ),
             ],
-          ),
-          Text(
-            'For gear with a damaged or missing sticker. '
-            'Search by name, code, Site or customer.',
-            style: TextStyle(fontSize: 12.sp, color: AppColors.textMuted),
           ),
           12.hBox,
           TextField(
@@ -437,7 +426,7 @@ Future<void> showSearchPickSheet(
               );
             },
             decoration: InputDecoration(
-              hintText: 'Chair, RCF 12, Hall X…',
+              hintText: 'Name, code, Site or customer',
               prefixIcon: const Icon(Icons.search_rounded),
               filled: true,
               fillColor: AppColors.surface,
@@ -468,7 +457,7 @@ Future<void> showSearchPickSheet(
               if (ctrl.pickRows.isEmpty) {
                 return Center(
                   child: Text(
-                    'Nothing found. No Site has this gear out.',
+                    'No matching items.',
                     style: TextStyle(
                       fontSize: 13.sp,
                       color: AppColors.textMuted,
@@ -493,8 +482,8 @@ Future<void> showSearchPickSheet(
                   }
                   final row = rows[i];
                   return Obx(() {
-                    final inBatch = ctrl.lines.isNotEmpty &&
-                        ctrl.isRowInBatch(row);
+                    final inBatch =
+                        ctrl.lines.isNotEmpty && ctrl.isRowInBatch(row);
                     return _PickRowTile(
                       row: row,
                       query: ctrl.pickSearchCtrl.text,
@@ -551,9 +540,11 @@ class _PickRowTile extends StatelessWidget {
     final needle = query.trim().toLowerCase();
     bool matches(RentalBoxContent c) =>
         needle.isNotEmpty &&
-        [c.name, c.code, c.unitCode ?? ''].any(
-          (v) => v.toLowerCase().contains(needle),
-        );
+        [
+          c.name,
+          c.code,
+          c.unitCode ?? '',
+        ].any((v) => v.toLowerCase().contains(needle));
     final contents = [
       ...row.contents.where(matches),
       ...row.contents.where((c) => !matches(c)),
@@ -717,8 +708,7 @@ Future<void> showMixedResultSheet(
             8.hBox,
             if (!allSaved)
               Text(
-                '$rejected line${rejected == 1 ? ' needs' : 's need'} your attention. '
-                'They stay in the list with the reason. Fix them and send again.',
+                '$rejected item${rejected == 1 ? '' : 's'} could not be received.',
                 style: TextStyle(fontSize: 12.sp, color: AppColors.textMuted),
               ),
             if (response.sites.isNotEmpty) ...[

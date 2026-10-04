@@ -63,8 +63,6 @@ class MixedWarehousePage extends StatelessWidget {
                   child: ListView(
                     padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 24.h),
                     children: [
-                      _InfoBanner(),
-                      14.hBox,
                       _ActionRow(ctrl: ctrl),
                       10.hBox,
                       _CodeEntry(ctrl: ctrl),
@@ -427,39 +425,6 @@ Future<void> _pickPhoto(MixedWarehouseController ctrl, ReceiveLine line) async {
   }
 }
 
-class _InfoBanner extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.all(12.w),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF3E8FF),
-        borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(color: _purple.withValues(alpha: 0.2)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.local_shipping_outlined, size: 20.w, color: _purple),
-          10.wBox,
-          Expanded(
-            child: Text(
-              'Scan everything that came off the trucks, from any Site. '
-              'The app finds the Site for each item. You only pick a Site '
-              'when counted stock, like chairs, is out on more than one Site.',
-              style: TextStyle(
-                fontSize: 12.sp,
-                color: const Color(0xFF581C87),
-                height: 1.4,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _ActionRow extends StatelessWidget {
   final MixedWarehouseController ctrl;
   const _ActionRow({required this.ctrl});
@@ -524,18 +489,12 @@ class _ActionRow extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12.r),
                 ),
               ),
-              onPressed: () => showSearchPickSheet(
-                context,
-                ctrl,
-                onPicked: _editQuantity,
-              ),
+              onPressed: () =>
+                  showSearchPickSheet(context, ctrl, onPicked: _editQuantity),
               icon: const Icon(Icons.search_rounded),
               label: Text(
                 'Find',
-                style: TextStyle(
-                  fontSize: 15.sp,
-                  fontFamily: context.fontBold,
-                ),
+                style: TextStyle(fontSize: 15.sp, fontFamily: context.fontBold),
               ),
             ),
           ),
@@ -584,7 +543,7 @@ class _CodeEntryState extends State<_CodeEntry> {
       onSubmitted: _submit,
       style: TextStyle(fontSize: 14.sp),
       decoration: InputDecoration(
-        hintText: 'Type a code, for example RCF-12-03',
+        hintText: 'Item code',
         prefixIcon: const Icon(Icons.keyboard_alt_outlined),
         suffixIcon: IconButton(
           tooltip: 'Add',
@@ -736,7 +695,7 @@ class _EmptyState extends StatelessWidget {
           ),
           4.hBox,
           Text(
-            'Tap Scan to start. Use Find when a sticker is damaged.',
+            'Scan or find an item to receive it.',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 12.sp, color: AppColors.textMuted),
           ),
@@ -1106,10 +1065,7 @@ class _DamageForm extends StatelessWidget {
             ),
           ),
           6.hBox,
-          _RxTextField(
-            value: line.damageDescription,
-            hint: 'For example: cracked lens, torn cover',
-          ),
+          _RxTextField(value: line.damageDescription),
           10.hBox,
           Text(
             'Photos (${line.photoLocalPaths.length}/5)',
@@ -1197,10 +1153,6 @@ class _BoxContents extends StatelessWidget {
 
   Widget _build(BuildContext context) {
     final overrides = line.overrideCount;
-    final boxDamaged = line.verdict.value == VerdictResult.damaged;
-    final following = line.contentVerdicts
-        .where((c) => c.result.value == null)
-        .length;
     return Column(
       children: [
         const Divider(height: 1, color: Color(0xFFF1F5F9)),
@@ -1227,11 +1179,7 @@ class _BoxContents extends StatelessWidget {
                 ),
                 const Spacer(),
                 Text(
-                  overrides > 0
-                      ? '$overrides marked'
-                      : (boxDamaged
-                            ? 'All marked damaged'
-                            : 'All follow the box'),
+                  overrides > 0 ? '$overrides marked' : 'All OK',
                   style: TextStyle(
                     fontSize: 10.5.sp,
                     color: overrides > 0
@@ -1250,44 +1198,7 @@ class _BoxContents extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(12.w, 4.h, 12.w, 10.h),
             child: Column(
               children: [
-                if (boxDamaged && following > 0)
-                  Container(
-                    width: double.infinity,
-                    margin: EdgeInsets.only(bottom: 8.h),
-                    padding: EdgeInsets.all(10.w),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFFBEB),
-                      borderRadius: BorderRadius.circular(8.r),
-                      border: Border.all(color: const Color(0xFFFDE68A)),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'The Box is damaged, so its contents are marked '
-                            'damaged too. Mark the contents that are fine.',
-                            style: TextStyle(
-                              fontSize: 11.sp,
-                              color: const Color(0xFF92400E),
-                            ),
-                          ),
-                        ),
-                        8.wBox,
-                        TextButton(
-                          onPressed: () {
-                            for (final cv in line.contentVerdicts) {
-                              if (cv.result.value == null) {
-                                cv.result.value = VerdictResult.ok;
-                              }
-                            }
-                          },
-                          child: const Text('All contents OK'),
-                        ),
-                      ],
-                    ),
-                  ),
-                for (final cv in line.contentVerdicts)
-                  _BoxContentRow(cv: cv, boxDamaged: boxDamaged),
+                for (final cv in line.contentVerdicts) _BoxContentRow(cv: cv),
               ],
             ),
           ),
@@ -1298,8 +1209,7 @@ class _BoxContents extends StatelessWidget {
 
 class _BoxContentRow extends StatelessWidget {
   final BoxContentVerdict cv;
-  final bool boxDamaged;
-  const _BoxContentRow({required this.cv, required this.boxDamaged});
+  const _BoxContentRow({required this.cv});
 
   @override
   Widget build(BuildContext context) {
@@ -1313,9 +1223,7 @@ class _BoxContentRow extends StatelessWidget {
           color: Colors.white,
           borderRadius: BorderRadius.circular(8.r),
           border: Border.all(
-            color: result != null
-                ? const Color(0xFFC084FC)
-                : AppColors.divider,
+            color: result != null ? const Color(0xFFC084FC) : AppColors.divider,
           ),
         ),
         child: Column(
@@ -1355,10 +1263,10 @@ class _BoxContentRow extends StatelessWidget {
             8.hBox,
             Row(
               children: [
-                if (boxDamaged || result == VerdictResult.ok) ...[
+                ...[
                   _MiniButton(
                     label: 'OK',
-                    selected: result == VerdictResult.ok,
+                    selected: result == null || result == VerdictResult.ok,
                     fg: const Color(0xFF15803D),
                     bg: const Color(0xFFDCFCE7),
                     onTap: () => cv.result.value = VerdictResult.ok,
@@ -1787,8 +1695,8 @@ class _RoundIconButton extends StatelessWidget {
 
 class _RxTextField extends StatefulWidget {
   final RxString value;
-  final String hint;
-  const _RxTextField({required this.value, required this.hint});
+  final String? hint;
+  const _RxTextField({required this.value, this.hint});
 
   @override
   State<_RxTextField> createState() => _RxTextFieldState();

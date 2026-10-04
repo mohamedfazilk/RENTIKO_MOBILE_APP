@@ -204,13 +204,13 @@ class MixedWarehouseController extends GetxController {
     super.onClose();
   }
 
-  List<ReceiveLine> get openLines => lines.where((l) => l.isOpen).toList()
-    ..sort((a, b) {
-      final aRejected = a.status.value == ReceiveLineStatus.rejected ? 0 : 1;
-      final bRejected = b.status.value == ReceiveLineStatus.rejected ? 0 : 1;
-      if (aRejected != bRejected) return aRejected.compareTo(bRejected);
-      return b.seq.compareTo(a.seq);
-    });
+  List<ReceiveLine> get openLines =>
+      lines.where((l) => l.isOpen).toList()..sort((a, b) {
+        final aRejected = a.status.value == ReceiveLineStatus.rejected ? 0 : 1;
+        final bRejected = b.status.value == ReceiveLineStatus.rejected ? 0 : 1;
+        if (aRejected != bRejected) return aRejected.compareTo(bRejected);
+        return b.seq.compareTo(a.seq);
+      });
 
   List<ReceiveLine> get receivedLines =>
       lines.where((l) => l.status.value == ReceiveLineStatus.received).toList();
@@ -416,11 +416,7 @@ class MixedWarehouseController extends GetxController {
   }) {
     _highlight(line);
     if (focusContent != null) line.showContents.value = true;
-    return ScanAdded(
-      line,
-      alreadyScanned: already,
-      focusContent: focusContent,
-    );
+    return ScanAdded(line, alreadyScanned: already, focusContent: focusContent);
   }
 
   ScanOutcome _already(ReceiveLine line) => _added(line, already: true);
@@ -568,10 +564,7 @@ class MixedWarehouseController extends GetxController {
     }
     final request = _pickRequest;
     isPickLoadingMore.value = true;
-    final page = await _fetchCandidates(
-      q: pickSearchCtrl.text,
-      cursor: cursor,
-    );
+    final page = await _fetchCandidates(q: pickSearchCtrl.text, cursor: cursor);
     if (request == _pickRequest) {
       pickRows.addAll(page?.$1 ?? const []);
       _pickNextCursor = page?.$2;
@@ -708,8 +701,11 @@ class MixedWarehouseController extends GetxController {
   List<Map<String, dynamic>> _contentExceptions(ReceiveLine line) {
     final exceptions = <Map<String, dynamic>>[];
     for (final cv in line.contentVerdicts) {
-      final result = cv.result.value;
-      if (result == null) continue;
+      // The Box can be damaged while its unmarked contents are okay.
+      final result = cv.result.value ?? VerdictResult.ok;
+      if (cv.result.value == null && line.verdict.value == VerdictResult.ok) {
+        continue;
+      }
       final verdict = switch (result) {
         VerdictResult.ok => 'okay',
         VerdictResult.damaged => 'damaged',
@@ -763,11 +759,7 @@ class MixedWarehouseController extends GetxController {
       );
 
       if (response.isNetworkError) {
-        showToast(
-          'The server cannot be reached. Nothing is lost. Send again when '
-          'the connection is back.',
-          isError: true,
-        );
+        showToast('Cannot reach the server. Try sending again.', isError: true);
         return null;
       }
 
@@ -807,9 +799,7 @@ class MixedWarehouseController extends GetxController {
     List<ReceiveLine> sent,
     MixedWarehouseResponse response,
   ) async {
-    final byClientId = {
-      for (final r in response.results) r.clientLineId: r,
-    };
+    final byClientId = {for (final r in response.results) r.clientLineId: r};
 
     for (final line in sent) {
       final ok = byClientId[line.okClientLineId()];
