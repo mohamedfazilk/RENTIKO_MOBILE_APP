@@ -1,11 +1,17 @@
+import 'package:fluttertoast/fluttertoast.dart';
 import 'package:flutter/material.dart';
 
 Widget Function(BuildContext, Widget?)? appBuilder = (context, child) {
   if (child == null) return const SizedBox.shrink();
-  return AccessibilityConfigWidget(
-    child: ScrollConfiguration(
-      behavior: ScrollBehaviorModified(),
-      child: child,
+  // FToastBuilder adds the Overlay that showToast needs; without it every
+  // toast fails with "Overlay is null".
+  return FToastBuilder()(
+    context,
+    AccessibilityConfigWidget(
+      child: ScrollConfiguration(
+        behavior: ScrollBehaviorModified(),
+        child: child,
+      ),
     ),
   );
 };
