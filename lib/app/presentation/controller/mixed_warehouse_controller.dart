@@ -18,16 +18,23 @@ import 'verification_controller.dart' show BoxContentVerdict, VerdictResult;
 
 enum ReceiveLineStatus { pending, received, rejected }
 
+const _offlineMessage =
+    'The server cannot be reached. Check the internet connection and try again.';
+
 class ReceiveLine {
   final int seq;
   final String kind; // 'unit' | 'box' | 'product'
   final String? productId;
   final String? unitId;
   final String? boxUnitId;
+  final String? boxContentId;
   final String name;
   final String code;
   final String? unitCode;
   final String sourceCustody;
+
+  /// Set for gear the Site reported missing; receiving it closes the issue.
+  final String? issueId;
 
   final Rx<WarehouseSiteHeader?> site;
   final Rx<WarehouseCustomerHeader?> customer;
@@ -50,10 +57,12 @@ class ReceiveLine {
     this.productId,
     this.unitId,
     this.boxUnitId,
+    this.boxContentId,
     required this.name,
     required this.code,
     this.unitCode,
     this.sourceCustody = 'in_transit',
+    this.issueId,
     WarehouseSiteHeader? site,
     WarehouseCustomerHeader? customer,
     int quantity = 1,
@@ -96,6 +105,27 @@ class ReceiveLine {
     );
   }
 
+  factory ReceiveLine.fromIssue(int seq, MissingIssue issue) {
+    return ReceiveLine(
+      seq: seq,
+      kind: issue.subjectKind,
+      productId: issue.productId,
+      unitId: issue.unitId,
+      boxUnitId: issue.boxUnitId,
+      boxContentId: issue.boxContentId,
+      name: issue.productName,
+      code: issue.productCode,
+      unitCode: issue.unitCode,
+      sourceCustody: 'missing',
+      issueId: issue.issueId,
+      site: issue.site,
+      customer: issue.customer,
+      quantity: issue.quantity,
+      maxQuantity: issue.quantity,
+    );
+  }
+
+  bool get isFound => issueId != null;
   bool get isBox => kind == 'box';
   bool get isUnit => kind == 'unit';
   bool get isProduct => kind == 'product';
@@ -104,8 +134,16 @@ class ReceiveLine {
   String get subjectKey => switch (kind) {
     'unit' => 'unit:$unitId',
     'box' => 'box:$boxUnitId',
+    'box_content' => 'box_content:$boxUnitId:$boxContentId',
     _ => 'product:$productId',
   };
+
+  /// Products and Box contents are sent with a count.
+  bool get countable => isProduct || kind == 'box_content';
+
+  /// Shows the quantity editor: Products, and Box contents with more than one.
+  bool get hasCount =>
+      isProduct || (kind == 'box_content' && maxQuantity.value > 1);
 
   int get overrideCount => contentVerdicts.where((c) => c.isOverridden).length;
 
@@ -124,10 +162,13 @@ class ScanAdded extends ScanOutcome {
   const ScanAdded(this.line, {this.alreadyScanned = false, this.focusContent});
 }
 
+/// Counted stock that more than one Site can explain: Sites that have it out,
+/// and Sites that reported some of it missing.
 class ScanNeedsSite extends ScanOutcome {
   final String productName;
   final List<WarehouseCandidateRow> rows;
-  const ScanNeedsSite(this.productName, this.rows);
+  final List<MissingIssue> issues;
+  const ScanNeedsSite(this.productName, this.rows, {this.issues = const []});
 }
 
 class ScanFailed extends ScanOutcome {
@@ -214,6 +255,9 @@ class MixedWarehouseController extends GetxController {
         body: {'payload': clean},
         isShowToast: false,
       );
+      if (response.isNetworkError) {
+        return const ScanFailed(_offlineMessage);
+      }
       if (!response.success || response.data is! Map) {
         return ScanFailed('Unknown code: $clean');
       }
@@ -241,7 +285,13 @@ class MixedWarehouseController extends GetxController {
       final row = rows.firstWhereOrNull(
         (r) => r.subjectKind == 'box' && r.boxUnitId == unit.id,
       );
-      if (row == null) return ScanFailed(_notOutMessage(unit.unitCode, unit));
+      if (row == null) {
+        return await _foundGear(
+          (i) => i.subjectKind == 'box' && i.boxUnitId == unit.id,
+          unit.unitCode,
+          ScanFailed(_notOutMessage(unit.unitCode, unit)),
+        );
+      }
       return _added(_addRow(row));
     }
 
@@ -273,7 +323,14 @@ class MixedWarehouseController extends GetxController {
         );
         return _added(line, focusContent: focus);
       }
-      return ScanFailed(_notOutMessage(unit.unitCode, unit));
+      return await _foundGear(
+        (i) =>
+            (i.subjectKind == 'unit' && i.unitId == unit.id) ||
+            (i.subjectKind == 'box_content' &&
+                (i.unitCode ?? '').toLowerCase() == code),
+        unit.unitCode,
+        ScanFailed(_notOutMessage(unit.unitCode, unit)),
+      );
     }
 
     if (product != null) {
@@ -283,16 +340,73 @@ class MixedWarehouseController extends GetxController {
       final matches = rows
           .where((r) => r.subjectKind == 'product' && r.productId == product.id)
           .toList();
-      if (matches.isEmpty) {
-        return ScanFailed(
-          '${product.name} is not out on any Site right now.',
-        );
+      // Found stock from a Site that reported it missing must not be counted
+      // against another Site, so missing issues are offered as choices too.
+      final issues = await _missingIssues(
+        product.productCode.isNotEmpty ? product.productCode : product.name,
+        (i) => i.subjectKind == 'product' && i.productId == product.id,
+      );
+      if (issues == null) return const ScanFailed(_offlineMessage);
+      if (matches.isEmpty && issues.isEmpty) {
+        return ScanFailed('${product.name} is not out on any Site right now.');
       }
-      if (matches.length == 1) return _added(addOrMergeRow(matches.first));
-      return ScanNeedsSite(product.name, matches);
+      if (matches.length == 1 && issues.isEmpty) {
+        return _added(addOrMergeRow(matches.first));
+      }
+      if (matches.isEmpty && issues.length == 1) {
+        return _added(addIssue(issues.first));
+      }
+      return ScanNeedsSite(product.name, matches, issues: issues);
     }
 
     return const ScanFailed('This code does not point to rental gear.');
+  }
+
+  /// Gear the Site reported missing is not in the receivable list. When an
+  /// open missing issue matches the scan, add the gear with that issue so the
+  /// backend closes it on the right Site.
+  Future<ScanOutcome> _foundGear(
+    bool Function(MissingIssue) test,
+    String query,
+    ScanFailed fallback,
+  ) async {
+    final issues = await _missingIssues(query, test);
+    if (issues == null) return const ScanFailed(_offlineMessage);
+    if (issues.isEmpty) return fallback;
+    return _added(addIssue(issues.first));
+  }
+
+  /// Open missing issues that match [test], or null when offline.
+  Future<List<MissingIssue>?> _missingIssues(
+    String query,
+    bool Function(MissingIssue) test,
+  ) async {
+    final response = await _api.call(
+      endPoint: rentalIssuesUrl,
+      method: Method.get,
+      queryParams: {'kind': 'missing', 'q': query, 'limit': '50'},
+      isShowToast: false,
+    );
+    if (response.isNetworkError) return null;
+    final data = response.data;
+    if (!response.success || data is! Map || data['items'] is! List) {
+      return const [];
+    }
+    return (data['items'] as List)
+        .whereType<Map>()
+        .map((i) => MissingIssue.fromJson(Map<String, dynamic>.from(i)))
+        .where(test)
+        .toList();
+  }
+
+  /// Adds found gear for its issue, or returns the open line that has it.
+  ReceiveLine addIssue(MissingIssue issue) {
+    final existing = _openLine((l) => l.issueId == issue.issueId);
+    if (existing != null) return existing;
+    final line = ReceiveLine.fromIssue(++_seq, issue);
+    lines.add(line);
+    _invalidateKey();
+    return line;
   }
 
   ScanOutcome _added(
@@ -365,8 +479,10 @@ class MixedWarehouseController extends GetxController {
   /// Adds a picked row, or returns the open line that already holds the same
   /// gear for the same Site.
   ReceiveLine addOrMergeRow(WarehouseCandidateRow row) {
+    // Found gear has its own line per issue; never merge stock into it.
     final existing = _openLine(
       (l) =>
+          !l.isFound &&
           l.subjectKey == row.subjectKey &&
           (l.site.value?.siteId == row.site.siteId ||
               (l.isProduct && l.site.value == null)),
@@ -404,7 +520,17 @@ class MixedWarehouseController extends GetxController {
     _invalidateKey();
   }
 
+  /// The worker changed a rejected line, so its old error no longer applies.
+  void markEdited(ReceiveLine line) {
+    if (line.status.value != ReceiveLineStatus.rejected) return;
+    if (line.site.value == null) return;
+    line.status.value = ReceiveLineStatus.pending;
+    line.errorMessage.value = '';
+    lines.refresh();
+  }
+
   void setVerdict(ReceiveLine line, VerdictResult verdict) {
+    markEdited(line);
     line.verdict.value = verdict;
     if (verdict == VerdictResult.damaged) {
       line.damagedQty.value = line.quantity.value;
@@ -459,6 +585,7 @@ class MixedWarehouseController extends GetxController {
   bool isRowInBatch(WarehouseCandidateRow row) => lines.any(
     (l) =>
         l.isOpen &&
+        !l.isFound &&
         l.subjectKey == row.subjectKey &&
         l.site.value?.siteId == row.site.siteId,
   );
@@ -477,7 +604,7 @@ class MixedWarehouseController extends GetxController {
       isShowToast: false,
     );
     if (!response.success || response.data is! Map) {
-      if (response.isNetworkError) showToast(response.message, isError: true);
+      if (response.isNetworkError) showToast(_offlineMessage, isError: true);
       return null;
     }
     final data = Map<String, dynamic>.from(response.data);
@@ -516,7 +643,7 @@ class MixedWarehouseController extends GetxController {
           line.damageDescription.value.trim().isEmpty) {
         return 'Write what is damaged on ${line.name}.';
       }
-      if (line.isProduct && line.quantity.value <= 0) {
+      if (line.countable && line.quantity.value <= 0) {
         return 'Set a quantity for ${line.name}.';
       }
       for (final cv in line.contentVerdicts) {
@@ -543,7 +670,11 @@ class MixedWarehouseController extends GetxController {
           'quantity': qty,
           'verdict': verdict,
         };
+        if (line.issueId != null) map['issueId'] = line.issueId;
         switch (line.kind) {
+          case 'box_content':
+            map['boxUnitId'] = line.boxUnitId;
+            map['boxContentId'] = line.boxContentId;
           case 'unit':
             map['unitId'] = line.unitId;
           case 'box':
@@ -556,12 +687,12 @@ class MixedWarehouseController extends GetxController {
         return map;
       }
 
-      final total = line.isProduct ? line.quantity.value : 1;
+      final total = line.countable ? line.quantity.value : 1;
       if (line.verdict.value == VerdictResult.ok) {
         payload.add(base(line.okClientLineId(), total, 'okay'));
         continue;
       }
-      final damaged = line.isProduct
+      final damaged = line.countable
           ? line.damagedQty.value.clamp(1, total)
           : 1;
       final okay = total - damaged;
@@ -633,7 +764,8 @@ class MixedWarehouseController extends GetxController {
 
       if (response.isNetworkError) {
         showToast(
-          '${response.message}. Nothing is lost, send again.',
+          'The server cannot be reached. Nothing is lost. Send again when '
+          'the connection is back.',
           isError: true,
         );
         return null;
@@ -709,7 +841,7 @@ class MixedWarehouseController extends GetxController {
       }
 
       // Part of a split Product line may have been saved. Keep only the rest.
-      if (line.isProduct && acceptedQty > 0) {
+      if (line.countable && acceptedQty > 0) {
         line.quantity.value = rejected.fold<int>(
           0,
           (sum, p) => sum + _sentQuantity(line, p),
@@ -723,6 +855,10 @@ class MixedWarehouseController extends GetxController {
       }
 
       final first = rejected.first;
+      final available = first.available;
+      if (line.countable && available != null) {
+        line.maxQuantity.value = available;
+      }
       line.status.value = ReceiveLineStatus.rejected;
       line.errorMessage.value =
           first.errorMessage ?? 'The backend could not save this item.';

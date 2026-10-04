@@ -191,7 +191,11 @@ class MixedLineResult {
   final String? errorMessage;
   final List<WarehouseSiteChoice> siteChoices;
 
+  /// For a quantity rejection: how many the Site can still take.
+  final int? available;
+
   const MixedLineResult({
+    this.available,
     required this.accepted,
     required this.clientLineId,
     this.site,
@@ -222,6 +226,7 @@ class MixedLineResult {
       errorCode: (error['code'] ?? error['_tag'])?.toString(),
       errorMessage: error['message']?.toString(),
       siteChoices: candidates,
+      available: (error['available'] as num?)?.toInt(),
     );
   }
 
@@ -281,6 +286,72 @@ class MixedWarehouseResponse {
                 .map((s) => MixedSiteOutcome.fromJson(_map(s)))
                 .toList()
           : const [],
+    );
+  }
+}
+
+class MissingIssue {
+  final String issueId;
+  final String checkpoint; // 'return' | 'warehouse'
+  final String subjectKind; // 'product' | 'unit' | 'box' | 'box_content'
+  final String? productId;
+  final String? unitId;
+  final String? boxUnitId;
+  final String? boxContentId;
+  final String productName;
+  final String productCode;
+  final String? unitCode;
+  final int quantity;
+  final WarehouseSiteHeader site;
+  final WarehouseCustomerHeader? customer;
+
+  const MissingIssue({
+    required this.issueId,
+    required this.checkpoint,
+    required this.subjectKind,
+    this.productId,
+    this.unitId,
+    this.boxUnitId,
+    this.boxContentId,
+    required this.productName,
+    required this.productCode,
+    this.unitCode,
+    required this.quantity,
+    required this.site,
+    this.customer,
+  });
+
+  factory MissingIssue.fromJson(Map<String, dynamic> json) {
+    final subject = _map(json['subject']);
+    final display = _map(json['display']);
+    final site = _map(json['site']);
+    final customer = _map(json['customer']);
+    return MissingIssue(
+      issueId: (json['issueId'] ?? json['id'])?.toString() ?? '',
+      checkpoint: json['checkpoint']?.toString() ?? 'return',
+      subjectKind: subject['kind']?.toString() ?? 'product',
+      productId: subject['productId']?.toString(),
+      unitId: subject['unitId']?.toString(),
+      boxUnitId: subject['boxUnitId']?.toString(),
+      boxContentId: subject['boxContentId']?.toString(),
+      productName: display['productName']?.toString() ?? 'Item',
+      productCode: display['productCode']?.toString() ?? '',
+      unitCode: display['unitCode']?.toString(),
+      quantity: (json['quantity'] as num?)?.toInt() ?? 1,
+      site: WarehouseSiteHeader(
+        siteId: site['siteId']?.toString() ?? '',
+        siteName: site['siteName']?.toString() ?? 'Site',
+        eventDate: site['eventDate']?.toString() ?? '',
+        eventEndDate: site['eventEndDate']?.toString(),
+      ),
+      customer: customer.isEmpty
+          ? null
+          : WarehouseCustomerHeader(
+              partyId: customer['partyId']?.toString() ?? '',
+              contactName: customer['contactName']?.toString() ?? '',
+              companyName: customer['companyName']?.toString(),
+              mobile: customer['mobile']?.toString() ?? '',
+            ),
     );
   }
 }

@@ -9,6 +9,7 @@ import 'package:rentiko/core/extensions/margin_ext.dart';
 import 'package:rentiko/core/theme/colors.dart';
 
 import '../../../../data/models/mixed_warehouse_model.dart';
+import '../../../../data/models/rental_workspace_model.dart';
 import '../../../controller/mixed_warehouse_controller.dart';
 
 const _purple = Color(0xFF6B21A8);
@@ -25,8 +26,11 @@ Widget sheetHandle() => Center(
   ),
 );
 
-String custodyLabel(String sourceCustody) =>
-    sourceCustody == 'at_site' ? 'still at Site' : 'on the way back';
+String custodyLabel(String sourceCustody) => switch (sourceCustody) {
+  'at_site' => 'still at Site',
+  'missing' => 'reported missing',
+  _ => 'on the way back',
+};
 
 class CustodyBadge extends StatelessWidget {
   final String sourceCustody;
@@ -35,9 +39,11 @@ class CustodyBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final atSite = sourceCustody == 'at_site';
-    final fg = atSite ? const Color(0xFFB45309) : const Color(0xFF1D4ED8);
-    final bg = atSite ? const Color(0xFFFEF3C7) : const Color(0xFFDBEAFE);
+    final (fg, bg) = switch (sourceCustody) {
+      'at_site' => (const Color(0xFFB45309), const Color(0xFFFEF3C7)),
+      'missing' => (const Color(0xFFB91C1C), const Color(0xFFFEE2E2)),
+      _ => (const Color(0xFF1D4ED8), const Color(0xFFDBEAFE)),
+    };
     final text = quantity == null
         ? custodyLabel(sourceCustody)
         : '$quantity ${custodyLabel(sourceCustody)}';
@@ -151,8 +157,12 @@ Future<WarehouseSiteChoice?> showSiteChoiceSheet({
             ),
             4.hBox,
             Text(
-              '$productName is out on ${choices.length} Sites. '
-              'Check the truck or the delivery note and pick one.',
+              choices.any((c) => c.sourceCustody == 'missing')
+                  ? 'More than one Site can explain this $productName. A Site '
+                        'marked "reported missing" lost some earlier. Check the '
+                        'truck or the delivery note and pick one.'
+                  : '$productName is out on ${choices.length} Sites. '
+                        'Check the truck or the delivery note and pick one.',
               style: TextStyle(fontSize: 12.sp, color: AppColors.textMuted),
             ),
             14.hBox,
@@ -292,7 +302,7 @@ Future<void> showMixedScannerSheet(
                         lastMessage.value = alreadyScanned
                             ? '${line.name} is already in the list ($where)'
                             : 'Added ${line.name} → $where';
-                        if (line.isProduct ||
+                        if (line.hasCount ||
                             (line.isBox && !alreadyScanned)) {
                           pending = outcome;
                           if (Get.isBottomSheetOpen == true) Get.back();
@@ -487,6 +497,7 @@ Future<void> showSearchPickSheet(
                         ctrl.isRowInBatch(row);
                     return _PickRowTile(
                       row: row,
+                      query: ctrl.pickSearchCtrl.text,
                       inBatch: inBatch,
                       onTap: () async {
                         final line = ctrl.addOrMergeRow(row);
@@ -515,9 +526,11 @@ Future<void> showSearchPickSheet(
 class _PickRowTile extends StatelessWidget {
   final WarehouseCandidateRow row;
   final bool inBatch;
+  final String query;
   final VoidCallback onTap;
   const _PickRowTile({
     required this.row,
+    required this.query,
     required this.inBatch,
     required this.onTap,
   });
@@ -529,10 +542,22 @@ class _PickRowTile extends StatelessWidget {
       'unit' => Icons.sell_outlined,
       _ => Icons.category_outlined,
     };
-    final code = [
+    final code = {
       if ((row.unitCode ?? '').isNotEmpty) row.unitCode!,
       if (row.productCode.isNotEmpty) row.productCode,
-    ].join(' • ');
+    }.join(' • ');
+    // Contents that match the search come first, so the worker sees why
+    // this Box is in the results.
+    final needle = query.trim().toLowerCase();
+    bool matches(RentalBoxContent c) =>
+        needle.isNotEmpty &&
+        [c.name, c.code, c.unitCode ?? ''].any(
+          (v) => v.toLowerCase().contains(needle),
+        );
+    final contents = [
+      ...row.contents.where(matches),
+      ...row.contents.where((c) => !matches(c)),
+    ];
     return InkWell(
       borderRadius: BorderRadius.circular(12.r),
       onTap: onTap,
@@ -609,8 +634,8 @@ class _PickRowTile extends StatelessWidget {
             if (row.subjectKind == 'box' && row.contents.isNotEmpty) ...[
               6.hBox,
               Text(
-                'Contains: ${row.contents.map((c) => c.name).take(4).join(', ')}'
-                '${row.contents.length > 4 ? ' +${row.contents.length - 4}' : ''}',
+                'Contains: ${contents.map((c) => [c.name, if ((c.unitCode ?? '').isNotEmpty) c.unitCode!].join(' ')).take(4).join(', ')}'
+                '${contents.length > 4 ? ' +${contents.length - 4}' : ''}',
                 style: TextStyle(fontSize: 10.5.sp, color: AppColors.textMuted),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,

@@ -66,6 +66,8 @@ class MixedWarehousePage extends StatelessWidget {
                       _InfoBanner(),
                       14.hBox,
                       _ActionRow(ctrl: ctrl),
+                      10.hBox,
+                      _CodeEntry(ctrl: ctrl),
                       14.hBox,
                       _SummaryRow(ctrl: ctrl),
                       _SiteStrip(ctrl: ctrl),
@@ -150,8 +152,9 @@ Future<void> _confirmLeave(MixedWarehouseController ctrl) async {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       title: const Text('Leave without sending?'),
       content: Text(
-        '${ctrl.openCount} scanned item${ctrl.openCount == 1 ? ' is' : 's are'} '
-        'not saved yet. If you leave, you must scan them again.',
+        ctrl.openCount == 1
+            ? '1 scanned item is not saved yet. If you leave, you must scan it again.'
+            : '${ctrl.openCount} scanned items are not saved yet. If you leave, you must scan them again.',
       ),
       actions: [
         TextButton(
@@ -178,17 +181,30 @@ Future<void> _handleOutcome(
   switch (outcome) {
     case ScanFailed(:final message):
       showToast(message, isError: true);
-    case ScanNeedsSite(:final productName, :final rows):
+    case ScanNeedsSite(:final productName, :final rows, :final issues):
+      final rowChoices = rows.map(WarehouseSiteChoice.fromRow).toList();
+      final issueChoices = issues
+          .map(
+            (i) => WarehouseSiteChoice(
+              site: i.site,
+              customer: i.customer,
+              sourceCustody: 'missing',
+              quantity: i.quantity,
+            ),
+          )
+          .toList();
       final choice = await showSiteChoiceSheet(
         productName: productName,
-        choices: rows.map(WarehouseSiteChoice.fromRow).toList(),
+        choices: [...rowChoices, ...issueChoices],
       );
       if (choice == null) return;
-      final row = rows.firstWhere((r) => r.site.siteId == choice.site.siteId);
-      final line = ctrl.addOrMergeRow(row);
+      final rowIndex = rowChoices.indexOf(choice);
+      final line = rowIndex >= 0
+          ? ctrl.addOrMergeRow(rows[rowIndex])
+          : ctrl.addIssue(issues[issueChoices.indexOf(choice)]);
       await _editQuantity(line);
     case ScanAdded(:final line, :final focusContent):
-      if (line.isProduct) {
+      if (line.hasCount) {
         await _editQuantity(line);
       } else if (line.isBox) {
         line.showContents.value = true;
@@ -253,7 +269,9 @@ Future<void> _editQuantity(ReceiveLine line) async {
             if (max > 0) ...[
               6.hBox,
               Text(
-                '$max out on this Site',
+                line.isFound
+                    ? '$max reported missing on this Site'
+                    : '$max out on this Site',
                 style: TextStyle(fontSize: 12.sp, color: AppColors.textMuted),
               ),
             ],
@@ -281,7 +299,21 @@ Future<void> _editQuantity(ReceiveLine line) async {
                     ),
                     onChanged: (v) {
                       final n = int.tryParse(v) ?? 0;
-                      draft.value = max > 0 ? n.clamp(0, max) : n;
+                      if (max > 0 && n > max) {
+                        draft.value = max;
+                        input.text = '$max';
+                        input.selection = TextSelection.collapsed(
+                          offset: input.text.length,
+                        );
+                        showToast(
+                          line.isFound
+                              ? 'The Site reported only $max missing.'
+                              : 'Only $max ${max == 1 ? 'is' : 'are'} out on this Site.',
+                          isError: true,
+                        );
+                        return;
+                      }
+                      draft.value = n;
                     },
                     decoration: const InputDecoration(
                       border: UnderlineInputBorder(),
@@ -333,6 +365,10 @@ Future<void> _editQuantity(ReceiveLine line) async {
     isScrollControlled: true,
   );
   if (saved == true && draft.value > 0) {
+    if (draft.value != line.quantity.value &&
+        Get.isRegistered<MixedWarehouseController>()) {
+      Get.find<MixedWarehouseController>().markEdited(line);
+    }
     line.quantity.value = draft.value;
     if (line.damagedQty.value > draft.value) {
       line.damagedQty.value = draft.value;
@@ -505,6 +541,69 @@ class _ActionRow extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Typed codes and hardware barcode scanners, which type the code and
+/// press Enter.
+class _CodeEntry extends StatefulWidget {
+  final MixedWarehouseController ctrl;
+  const _CodeEntry({required this.ctrl});
+
+  @override
+  State<_CodeEntry> createState() => _CodeEntryState();
+}
+
+class _CodeEntryState extends State<_CodeEntry> {
+  final _controller = TextEditingController();
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit(String value) async {
+    final code = value.trim();
+    if (code.isEmpty) return;
+    _controller.clear();
+    final outcome = await widget.ctrl.handleScan(code);
+    if (outcome != null) await _handleOutcome(widget.ctrl, outcome);
+    if (mounted) _focus.requestFocus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: _controller,
+      focusNode: _focus,
+      textInputAction: TextInputAction.done,
+      onSubmitted: _submit,
+      style: TextStyle(fontSize: 14.sp),
+      decoration: InputDecoration(
+        hintText: 'Type a code, for example RCF-12-03',
+        prefixIcon: const Icon(Icons.keyboard_alt_outlined),
+        suffixIcon: IconButton(
+          tooltip: 'Add',
+          icon: const Icon(Icons.arrow_forward_rounded, color: _purple),
+          onPressed: () => _submit(_controller.text),
+        ),
+        filled: true,
+        fillColor: Colors.white,
+        isDense: true,
+        contentPadding: EdgeInsets.symmetric(vertical: 12.h),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12.r),
+          borderSide: const BorderSide(color: AppColors.divider),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12.r),
+          borderSide: const BorderSide(color: AppColors.divider),
+        ),
+      ),
     );
   }
 }
@@ -717,6 +816,11 @@ class _ReceiveLineCard extends StatelessWidget {
       final (icon, iconColor, kindLabel) = switch (line.kind) {
         'box' => (Icons.inventory_2_outlined, const Color(0xFF7C3AED), 'BOX'),
         'unit' => (Icons.sell_outlined, const Color(0xFF2563EB), 'UNIT'),
+        'box_content' => (
+          Icons.inventory_outlined,
+          const Color(0xFF7C3AED),
+          'BOX ITEM',
+        ),
         _ => (Icons.category_outlined, const Color(0xFF475569), 'COUNTED'),
       };
 
@@ -766,7 +870,8 @@ class _ReceiveLineCard extends StatelessWidget {
                           children: [
                             if ((line.unitCode ?? '').isNotEmpty)
                               _Tag(text: line.unitCode!),
-                            if (line.code.isNotEmpty)
+                            if (line.code.isNotEmpty &&
+                                line.code != line.unitCode)
                               Text(
                                 line.code,
                                 style: TextStyle(
@@ -775,7 +880,7 @@ class _ReceiveLineCard extends StatelessWidget {
                                 ),
                               ),
                             _Tag(text: kindLabel, color: iconColor),
-                            if (line.isProduct)
+                            if (line.hasCount)
                               InkWell(
                                 onTap: line.site.value == null
                                     ? null
@@ -829,8 +934,9 @@ class _ReceiveLineCard extends StatelessWidget {
                               dense: true,
                             ),
                           ),
-                          if (line.sourceCustody == 'at_site')
-                            const CustodyBadge(sourceCustody: 'at_site'),
+                          if (line.sourceCustody == 'at_site' ||
+                              line.sourceCustody == 'missing')
+                            CustodyBadge(sourceCustody: line.sourceCustody),
                         ],
                       ),
                     ),
@@ -962,6 +1068,10 @@ class _DamageForm extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return Obx(() => _build(context));
+  }
+
+  Widget _build(BuildContext context) {
     return Container(
       padding: EdgeInsets.fromLTRB(14.w, 10.h, 14.w, 14.h),
       decoration: const BoxDecoration(
@@ -970,7 +1080,7 @@ class _DamageForm extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (line.isProduct && line.quantity.value > 1) ...[
+          if (line.countable && line.quantity.value > 1) ...[
             Row(
               children: [
                 Text(
@@ -1082,7 +1192,15 @@ class _BoxContents extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return Obx(() => _build(context));
+  }
+
+  Widget _build(BuildContext context) {
     final overrides = line.overrideCount;
+    final boxDamaged = line.verdict.value == VerdictResult.damaged;
+    final following = line.contentVerdicts
+        .where((c) => c.result.value == null)
+        .length;
     return Column(
       children: [
         const Divider(height: 1, color: Color(0xFFF1F5F9)),
@@ -1111,7 +1229,9 @@ class _BoxContents extends StatelessWidget {
                 Text(
                   overrides > 0
                       ? '$overrides marked'
-                      : 'All follow the box',
+                      : (boxDamaged
+                            ? 'All marked damaged'
+                            : 'All follow the box'),
                   style: TextStyle(
                     fontSize: 10.5.sp,
                     color: overrides > 0
@@ -1130,8 +1250,44 @@ class _BoxContents extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(12.w, 4.h, 12.w, 10.h),
             child: Column(
               children: [
+                if (boxDamaged && following > 0)
+                  Container(
+                    width: double.infinity,
+                    margin: EdgeInsets.only(bottom: 8.h),
+                    padding: EdgeInsets.all(10.w),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFFBEB),
+                      borderRadius: BorderRadius.circular(8.r),
+                      border: Border.all(color: const Color(0xFFFDE68A)),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'The Box is damaged, so its contents are marked '
+                            'damaged too. Mark the contents that are fine.',
+                            style: TextStyle(
+                              fontSize: 11.sp,
+                              color: const Color(0xFF92400E),
+                            ),
+                          ),
+                        ),
+                        8.wBox,
+                        TextButton(
+                          onPressed: () {
+                            for (final cv in line.contentVerdicts) {
+                              if (cv.result.value == null) {
+                                cv.result.value = VerdictResult.ok;
+                              }
+                            }
+                          },
+                          child: const Text('All contents OK'),
+                        ),
+                      ],
+                    ),
+                  ),
                 for (final cv in line.contentVerdicts)
-                  _BoxContentRow(cv: cv),
+                  _BoxContentRow(cv: cv, boxDamaged: boxDamaged),
               ],
             ),
           ),
@@ -1142,7 +1298,8 @@ class _BoxContents extends StatelessWidget {
 
 class _BoxContentRow extends StatelessWidget {
   final BoxContentVerdict cv;
-  const _BoxContentRow({required this.cv});
+  final bool boxDamaged;
+  const _BoxContentRow({required this.cv, required this.boxDamaged});
 
   @override
   Widget build(BuildContext context) {
@@ -1198,6 +1355,16 @@ class _BoxContentRow extends StatelessWidget {
             8.hBox,
             Row(
               children: [
+                if (boxDamaged || result == VerdictResult.ok) ...[
+                  _MiniButton(
+                    label: 'OK',
+                    selected: result == VerdictResult.ok,
+                    fg: const Color(0xFF15803D),
+                    bg: const Color(0xFFDCFCE7),
+                    onTap: () => cv.result.value = VerdictResult.ok,
+                  ),
+                  6.wBox,
+                ],
                 _MiniButton(
                   label: 'Damaged',
                   selected: result == VerdictResult.damaged,
@@ -1221,7 +1388,7 @@ class _BoxContentRow extends StatelessWidget {
                 ),
               ],
             ),
-            if (result != null && qty > 1) ...[
+            if (result != null && result != VerdictResult.ok && qty > 1) ...[
               8.hBox,
               Row(
                 children: [
@@ -1289,7 +1456,7 @@ class _ReceivedSection extends StatelessWidget {
                         color: Color(0xFF16A34A),
                       ),
                       title: Text(
-                        line.isProduct
+                        line.countable
                             ? '${line.name} ×${line.receivedQty.value}'
                             : '${line.name}${(line.unitCode ?? '').isNotEmpty ? ' · ${line.unitCode}' : ''}',
                         style: TextStyle(

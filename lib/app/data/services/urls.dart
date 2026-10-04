@@ -27,6 +27,7 @@ const String rentalsUrl = 'api/tenant/rentals';
 const String mixedWarehouseVerificationUrl =
     'api/tenant/rentals/warehouse-verification';
 const String warehouseCandidatesUrl = 'api/tenant/rentals/warehouse-candidates';
+const String rentalIssuesUrl = 'api/tenant/rentals/issues';
 String siteRentalWorkspaceUrl(String siteId) =>
     'api/tenant/sites/$siteId/rental';
 String siteRemoveItemsUrl(String siteId) =>
