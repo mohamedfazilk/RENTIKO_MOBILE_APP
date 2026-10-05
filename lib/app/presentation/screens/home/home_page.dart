@@ -580,6 +580,14 @@ class _OperationsGrid extends StatelessWidget {
                 isActive: true,
               ),
               _OperationCard(
+                title: 'Warehouse',
+                icon: Icons.warehouse_rounded,
+                color: const Color(0xFF6B21A8),
+                gradientColors: const [Color(0xFF6B21A8), Color(0xFF9333EA)],
+                onTap: () => Get.toNamed(AppRoutes.mixedWarehouseVerification),
+                isActive: true,
+              ),
+              _OperationCard(
                 title: 'Job Calendar',
                 icon: Icons.calendar_month_rounded,
                 color: const Color(0xFF6366F1),
