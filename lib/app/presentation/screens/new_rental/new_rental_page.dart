@@ -108,6 +108,7 @@ class NewRentalPage extends StatelessWidget {
           return Stack(
             children: [
               SingleChildScrollView(
+                controller: ctrl.scrollController,
                 padding: EdgeInsets.fromLTRB(
                   20.w,
                   20.h,

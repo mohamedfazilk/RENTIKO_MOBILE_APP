@@ -74,6 +74,25 @@ class NewRentalController extends GetxController {
   final RxBool isLoadingWorkspace = false.obs;
 
   final RxBool isReadOnly = false.obs;
+  final ScrollController scrollController = ScrollController();
+
+  void scrollToTop() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (scrollController.hasClients) {
+        scrollController.animateTo(
+          0.0,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  @override
+  void onClose() {
+    scrollController.dispose();
+    super.onClose();
+  }
 
   bool get hasNewItems =>
       scannedItems.any((item) => !item.isFromExistingWorkspace);
@@ -510,7 +529,8 @@ class NewRentalController extends GetxController {
         (item) => item.product.id == newProduct.id && item.kind == 'box',
       );
 
-      scannedItems.add(
+      scannedItems.insert(
+        0,
         ScannedItem(
           product: newProduct,
           initialQuantity: 1,
@@ -520,6 +540,7 @@ class NewRentalController extends GetxController {
         ),
       );
       vibrateFnSound();
+      scrollToTop();
       return;
     }
 
@@ -548,7 +569,8 @@ class NewRentalController extends GetxController {
         ),
       );
 
-      scannedItems.add(
+      scannedItems.insert(
+        0,
         ScannedItem(
           product: newProduct,
           initialQuantity: 1,
@@ -557,6 +579,7 @@ class NewRentalController extends GetxController {
         ),
       );
       vibrateFnSound();
+      scrollToTop();
       return;
     }
 
@@ -576,17 +599,24 @@ class NewRentalController extends GetxController {
 
       if (item.quantity.value < maxAvailable) {
         item.quantity.value++;
+        if (existingIndex > 0) {
+          scannedItems.removeAt(existingIndex);
+          scannedItems.insert(0, item);
+        }
         vibrateFnSound();
+        scrollToTop();
       } else {
         if (!Get.isSnackbarOpen) {
           showToast('Only $maxAvailable available in stock.', isError: true);
         }
       }
     } else {
-      scannedItems.add(
+      scannedItems.insert(
+        0,
         ScannedItem(product: newProduct, initialQuantity: 1, kind: 'product'),
       );
       vibrateFnSound();
+      scrollToTop();
     }
   }
 
