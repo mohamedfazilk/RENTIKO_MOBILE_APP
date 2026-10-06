@@ -159,11 +159,13 @@ class VerificationController extends GetxController {
 
     // Sort: Scanned item at top, pending items next, verified items at bottom
     list.sort((a, b) {
-      final aHighlighted = (highlightedItemId.value.isNotEmpty &&
+      final aHighlighted =
+          (highlightedItemId.value.isNotEmpty &&
               highlightedItemId.value == a.sanitizedId)
           ? 0
           : 1;
-      final bHighlighted = (highlightedItemId.value.isNotEmpty &&
+      final bHighlighted =
+          (highlightedItemId.value.isNotEmpty &&
               highlightedItemId.value == b.sanitizedId)
           ? 0
           : 1;
@@ -203,11 +205,13 @@ class VerificationController extends GetxController {
     }).toList();
 
     list.sort((a, b) {
-      final aHighlighted = (highlightedItemId.value.isNotEmpty &&
+      final aHighlighted =
+          (highlightedItemId.value.isNotEmpty &&
               highlightedItemId.value == a.sanitizedId)
           ? 0
           : 1;
-      final bHighlighted = (highlightedItemId.value.isNotEmpty &&
+      final bHighlighted =
+          (highlightedItemId.value.isNotEmpty &&
               highlightedItemId.value == b.sanitizedId)
           ? 0
           : 1;
@@ -238,8 +242,17 @@ class VerificationController extends GetxController {
       if (rawUnit.isNotEmpty) {
         if ((v.item.unitCode ?? '').toLowerCase() == rawUnit) return true;
         if ((v.issue?.unitCode ?? '').toLowerCase() == rawUnit) return true;
-        if (v.item.units.any((u) => u.code.toLowerCase() == rawUnit || u.id.toLowerCase() == rawUnit)) return true;
-        if (v.item.contents.any((c) => (c.unitCode ?? '').toLowerCase() == rawUnit || (c.boxUnitId ?? '').toLowerCase() == rawUnit)) return true;
+        if (v.item.units.any(
+          (u) =>
+              u.code.toLowerCase() == rawUnit || u.id.toLowerCase() == rawUnit,
+        ))
+          return true;
+        if (v.item.contents.any(
+          (c) =>
+              (c.unitCode ?? '').toLowerCase() == rawUnit ||
+              (c.boxUnitId ?? '').toLowerCase() == rawUnit,
+        ))
+          return true;
         return false;
       }
 
@@ -540,7 +553,11 @@ class VerificationController extends GetxController {
   }
 
   // ── Set Verdict ──────────────────────────────────────────────────────────
-  void setVerdict(dynamic target, VerdictResult result, {bool isIssue = false}) {
+  void setVerdict(
+    dynamic target,
+    VerdictResult result, {
+    bool isIssue = false,
+  }) {
     ItemVerdict? v;
     if (target is ItemVerdict) {
       v = target;
@@ -586,6 +603,7 @@ class VerificationController extends GetxController {
     }
     verdicts.refresh();
     issueVerdicts.refresh();
+    vibrateFn();
   }
 
   // ── Photo Management ─────────────────────────────────────────────────────
@@ -653,15 +671,19 @@ class VerificationController extends GetxController {
 
   bool get hasUnsavedProgress =>
       verifiedCount > 0 ||
-      verdicts.any((v) =>
-          v.overrideCount > 0 ||
-          v.photoLocalPaths.isNotEmpty ||
-          v.damageDescription.value.trim().isNotEmpty ||
-          v.missingNotes.value.trim().isNotEmpty) ||
-      issueVerdicts.any((v) =>
-          v.photoLocalPaths.isNotEmpty ||
-          v.damageDescription.value.trim().isNotEmpty ||
-          v.missingNotes.value.trim().isNotEmpty);
+      verdicts.any(
+        (v) =>
+            v.overrideCount > 0 ||
+            v.photoLocalPaths.isNotEmpty ||
+            v.damageDescription.value.trim().isNotEmpty ||
+            v.missingNotes.value.trim().isNotEmpty,
+      ) ||
+      issueVerdicts.any(
+        (v) =>
+            v.photoLocalPaths.isNotEmpty ||
+            v.damageDescription.value.trim().isNotEmpty ||
+            v.missingNotes.value.trim().isNotEmpty,
+      );
 
   int get totalPiecesCount {
     int total = 0;
@@ -919,7 +941,9 @@ class VerificationController extends GetxController {
 
     final allVerdicts = [...issueVerdicts, ...verdicts];
 
-    final pendingItems = allVerdicts.where((v) => v.result.value == null).toList();
+    final pendingItems = allVerdicts
+        .where((v) => v.result.value == null)
+        .toList();
     if (pendingItems.isNotEmpty) {
       showToast(
         'Please verify all items before submitting (${pendingItems.length} pending).',
@@ -1011,7 +1035,9 @@ class VerificationController extends GetxController {
 
     final allVerdicts = [...issueVerdicts, ...verdicts];
 
-    final pendingItems = allVerdicts.where((v) => v.result.value == null).toList();
+    final pendingItems = allVerdicts
+        .where((v) => v.result.value == null)
+        .toList();
     if (pendingItems.isNotEmpty) {
       showToast(
         'Please verify all items before submitting (${pendingItems.length} pending).',
