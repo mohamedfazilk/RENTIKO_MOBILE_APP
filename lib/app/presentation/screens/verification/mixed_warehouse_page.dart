@@ -207,8 +207,19 @@ Future<void> _handleOutcome(
       } else if (line.isBox) {
         line.showContents.value = true;
         if (focusContent != null) {
+          final cCode = (focusContent.content.unitCode != null &&
+                  focusContent.content.unitCode!.isNotEmpty)
+              ? focusContent.content.unitCode!
+              : focusContent.content.code;
+          final cName = cCode.isNotEmpty
+              ? '${focusContent.content.name} ($cCode)'
+              : focusContent.content.name;
+          final bCode = (line.unitCode != null && line.unitCode!.isNotEmpty)
+              ? line.unitCode!
+              : line.code;
+          final bName = bCode.isNotEmpty ? '${line.name} ($bCode)' : line.name;
           showToast(
-            '${focusContent.content.name} is packed in ${line.name}. '
+            '$cName is packed in $bName. '
             'Check the box contents below.',
             isError: false,
           );

@@ -635,6 +635,9 @@ void showQuickVerdictSheet(
   final String displayCode = isContentScan
       ? (matchedContent.content.unitCode ?? matchedContent.content.code)
       : (verdict.item.effectiveUnitCode ?? verdict.item.code);
+  final String displayNameWithCode = displayCode.isNotEmpty
+      ? '$displayName ($displayCode)'
+      : displayName;
   final int displayQty = isContentScan
       ? matchedContent.content.quantity
       : verdict.totalQty;
@@ -928,7 +931,7 @@ void showQuickVerdictSheet(
                             );
                           }
                           if (Get.isBottomSheetOpen == true) Get.back();
-                          showToast('Marked OK: $displayName');
+                          showToast('Marked OK: $displayNameWithCode');
                         },
                         icon: const Icon(
                           Icons.check_circle_rounded,
@@ -1331,7 +1334,7 @@ void showQuickVerdictSheet(
                         child: ElevatedButton(
                           onPressed: () {
                             if (Get.isBottomSheetOpen == true) Get.back();
-                            showToast('Saved Damaged details for $displayName');
+                            showToast('Saved Damaged details for $displayNameWithCode');
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFFF59E0B),
@@ -1422,7 +1425,7 @@ void showQuickVerdictSheet(
                         child: ElevatedButton(
                           onPressed: () {
                             if (Get.isBottomSheetOpen == true) Get.back();
-                            showToast('Marked Missing: $displayName');
+                            showToast('Marked Missing: $displayNameWithCode');
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFFEF4444),

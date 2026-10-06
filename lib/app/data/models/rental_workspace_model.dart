@@ -70,6 +70,18 @@ class RentalBoxContent {
       quantity: (json['quantity'] as num?)?.toInt() ?? 1,
     );
   }
+
+  String get displayCode {
+    if (unitCode != null && unitCode!.isNotEmpty) return unitCode!;
+    if (code.isNotEmpty) return code;
+    return '';
+  }
+
+  String get displayNameWithCode {
+    final c = displayCode;
+    if (c.isNotEmpty) return '$name ($c)';
+    return name;
+  }
 }
 
 class RentalBoxItem {
@@ -223,6 +235,19 @@ class RentalAtSiteItem {
     return null;
   }
 
+  String get displayCode {
+    final uCode = effectiveUnitCode;
+    if (uCode != null && uCode.isNotEmpty) return uCode;
+    if (code.isNotEmpty) return code;
+    return '';
+  }
+
+  String get displayNameWithCode {
+    final c = displayCode;
+    if (c.isNotEmpty) return '$name ($c)';
+    return name;
+  }
+
   int get effectiveTotalQuantity {
     if (kind == 'product') return quantity;
     if (kind == 'unit_product' || kind == 'unit') {
@@ -338,6 +363,18 @@ class RentalIssueItem {
       damageReportId: damage?['damageReportId']?.toString(),
       damageEvidence: evidenceList,
     );
+  }
+
+  String get displayCode {
+    if (unitCode != null && unitCode!.isNotEmpty) return unitCode!;
+    if (productCode.isNotEmpty) return productCode;
+    return '';
+  }
+
+  String get displayNameWithCode {
+    final c = displayCode;
+    if (c.isNotEmpty) return '$productName ($c)';
+    return productName;
   }
 
   RentalAtSiteItem toAtSiteItem() {

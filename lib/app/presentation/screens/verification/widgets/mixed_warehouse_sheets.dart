@@ -294,9 +294,13 @@ Future<void> showMixedScannerSheet(
                       case ScanAdded(:final line, :final alreadyScanned):
                         lastIsError.value = false;
                         final where = line.site.value?.siteName ?? 'no Site';
+                        final code = (line.unitCode != null && line.unitCode!.isNotEmpty)
+                            ? line.unitCode!
+                            : line.code;
+                        final nameWithCode = code.isNotEmpty ? '${line.name} ($code)' : line.name;
                         lastMessage.value = alreadyScanned
-                            ? '${line.name} is already in the list ($where)'
-                            : 'Added ${line.name} → $where';
+                            ? '$nameWithCode is already in the list ($where)'
+                            : 'Added $nameWithCode → $where';
                         if (line.hasCount || (line.isBox && !alreadyScanned)) {
                           pending = outcome;
                           if (Get.isBottomSheetOpen == true) Get.back();

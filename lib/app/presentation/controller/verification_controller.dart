@@ -84,6 +84,9 @@ class ItemVerdict {
   int get overrideCount =>
       boxContentVerdicts.where((c) => c.isOverridden).length;
 
+  String get displayNameWithCode => item.displayNameWithCode;
+  String get displayCode => item.displayCode;
+
   String get sanitizedId {
     final rawKind = item.kind;
     final kindStr = rawKind == 'unit_product' ? 'unit' : rawKind;
@@ -441,8 +444,15 @@ class VerificationController extends GetxController {
                 result.unit?.unitCode ??
                 result.product?.productCode ??
                 'Item';
+            final itemCode =
+                result.unit?.unitCode ??
+                result.product?.productCode ??
+                '';
+            final displayItem = (itemCode.isNotEmpty && !itemName.contains(itemCode))
+                ? '$itemName ($itemCode)'
+                : itemName;
             showToast(
-              'Scanned item "$itemName" is not in this site\'s rental list.',
+              'Scanned item "$displayItem" is not in this site\'s rental list.',
               isError: true,
             );
             return null;
@@ -1072,7 +1082,7 @@ class VerificationController extends GetxController {
       if (v.result.value == VerdictResult.damaged) {
         if (v.damageDescription.value.trim().isEmpty) {
           showToast(
-            'Please enter a damage description for ${v.item.name}.',
+            'Please enter a damage description for ${v.displayNameWithCode}.',
             isError: true,
           );
           return;
@@ -1164,7 +1174,7 @@ class VerificationController extends GetxController {
       if (v.result.value == VerdictResult.damaged) {
         if (v.damageDescription.value.trim().isEmpty) {
           showToast(
-            'Please enter a damage description for ${v.item.name}.',
+            'Please enter a damage description for ${v.displayNameWithCode}.',
             isError: true,
           );
           return;
