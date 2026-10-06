@@ -130,15 +130,23 @@ class SiteLabel extends StatelessWidget {
 
 Future<WarehouseSiteChoice?> showSiteChoiceSheet({
   required String productName,
+  String? productCode,
   required List<WarehouseSiteChoice> choices,
 }) {
   return Get.bottomSheet<WarehouseSiteChoice>(
     Container(
-      constraints: BoxConstraints(maxHeight: Get.height * 0.75),
-      padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 16.h),
+      constraints: BoxConstraints(maxHeight: Get.height * 0.8),
+      padding: EdgeInsets.fromLTRB(20.w, 14.h, 20.w, 20.h),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.1),
+            blurRadius: 20,
+            offset: const Offset(0, -5),
+          ),
+        ],
       ),
       child: SafeArea(
         top: false,
@@ -147,51 +155,195 @@ Future<WarehouseSiteChoice?> showSiteChoiceSheet({
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             sheetHandle(),
-            Text(
-              'Which Site are these from?',
-              style: TextStyle(
-                fontSize: 17.sp,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textH1,
-              ),
+            Row(
+              children: [
+                Container(
+                  width: 44.w,
+                  height: 44.w,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF3E8FF),
+                    borderRadius: BorderRadius.circular(12.r),
+                    border: Border.all(
+                      color: const Color(0xFFE9D5FF),
+                      width: 1.5,
+                    ),
+                  ),
+                  child: Center(
+                    child: Icon(
+                      Icons.add_location_alt_rounded,
+                      color: _purple,
+                      size: 22.w,
+                    ),
+                  ),
+                ),
+                12.wBox,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Select Source Site',
+                        style: TextStyle(
+                          fontSize: 17.sp,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textH1,
+                        ),
+                      ),
+                      3.hBox,
+                      Text(
+                        'Item found on ${choices.length} active sites',
+                        style: TextStyle(
+                          fontSize: 12.sp,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Get.back(),
+                  icon: Icon(
+                    Icons.close_rounded,
+                    color: AppColors.textCaption,
+                    size: 20.w,
+                  ),
+                ),
+              ],
             ),
-            4.hBox,
-            Text(
-              productName,
-              style: TextStyle(fontSize: 12.sp, color: AppColors.textMuted),
+            14.hBox,
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(12.r),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    padding: EdgeInsets.all(7.w),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(8.r),
+                    ),
+                    child: Icon(
+                      Icons.inventory_2_outlined,
+                      size: 16.w,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  10.wBox,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          productName,
+                          style: TextStyle(
+                            fontSize: 13.5.sp,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textH1,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        if (productCode != null && productCode.isNotEmpty) ...[
+                          4.hBox,
+                          Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 6.w,
+                              vertical: 2.h,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEFF6FF),
+                              borderRadius: BorderRadius.circular(5.r),
+                              border: Border.all(
+                                color: const Color(0xFFBFDBFE),
+                                width: 0.8,
+                              ),
+                            ),
+                            child: Text(
+                              productCode,
+                              style: TextStyle(
+                                fontSize: 10.5.sp,
+                                fontWeight: FontWeight.w700,
+                                color: const Color(0xFF1D4ED8),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
             14.hBox,
             Flexible(
               child: ListView.separated(
                 shrinkWrap: true,
                 itemCount: choices.length,
-                separatorBuilder: (_, __) => 8.hBox,
+                separatorBuilder: (_, __) => 10.hBox,
                 itemBuilder: (ctx, i) {
                   final choice = choices[i];
-                  return InkWell(
-                    borderRadius: BorderRadius.circular(12.r),
-                    onTap: () => Get.back(result: choice),
-                    child: Container(
-                      padding: EdgeInsets.all(12.w),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(12.r),
-                        border: Border.all(color: AppColors.divider),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: SiteLabel(
-                              site: choice.site,
-                              customer: choice.customer,
+                  return Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14.r),
+                      onTap: () => Get.back(result: choice),
+                      child: Container(
+                        padding: EdgeInsets.all(14.w),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(14.r),
+                          border: Border.all(
+                            color: const Color(0xFFE2E8F0),
+                            width: 1.3,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.02),
+                              blurRadius: 6,
+                              offset: const Offset(0, 2),
                             ),
-                          ),
-                          8.wBox,
-                          CustodyBadge(
-                            sourceCustody: choice.sourceCustody,
-                            quantity: choice.quantity,
-                          ),
-                        ],
+                          ],
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 38.w,
+                              height: 38.w,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF3E8FF),
+                                borderRadius: BorderRadius.circular(10.r),
+                              ),
+                              child: Icon(
+                                Icons.business_rounded,
+                                size: 18.w,
+                                color: _purple,
+                              ),
+                            ),
+                            12.wBox,
+                            Expanded(
+                              child: SiteLabel(
+                                site: choice.site,
+                                customer: choice.customer,
+                              ),
+                            ),
+                            8.wBox,
+                            CustodyBadge(
+                              sourceCustody: choice.sourceCustody,
+                              quantity: choice.quantity,
+                            ),
+                            8.wBox,
+                            Icon(
+                              Icons.arrow_forward_ios_rounded,
+                              size: 13.w,
+                              color: const Color(0xFF94A3B8),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   );

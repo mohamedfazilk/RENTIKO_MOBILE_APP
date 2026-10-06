@@ -1334,7 +1334,9 @@ void showQuickVerdictSheet(
                         child: ElevatedButton(
                           onPressed: () {
                             if (Get.isBottomSheetOpen == true) Get.back();
-                            showToast('Saved Damaged details for $displayNameWithCode');
+                            showToast(
+                              'Saved Damaged details for $displayNameWithCode',
+                            );
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFFF59E0B),

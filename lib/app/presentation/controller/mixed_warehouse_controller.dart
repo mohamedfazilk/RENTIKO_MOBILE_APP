@@ -166,9 +166,15 @@ class ScanAdded extends ScanOutcome {
 /// and Sites that reported some of it missing.
 class ScanNeedsSite extends ScanOutcome {
   final String productName;
+  final String? productCode;
   final List<WarehouseCandidateRow> rows;
   final List<MissingIssue> issues;
-  const ScanNeedsSite(this.productName, this.rows, {this.issues = const []});
+  const ScanNeedsSite(
+    this.productName,
+    this.rows, {
+    this.productCode,
+    this.issues = const [],
+  });
 }
 
 class ScanFailed extends ScanOutcome {
@@ -356,7 +362,14 @@ class MixedWarehouseController extends GetxController {
       if (matches.isEmpty && issues.length == 1) {
         return _added(addIssue(issues.first));
       }
-      return ScanNeedsSite(product.name, matches, issues: issues);
+      return ScanNeedsSite(
+        product.name,
+        matches,
+        productCode: product.productCode.isNotEmpty
+            ? product.productCode
+            : null,
+        issues: issues,
+      );
     }
 
     return const ScanFailed('This code does not point to rental gear.');

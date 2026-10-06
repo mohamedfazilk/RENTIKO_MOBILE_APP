@@ -2,6 +2,7 @@ import 'dart:developer';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
@@ -19,13 +20,14 @@ import 'widgets/mixed_warehouse_sheets.dart';
 
 const _purple = Color(0xFF6B21A8);
 
-/// Receive gear from many Sites on one screen, without choosing a Site first.
+/// Receive gear from many Sites on one screen, with a clean unified workflow.
 class MixedWarehousePage extends StatelessWidget {
   const MixedWarehousePage({super.key});
 
   @override
   Widget build(BuildContext context) {
     final ctrl = Get.put(MixedWarehouseController());
+    final selectedSiteFilter = ''.obs;
 
     return PopScope(
       canPop: false,
@@ -50,6 +52,45 @@ class MixedWarehousePage extends StatelessWidget {
             weight: FontWeight.w700,
             family: context.fontBold,
           ),
+          actions: [
+            IconButton(
+              tooltip: 'Browse Active Items',
+              icon: Container(
+                padding: EdgeInsets.all(7.w),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFF1F5F9),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.search_rounded,
+                  size: 19.w,
+                  color: AppColors.textH1,
+                ),
+              ),
+              onPressed: () => showSearchPickSheet(
+                context,
+                ctrl,
+                onPicked: (line) => _editQuantity(line),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Add / Scan Product',
+              icon: Container(
+                padding: EdgeInsets.all(7.w),
+                decoration: BoxDecoration(
+                  color: _purple.withValues(alpha: 0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.qr_code_scanner_rounded,
+                  size: 19.w,
+                  color: _purple,
+                ),
+              ),
+              onPressed: () => _showScanOptionsSheet(context, ctrl),
+            ),
+            8.wBox,
+          ],
           bottom: const PreferredSize(
             preferredSize: Size.fromHeight(1),
             child: Divider(height: 1, color: AppColors.divider),
@@ -63,16 +104,30 @@ class MixedWarehousePage extends StatelessWidget {
                   child: ListView(
                     padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 24.h),
                     children: [
-                      _ActionRow(ctrl: ctrl),
-                      10.hBox,
-                      _CodeEntry(ctrl: ctrl),
-                      14.hBox,
+                      // ── Summary Status Badges ──────────────────────────────
                       _SummaryRow(ctrl: ctrl),
-                      _SiteStrip(ctrl: ctrl),
+
+                      // ── Site Filter Strip ──────────────────────────────────
+                      _SiteStrip(
+                        ctrl: ctrl,
+                        selectedSite: selectedSiteFilter,
+                      ),
                       14.hBox,
+
+                      // ── Items To Send Section ──────────────────────────────
                       Obx(() {
-                        final open = ctrl.openLines;
-                        if (open.isEmpty) return _EmptyState(ctrl: ctrl);
+                        final allOpen = ctrl.openLines;
+                        if (allOpen.isEmpty) return _EmptyState(ctrl: ctrl);
+
+                        final filterSite = selectedSiteFilter.value;
+                        final open = filterSite.isEmpty
+                            ? allOpen
+                            : allOpen.where((l) {
+                                final sName =
+                                    l.site.value?.siteName ?? 'Choose Site';
+                                return sName == filterSite;
+                              }).toList();
+
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -90,9 +145,44 @@ class MixedWarehousePage extends StatelessWidget {
                               ),
                               10.hBox,
                             ],
+                            10.hBox,
+                            SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton.icon(
+                                onPressed: () =>
+                                    _showScanOptionsSheet(context, ctrl),
+                                icon: const Icon(
+                                  Icons.add_circle_outline_rounded,
+                                  size: 18,
+                                  color: _purple,
+                                ),
+                                label: Text(
+                                  'Scan / Add More Items',
+                                  style: TextStyle(
+                                    color: _purple,
+                                    fontFamily: context.fontBold,
+                                    fontSize: 13.sp,
+                                  ),
+                                ),
+                                style: OutlinedButton.styleFrom(
+                                  side: const BorderSide(
+                                    color: Color(0xFFE9D5FF),
+                                  ),
+                                  padding:
+                                      EdgeInsets.symmetric(vertical: 11.h),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12.r),
+                                  ),
+                                  backgroundColor: const Color(0xFFFAF5FF),
+                                ),
+                              ),
+                            ),
+                            14.hBox,
                           ],
                         );
                       }),
+
+                      // ── Saved / Received Section ───────────────────────────
                       _ReceivedSection(ctrl: ctrl),
                     ],
                   ),
@@ -100,6 +190,58 @@ class MixedWarehousePage extends StatelessWidget {
                 _BottomBar(ctrl: ctrl),
               ],
             ),
+            // ── Loading Overlay during item lookup ─────────────────
+            Obx(() {
+              if (!ctrl.isScanning.value) return const SizedBox.shrink();
+              return Positioned.fill(
+                child: Container(
+                  color: Colors.black.withValues(alpha: 0.35),
+                  child: Center(
+                    child: Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 22.w,
+                        vertical: 16.h,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16.r),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.15),
+                            blurRadius: 18,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            width: 22.w,
+                            height: 22.w,
+                            child: const CircularProgressIndicator(
+                              color: _purple,
+                              strokeWidth: 2.5,
+                            ),
+                          ),
+                          14.wBox,
+                          Text(
+                            'Looking up item details…',
+                            style: TextStyle(
+                              fontSize: 14.sp,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textH1,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }),
+
+            // ── Submitting Overlay ───────────────────────────────────
             Obx(() {
               if (!ctrl.isSubmitting.value) return const SizedBox.shrink();
               return Positioned.fill(
@@ -139,37 +281,426 @@ class MixedWarehousePage extends StatelessWidget {
   }
 }
 
+Widget _buildDialogBadge({
+  required String label,
+  required Color bgColor,
+  required Color textColor,
+}) {
+  return Container(
+    padding: EdgeInsets.symmetric(horizontal: 7.w, vertical: 2.5.h),
+    decoration: BoxDecoration(
+      color: bgColor,
+      borderRadius: BorderRadius.circular(6.r),
+    ),
+    child: Text(
+      label,
+      style: TextStyle(
+        fontSize: 10.5.sp,
+        fontWeight: FontWeight.w700,
+        color: textColor,
+      ),
+    ),
+  );
+}
+
+// ── Leave / Discard Confirmation Dialog ──────────────────────────────────────
 Future<void> _confirmLeave(MixedWarehouseController ctrl) async {
   if (ctrl.isSubmitting.value) return;
   if (!ctrl.hasUnsavedProgress) {
     Get.back();
     return;
   }
+  HapticFeedback.lightImpact();
+
+  final open = ctrl.openCount;
+  final damaged = ctrl.damagedCount;
+  final okCount = open - damaged;
+  final sitesCount = ctrl.openCountBySite.keys
+      .where((s) => s != 'Choose Site')
+      .length;
+
   final leave = await Get.dialog<bool>(
-    AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: const Text('Leave without sending?'),
-      content: Text(
-        ctrl.openCount == 1
-            ? '1 scanned item is not saved yet. If you leave, you must scan it again.'
-            : '${ctrl.openCount} scanned items are not saved yet. If you leave, you must scan them again.',
+    Dialog(
+      backgroundColor: Colors.white,
+      elevation: 10,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20.r),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Get.back(result: false),
-          child: const Text('Keep scanning'),
+      insetPadding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 24.h),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(20.w, 24.h, 20.w, 20.h),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Top Warning Avatar
+            Container(
+              width: 58.w,
+              height: 58.w,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: const Color(0xFFFEF3C7),
+                border: Border.all(
+                  color: const Color(0xFFFDE68A),
+                  width: 1.5,
+                ),
+              ),
+              child: Center(
+                child: Icon(
+                  Icons.warning_amber_rounded,
+                  size: 32.w,
+                  color: const Color(0xFFD97706),
+                ),
+              ),
+            ),
+            16.hBox,
+
+            // Title
+            Text(
+              'Leave without saving?',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 18.sp,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textH1,
+              ),
+            ),
+            8.hBox,
+
+            // Description
+            Text(
+              open == 1
+                  ? '1 scanned item has not been confirmed yet. Leaving now will discard your intake progress.'
+                  : '$open scanned items have not been confirmed yet. Leaving now will discard your intake progress.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13.sp,
+                color: AppColors.textMuted,
+                height: 1.4,
+              ),
+            ),
+            16.hBox,
+
+            // Info Summary Card
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(12.r),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    padding: EdgeInsets.all(8.r),
+                    decoration: BoxDecoration(
+                      color: _purple.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(8.r),
+                    ),
+                    child: Icon(
+                      Icons.warehouse_rounded,
+                      size: 20.w,
+                      color: _purple,
+                    ),
+                  ),
+                  10.wBox,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '$open Unsaved Scanned Item${open == 1 ? '' : 's'}',
+                          style: TextStyle(
+                            fontSize: 13.sp,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textH1,
+                          ),
+                        ),
+                        4.hBox,
+                        Wrap(
+                          spacing: 6.w,
+                          runSpacing: 4.h,
+                          children: [
+                            if (okCount > 0)
+                              _buildDialogBadge(
+                                label: '$okCount OK',
+                                bgColor: const Color(0xFFDCFCE7),
+                                textColor: const Color(0xFF15803D),
+                              ),
+                            if (damaged > 0)
+                              _buildDialogBadge(
+                                label: '$damaged Damaged',
+                                bgColor: const Color(0xFFFEF3C7),
+                                textColor: const Color(0xFFB45309),
+                              ),
+                            if (sitesCount > 0)
+                              _buildDialogBadge(
+                                label:
+                                    '$sitesCount Site${sitesCount == 1 ? '' : 's'}',
+                                bgColor: const Color(0xFFEFF6FF),
+                                textColor: const Color(0xFF1D4ED8),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            20.hBox,
+
+            // Action Buttons
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Get.back(result: false),
+                    style: OutlinedButton.styleFrom(
+                      padding: EdgeInsets.symmetric(vertical: 12.h),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12.r),
+                      ),
+                      side: const BorderSide(color: Color(0xFFCBD5E1)),
+                    ),
+                    child: Text(
+                      'Keep Scanning',
+                      style: TextStyle(
+                        fontSize: 14.sp,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textH1,
+                      ),
+                    ),
+                  ),
+                ),
+                12.wBox,
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: () => Get.back(result: true),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFDC2626),
+                      elevation: 0,
+                      padding: EdgeInsets.symmetric(vertical: 12.h),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12.r),
+                      ),
+                    ),
+                    child: Text(
+                      'Discard & Leave',
+                      style: TextStyle(
+                        fontSize: 14.sp,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
-        TextButton(
-          onPressed: () => Get.back(result: true),
-          child: const Text(
-            'Leave',
-            style: TextStyle(color: Color(0xFFDC2626)),
-          ),
-        ),
-      ],
+      ),
     ),
   );
   if (leave == true) Get.back();
+}
+
+// ── Submit / Receive Confirmation Dialog ─────────────────────────────────────
+void _showReceiveConfirmDialog(
+  BuildContext context,
+  MixedWarehouseController ctrl,
+) {
+  final problem = ctrl.validateBeforeSubmit();
+  if (problem != null) {
+    showToast(problem, isError: true);
+    return;
+  }
+
+  HapticFeedback.lightImpact();
+
+  final open = ctrl.openCount;
+  final damaged = ctrl.damagedCount;
+  final okCount = open - damaged;
+  final sitesCount = ctrl.openCountBySite.keys
+      .where((s) => s != 'Choose Site')
+      .length;
+
+  Get.dialog(
+    Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22.r)),
+      backgroundColor: Colors.white,
+      elevation: 10,
+      insetPadding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 24.h),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(20.w, 24.h, 20.w, 20.h),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Top Warehouse Icon Avatar
+            Container(
+              width: 62.w,
+              height: 62.w,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: _purple.withValues(alpha: 0.1),
+                border: Border.all(
+                  color: _purple.withValues(alpha: 0.25),
+                  width: 2,
+                ),
+              ),
+              child: Center(
+                child: Icon(
+                  Icons.warehouse_rounded,
+                  size: 30.w,
+                  color: _purple,
+                ),
+              ),
+            ),
+            16.hBox,
+
+            // Title
+            Text(
+              'Confirm Warehouse Receipt',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 18.sp,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textH1,
+              ),
+            ),
+            8.hBox,
+
+            Text(
+              open == 1
+                  ? 'Confirm receiving 1 item back into the warehouse?'
+                  : 'Confirm receiving $open items back into the warehouse?',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13.sp,
+                color: AppColors.textMuted,
+              ),
+            ),
+            16.hBox,
+
+            // Summary Breakdown Card
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.all(14.w),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(14.r),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Total Items to Receive',
+                        style: TextStyle(
+                          fontSize: 13.sp,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                      Text(
+                        '$open',
+                        style: TextStyle(
+                          fontSize: 15.sp,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textH1,
+                        ),
+                      ),
+                    ],
+                  ),
+                  10.hBox,
+                  Row(
+                    children: [
+                      if (okCount > 0)
+                        _buildDialogBadge(
+                          label: '$okCount Good / OK',
+                          bgColor: const Color(0xFFDCFCE7),
+                          textColor: const Color(0xFF15803D),
+                        ),
+                      if (okCount > 0 && damaged > 0) 6.wBox,
+                      if (damaged > 0)
+                        _buildDialogBadge(
+                          label: '$damaged Damaged',
+                          bgColor: const Color(0xFFFEF3C7),
+                          textColor: const Color(0xFFB45309),
+                        ),
+                      const Spacer(),
+                      if (sitesCount > 0)
+                        Text(
+                          '$sitesCount Site${sitesCount == 1 ? '' : 's'}',
+                          style: TextStyle(
+                            fontSize: 11.5.sp,
+                            color: AppColors.textCaption,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            20.hBox,
+
+            // Action Buttons
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Get.back(),
+                    style: OutlinedButton.styleFrom(
+                      padding: EdgeInsets.symmetric(vertical: 12.h),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12.r),
+                      ),
+                      side: const BorderSide(color: Color(0xFFCBD5E1)),
+                    ),
+                    child: Text(
+                      'Keep Editing',
+                      style: TextStyle(
+                        fontSize: 14.sp,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textH1,
+                      ),
+                    ),
+                  ),
+                ),
+                12.wBox,
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: () {
+                      Get.back();
+                      _send(context, ctrl);
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _purple,
+                      elevation: 0,
+                      padding: EdgeInsets.symmetric(vertical: 12.h),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12.r),
+                      ),
+                    ),
+                    child: Text(
+                      'Confirm & Save',
+                      style: TextStyle(
+                        fontSize: 14.sp,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 Future<void> _handleOutcome(
@@ -179,7 +710,12 @@ Future<void> _handleOutcome(
   switch (outcome) {
     case ScanFailed(:final message):
       showToast(message, isError: true);
-    case ScanNeedsSite(:final productName, :final rows, :final issues):
+    case ScanNeedsSite(
+        :final productName,
+        :final productCode,
+        :final rows,
+        :final issues,
+      ):
       final rowChoices = rows.map(WarehouseSiteChoice.fromRow).toList();
       final issueChoices = issues
           .map(
@@ -193,6 +729,7 @@ Future<void> _handleOutcome(
           .toList();
       final choice = await showSiteChoiceSheet(
         productName: productName,
+        productCode: productCode,
         choices: [...rowChoices, ...issueChoices],
       );
       if (choice == null) return;
@@ -234,6 +771,9 @@ Future<void> _chooseSite(
 ) async {
   final choice = await showSiteChoiceSheet(
     productName: line.name,
+    productCode: (line.unitCode != null && line.unitCode!.isNotEmpty)
+        ? line.unitCode
+        : line.code,
     choices: line.siteChoices,
   );
   if (choice == null) return;
@@ -245,46 +785,101 @@ Future<void> _editQuantity(ReceiveLine line) async {
   final draft = line.quantity.value.obs;
   final max = line.maxQuantity.value;
   final input = TextEditingController(text: '${draft.value}');
+
   final saved = await Get.bottomSheet<bool>(
     Container(
-      padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 16.h),
+      constraints: BoxConstraints(maxHeight: Get.height * 0.75),
+      padding: EdgeInsets.fromLTRB(20.w, 14.h, 20.w, 20.h),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.1),
+            blurRadius: 20,
+            offset: const Offset(0, -5),
+          ),
+        ],
       ),
       child: SafeArea(
         top: false,
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             sheetHandle(),
+            Container(
+              width: 48.w,
+              height: 48.w,
+              decoration: BoxDecoration(
+                color: const Color(0xFFF3E8FF),
+                shape: BoxShape.circle,
+                border: Border.all(color: const Color(0xFFE9D5FF), width: 1.5),
+              ),
+              child: Center(
+                child: Icon(
+                  Icons.calculate_outlined,
+                  color: _purple,
+                  size: 24.w,
+                ),
+              ),
+            ),
+            12.hBox,
             Text(
-              'How many ${line.name} came back?',
+              'How many came back?',
               style: TextStyle(
                 fontSize: 17.sp,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w800,
                 color: AppColors.textH1,
               ),
             ),
+            4.hBox,
+            Text(
+              [
+                line.name,
+                if ((line.unitCode ?? line.code).isNotEmpty)
+                  '(${line.unitCode ?? line.code})',
+              ].join(' '),
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12.sp, color: AppColors.textMuted),
+            ),
             if (line.site.value != null) ...[
-              8.hBox,
-              SiteLabel(
-                site: line.site.value!,
-                customer: line.customer.value,
-                dense: true,
+              10.hBox,
+              Container(
+                padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 5.h),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(8.r),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.location_on_rounded, size: 13.w, color: _purple),
+                    4.wBox,
+                    Text(
+                      line.site.value!.siteName,
+                      style: TextStyle(
+                        fontSize: 11.5.sp,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textH1,
+                      ),
+                    ),
+                    if (max > 0) ...[
+                      6.wBox,
+                      Text(
+                        '•  $max out',
+                        style: TextStyle(
+                          fontSize: 11.sp,
+                          color: AppColors.textCaption,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ],
-            if (max > 0) ...[
-              6.hBox,
-              Text(
-                line.isFound
-                    ? '$max reported missing on this Site'
-                    : '$max out on this Site',
-                style: TextStyle(fontSize: 12.sp, color: AppColors.textMuted),
-              ),
-            ],
-            16.hBox,
+            20.hBox,
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -295,7 +890,7 @@ Future<void> _editQuantity(ReceiveLine line) async {
                     input.text = '${draft.value}';
                   },
                 ),
-                16.wBox,
+                20.wBox,
                 SizedBox(
                   width: 90.w,
                   child: TextField(
@@ -303,8 +898,9 @@ Future<void> _editQuantity(ReceiveLine line) async {
                     textAlign: TextAlign.center,
                     keyboardType: TextInputType.number,
                     style: TextStyle(
-                      fontSize: 24.sp,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 28.sp,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textH1,
                     ),
                     onChanged: (v) {
                       final n = int.tryParse(v) ?? 0;
@@ -326,10 +922,11 @@ Future<void> _editQuantity(ReceiveLine line) async {
                     },
                     decoration: const InputDecoration(
                       border: UnderlineInputBorder(),
+                      isDense: true,
                     ),
                   ),
                 ),
-                16.wBox,
+                20.wBox,
                 _RoundIconButton(
                   icon: Icons.add_rounded,
                   onTap: () {
@@ -340,31 +937,54 @@ Future<void> _editQuantity(ReceiveLine line) async {
               ],
             ),
             if (max > 0) ...[
-              10.hBox,
-              Center(
-                child: TextButton(
-                  onPressed: () {
-                    draft.value = max;
-                    input.text = '$max';
-                  },
-                  child: Text('All $max came back'),
+              12.hBox,
+              InkWell(
+                onTap: () {
+                  draft.value = max;
+                  input.text = '$max';
+                },
+                borderRadius: BorderRadius.circular(20.r),
+                child: Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 12.w,
+                    vertical: 4.h,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF3E8FF),
+                    borderRadius: BorderRadius.circular(20.r),
+                  ),
+                  child: Text(
+                    'All $max came back',
+                    style: TextStyle(
+                      fontSize: 11.5.sp,
+                      fontWeight: FontWeight.w700,
+                      color: _purple,
+                    ),
+                  ),
                 ),
               ),
             ],
-            12.hBox,
+            20.hBox,
             SizedBox(
               width: double.infinity,
-              height: 48.h,
+              height: 50.h,
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _purple,
                   foregroundColor: Colors.white,
+                  elevation: 0,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12.r),
                   ),
                 ),
                 onPressed: () => Get.back(result: true),
-                child: const Text('Save count'),
+                child: Text(
+                  'Save Quantity',
+                  style: TextStyle(
+                    fontSize: 15.sp,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
             ),
           ],
@@ -436,148 +1056,514 @@ Future<void> _pickPhoto(MixedWarehouseController ctrl, ReceiveLine line) async {
   }
 }
 
-class _ActionRow extends StatelessWidget {
-  final MixedWarehouseController ctrl;
-  const _ActionRow({required this.ctrl});
+// ── Scan Options Bottom Sheet ────────────────────────────────────────────────
+void _showScanOptionsSheet(
+  BuildContext context,
+  MixedWarehouseController ctrl,
+) {
+  Get.bottomSheet(
+    Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
+      ),
+      child: SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Handle
+            Container(
+              margin: EdgeInsets.only(top: 12.h),
+              width: 40.w,
+              height: 4.h,
+              decoration: BoxDecoration(
+                color: Colors.grey[300],
+                borderRadius: BorderRadius.circular(2.r),
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 8.h),
+              child: Row(
+                children: [
+                  AppText(
+                    'Add Product',
+                    size: 18,
+                    weight: FontWeight.w700,
+                    family: context.fontBold,
+                    color: AppColors.textH1,
+                  ),
+                  const Spacer(),
+                  GestureDetector(
+                    onTap: () => Get.back(),
+                    child: Container(
+                      padding: EdgeInsets.all(6.w),
+                      decoration: const BoxDecoration(
+                        color: AppColors.surface,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.close_rounded,
+                        size: 18.w,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 20.w),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: AppText(
+                  'Choose how to add an item to receive at warehouse',
+                  size: 13,
+                  color: AppColors.textCaption,
+                  family: context.fontRegular,
+                ),
+              ),
+            ),
+            20.hBox,
 
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          flex: 3,
-          child: Obx(() {
-            final busy = ctrl.isScanning.value;
-            return SizedBox(
-              height: 52.h,
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _purple,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12.r),
+            // Option 1: QR/Barcode Scanner
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 20.w),
+              child: InkWell(
+                onTap: () {
+                  if (Get.isBottomSheetOpen == true) {
+                    Get.back();
+                  }
+                  showMixedScannerSheet(
+                    context,
+                    ctrl,
+                    onNeedsInput: (outcome) => _handleOutcome(ctrl, outcome),
+                  );
+                },
+                borderRadius: BorderRadius.circular(16.r),
+                child: Container(
+                  padding: EdgeInsets.all(16.w),
+                  decoration: BoxDecoration(
+                    color: _purple.withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(16.r),
+                    border: Border.all(
+                      color: _purple.withValues(alpha: 0.2),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: EdgeInsets.all(12.w),
+                        decoration: BoxDecoration(
+                          color: _purple.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(12.r),
+                        ),
+                        child: Icon(
+                          Icons.qr_code_scanner_rounded,
+                          color: _purple,
+                          size: 24.w,
+                        ),
+                      ),
+                      14.wBox,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            AppText(
+                              'Scan QR / Barcode',
+                              size: 15,
+                              weight: FontWeight.w700,
+                              family: context.fontBold,
+                              color: AppColors.textH1,
+                            ),
+                            3.hBox,
+                            AppText(
+                              'Use camera to scan product or unit sticker',
+                              size: 12,
+                              color: AppColors.textMuted,
+                              family: context.fontRegular,
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        Icons.arrow_forward_ios_rounded,
+                        size: 16.w,
+                        color: _purple,
+                      ),
+                    ],
                   ),
                 ),
-                onPressed: busy
-                    ? null
-                    : () => showMixedScannerSheet(
-                        context,
-                        ctrl,
-                        onNeedsInput: (o) => _handleOutcome(ctrl, o),
-                      ),
-                icon: busy
-                    ? SizedBox(
-                        width: 18.w,
-                        height: 18.w,
-                        child: const CircularProgressIndicator(
-                          color: Colors.white,
-                          strokeWidth: 2.2,
+              ),
+            ),
+            12.hBox,
+
+            // Option 2: Manual Code Entry
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 20.w),
+              child: InkWell(
+                onTap: () {
+                  if (Get.isBottomSheetOpen == true) {
+                    Get.back();
+                  }
+                  _showManualEntrySheet(context, ctrl);
+                },
+                borderRadius: BorderRadius.circular(16.r),
+                child: Container(
+                  padding: EdgeInsets.all(16.w),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF0FDF4),
+                    borderRadius: BorderRadius.circular(16.r),
+                    border: Border.all(
+                      color: const Color(0xFF10B981).withValues(alpha: 0.2),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: EdgeInsets.all(12.w),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(12.r),
                         ),
-                      )
-                    : const Icon(Icons.qr_code_scanner_rounded),
-                label: Text(
-                  'Scan',
+                        child: Icon(
+                          Icons.keyboard_alt_outlined,
+                          color: const Color(0xFF10B981),
+                          size: 24.w,
+                        ),
+                      ),
+                      14.wBox,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            AppText(
+                              'Enter Code Manually',
+                              size: 15,
+                              weight: FontWeight.w700,
+                              family: context.fontBold,
+                              color: AppColors.textH1,
+                            ),
+                            3.hBox,
+                            AppText(
+                              'Type item code e.g. RTK:P:LIGHT or RTK:U:CAM-01',
+                              size: 12,
+                              color: AppColors.textMuted,
+                              family: context.fontRegular,
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        Icons.arrow_forward_ios_rounded,
+                        size: 16.w,
+                        color: const Color(0xFF10B981),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            12.hBox,
+
+            // Option 3: Browse Active Items
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 20.w),
+              child: InkWell(
+                onTap: () {
+                  if (Get.isBottomSheetOpen == true) {
+                    Get.back();
+                  }
+                  showSearchPickSheet(
+                    context,
+                    ctrl,
+                    onPicked: (line) => _editQuantity(line),
+                  );
+                },
+                borderRadius: BorderRadius.circular(16.r),
+                child: Container(
+                  padding: EdgeInsets.all(16.w),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEFF6FF),
+                    borderRadius: BorderRadius.circular(16.r),
+                    border: Border.all(
+                      color: const Color(0xFF3B82F6).withValues(alpha: 0.2),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: EdgeInsets.all(12.w),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF3B82F6).withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(12.r),
+                        ),
+                        child: Icon(
+                          Icons.manage_search_rounded,
+                          color: const Color(0xFF2563EB),
+                          size: 24.w,
+                        ),
+                      ),
+                      14.wBox,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            AppText(
+                              'Search Active Items',
+                              size: 15,
+                              weight: FontWeight.w700,
+                              family: context.fontBold,
+                              color: AppColors.textH1,
+                            ),
+                            3.hBox,
+                            AppText(
+                              'Pick from items currently on rent across sites',
+                              size: 12,
+                              color: AppColors.textMuted,
+                              family: context.fontRegular,
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        Icons.arrow_forward_ios_rounded,
+                        size: 16.w,
+                        color: const Color(0xFF2563EB),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            24.hBox,
+          ],
+        ),
+      ),
+    ),
+    isScrollControlled: true,
+  );
+}
+
+// ── Manual Code Entry Bottom Sheet ───────────────────────────────────────────
+void _showManualEntrySheet(
+  BuildContext context,
+  MixedWarehouseController ctrl,
+) {
+  final textController = TextEditingController();
+  final isSearching = false.obs;
+
+  Future<void> submit() async {
+    if (isSearching.value) return;
+    final val = textController.text.trim();
+    if (val.isEmpty) return;
+    isSearching.value = true;
+    try {
+      final outcome = await ctrl.handleScan(val);
+      if (Get.isBottomSheetOpen == true) {
+        Get.back();
+      }
+      if (outcome != null) {
+        await _handleOutcome(ctrl, outcome);
+      }
+    } finally {
+      isSearching.value = false;
+    }
+  }
+
+  Get.bottomSheet(
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
+        ),
+        child: SafeArea(
+          top: false,
+          bottom: MediaQuery.of(context).viewInsets.bottom == 0,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(20.w, 0, 20.w, 16.h),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    margin: EdgeInsets.only(top: 12.h),
+                    width: 40.w,
+                    height: 4.h,
+                    decoration: BoxDecoration(
+                      color: Colors.grey[300],
+                      borderRadius: BorderRadius.circular(2.r),
+                    ),
+                  ),
+                ),
+                16.hBox,
+                Row(
+                  children: [
+                    Container(
+                      padding: EdgeInsets.all(10.w),
+                      decoration: BoxDecoration(
+                        color: _purple.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(10.r),
+                      ),
+                      child: Icon(
+                        Icons.keyboard_alt_outlined,
+                        color: _purple,
+                        size: 20.w,
+                      ),
+                    ),
+                    12.wBox,
+                    AppText(
+                      'Enter Item Code',
+                      size: 18,
+                      weight: FontWeight.w700,
+                      family: context.fontBold,
+                      color: AppColors.textH1,
+                    ),
+                    const Spacer(),
+                    GestureDetector(
+                      onTap: () => Get.back(),
+                      child: Container(
+                        padding: EdgeInsets.all(6.w),
+                        decoration: const BoxDecoration(
+                          color: AppColors.surface,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.close_rounded,
+                          size: 18.w,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                8.hBox,
+                AppText(
+                  'Enter the product or unit code to add it to warehouse intake',
+                  size: 13,
+                  color: AppColors.textCaption,
+                  family: context.fontRegular,
+                ),
+                20.hBox,
+                Obx(() => TextField(
+                  controller: textController,
+                  autofocus: true,
+                  enabled: !isSearching.value,
+                  onTapOutside: (_) =>
+                      FocusManager.instance.primaryFocus?.unfocus(),
+                  textCapitalization: TextCapitalization.characters,
+                  inputFormatters: [
+                    TextInputFormatter.withFunction(
+                      (oldValue, newValue) =>
+                          newValue.copyWith(text: newValue.text.toUpperCase()),
+                    ),
+                  ],
                   style: TextStyle(
                     fontSize: 15.sp,
-                    fontFamily: context.fontBold,
+                    fontFamily: context.fontSemiBold,
+                    color: AppColors.textH1,
                   ),
-                ),
-              ),
-            );
-          }),
-        ),
-        10.wBox,
-        Expanded(
-          flex: 2,
-          child: SizedBox(
-            height: 52.h,
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: _purple,
-                side: BorderSide(color: _purple.withValues(alpha: 0.4)),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12.r),
-                ),
-              ),
-              onPressed: () =>
-                  showSearchPickSheet(context, ctrl, onPicked: _editQuantity),
-              icon: const Icon(Icons.search_rounded),
-              label: Text(
-                'Find',
-                style: TextStyle(fontSize: 15.sp, fontFamily: context.fontBold),
-              ),
+                  decoration: InputDecoration(
+                    hintText: 'e.g. RTK:P:LIGHT or RTK:U:CAM-01',
+                    hintStyle: TextStyle(
+                      fontSize: 14.sp,
+                      fontFamily: context.fontRegular,
+                      color: AppColors.textCaption,
+                    ),
+                    filled: true,
+                    fillColor: AppColors.surface,
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 16.w,
+                      vertical: 14.h,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12.r),
+                      borderSide: const BorderSide(color: AppColors.divider),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12.r),
+                      borderSide: const BorderSide(color: AppColors.divider),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12.r),
+                      borderSide: const BorderSide(
+                        color: _purple,
+                        width: 1.5,
+                      ),
+                    ),
+                    prefixIcon: Icon(
+                      Icons.tag_rounded,
+                      color: AppColors.textCaption,
+                      size: 20.w,
+                    ),
+                  ),
+                  onSubmitted: (_) => submit(),
+                )),
+                16.hBox,
+                Obx(() {
+                  final loading = isSearching.value;
+                  return SizedBox(
+                    width: double.infinity,
+                    height: 48.h,
+                    child: ElevatedButton(
+                      onPressed: loading ? null : submit,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _purple,
+                        disabledBackgroundColor:
+                            _purple.withValues(alpha: 0.6),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12.r),
+                        ),
+                        elevation: 0,
+                      ),
+                      child: loading
+                          ? Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                SizedBox(
+                                  width: 18.w,
+                                  height: 18.w,
+                                  child: const CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                10.wBox,
+                                Text(
+                                  'Looking up code…',
+                                  style: TextStyle(
+                                    fontSize: 14.sp,
+                                    fontFamily: context.fontBold,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ],
+                            )
+                          : Text(
+                              'Add Item',
+                              style: TextStyle(
+                                fontSize: 15.sp,
+                                fontFamily: context.fontBold,
+                                color: Colors.white,
+                              ),
+                            ),
+                    ),
+                  );
+                }),
+              ],
             ),
           ),
         ),
-      ],
-    );
-  }
-}
-
-/// Typed codes and hardware barcode scanners, which type the code and
-/// press Enter.
-class _CodeEntry extends StatefulWidget {
-  final MixedWarehouseController ctrl;
-  const _CodeEntry({required this.ctrl});
-
-  @override
-  State<_CodeEntry> createState() => _CodeEntryState();
-}
-
-class _CodeEntryState extends State<_CodeEntry> {
-  final _controller = TextEditingController();
-  final _focus = FocusNode();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    _focus.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit(String value) async {
-    final code = value.trim();
-    if (code.isEmpty) return;
-    _controller.clear();
-    final outcome = await widget.ctrl.handleScan(code);
-    if (outcome != null) await _handleOutcome(widget.ctrl, outcome);
-    if (mounted) _focus.requestFocus();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return TextField(
-      controller: _controller,
-      focusNode: _focus,
-      textInputAction: TextInputAction.done,
-      onSubmitted: _submit,
-      style: TextStyle(fontSize: 14.sp),
-      decoration: InputDecoration(
-        hintText: 'Item code',
-        prefixIcon: const Icon(Icons.keyboard_alt_outlined),
-        suffixIcon: IconButton(
-          tooltip: 'Add',
-          icon: const Icon(Icons.arrow_forward_rounded, color: _purple),
-          onPressed: () => _submit(_controller.text),
-        ),
-        filled: true,
-        fillColor: Colors.white,
-        isDense: true,
-        contentPadding: EdgeInsets.symmetric(vertical: 12.h),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12.r),
-          borderSide: const BorderSide(color: AppColors.divider),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12.r),
-          borderSide: const BorderSide(color: AppColors.divider),
-        ),
       ),
-    );
-  }
+    ),
+  );
 }
 
+// ── Summary Status Badges Row ────────────────────────────────────────────────
 class _SummaryRow extends StatelessWidget {
   final MixedWarehouseController ctrl;
   const _SummaryRow({required this.ctrl});
@@ -585,36 +1571,55 @@ class _SummaryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Obx(() {
-      // Touch the list so counts rebuild on every change.
       ctrl.lines.length;
+      final fixCount = ctrl.rejectedCount + ctrl.needsSiteCount;
+
       return Row(
         children: [
-          _Chip(
-            icon: Icons.inventory_2_outlined,
-            label: '${ctrl.openCount} To send',
-            bg: const Color(0xFFF3E8FF),
-            fg: _purple,
+          Expanded(
+            child: _SummaryBadgeCard(
+              label: 'To Send',
+              count: ctrl.openCount,
+              icon: Icons.outbox_rounded,
+              bgColor: const Color(0xFFF3E8FF),
+              textColor: _purple,
+              borderColor: const Color(0xFFE9D5FF),
+            ),
           ),
           6.wBox,
-          _Chip(
-            icon: Icons.warning_amber_rounded,
-            label: '${ctrl.damagedCount} Damaged',
-            bg: const Color(0xFFFEF3C7),
-            fg: const Color(0xFFB45309),
+          Expanded(
+            child: _SummaryBadgeCard(
+              label: 'Damaged',
+              count: ctrl.damagedCount,
+              icon: Icons.warning_amber_rounded,
+              bgColor: const Color(0xFFFEF3C7),
+              textColor: const Color(0xFFB45309),
+              borderColor: const Color(0xFFFDE68A),
+            ),
           ),
+          if (fixCount > 0) ...[
+            6.wBox,
+            Expanded(
+              child: _SummaryBadgeCard(
+                label: 'Fix',
+                count: fixCount,
+                icon: Icons.error_outline_rounded,
+                bgColor: const Color(0xFFFEE2E2),
+                textColor: const Color(0xFFB91C1C),
+                borderColor: const Color(0xFFFECACA),
+              ),
+            ),
+          ],
           6.wBox,
-          _Chip(
-            icon: Icons.error_outline_rounded,
-            label: '${ctrl.rejectedCount + ctrl.needsSiteCount} Fix',
-            bg: const Color(0xFFFEE2E2),
-            fg: const Color(0xFFB91C1C),
-          ),
-          6.wBox,
-          _Chip(
-            icon: Icons.check_circle_outline_rounded,
-            label: '${ctrl.receivedCount} Saved',
-            bg: const Color(0xFFDCFCE7),
-            fg: const Color(0xFF15803D),
+          Expanded(
+            child: _SummaryBadgeCard(
+              label: 'Saved',
+              count: ctrl.receivedCount,
+              icon: Icons.check_circle_outline_rounded,
+              bgColor: const Color(0xFFDCFCE7),
+              textColor: const Color(0xFF15803D),
+              borderColor: const Color(0xFFBBF7D0),
+            ),
           ),
         ],
       );
@@ -622,48 +1627,112 @@ class _SummaryRow extends StatelessWidget {
   }
 }
 
+class _SummaryBadgeCard extends StatelessWidget {
+  final String label;
+  final int count;
+  final IconData icon;
+  final Color bgColor;
+  final Color textColor;
+  final Color borderColor;
+
+  const _SummaryBadgeCard({
+    required this.label,
+    required this.count,
+    required this.icon,
+    required this.bgColor,
+    required this.textColor,
+    required this.borderColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 7.h),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(10.r),
+        border: Border.all(color: borderColor, width: 1),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 13.w, color: textColor),
+              3.wBox,
+              Text(
+                '$count',
+                style: TextStyle(
+                  fontSize: 13.sp,
+                  fontWeight: FontWeight.w800,
+                  fontFamily: context.fontBold,
+                  color: textColor,
+                ),
+              ),
+            ],
+          ),
+          2.hBox,
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 10.sp,
+              fontWeight: FontWeight.w600,
+              fontFamily: context.fontMedium,
+              color: textColor.withValues(alpha: 0.85),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Site Filter Strip ────────────────────────────────────────────────────────
 class _SiteStrip extends StatelessWidget {
   final MixedWarehouseController ctrl;
-  const _SiteStrip({required this.ctrl});
+  final RxString selectedSite;
+  const _SiteStrip({required this.ctrl, required this.selectedSite});
 
   @override
   Widget build(BuildContext context) {
     return Obx(() {
       ctrl.lines.length;
       final counts = ctrl.openCountBySite;
-      if (counts.isEmpty) return const SizedBox.shrink();
+      if (counts.isEmpty || counts.length <= 1) return const SizedBox.shrink();
+      final total = ctrl.openCount;
+      final active = selectedSite.value;
+
       return Padding(
-        padding: EdgeInsets.only(top: 12.h),
-        child: SizedBox(
-          height: 30.h,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.only(top: 10.h),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          child: Row(
             children: [
-              for (final entry in counts.entries)
-                Container(
-                  margin: EdgeInsets.only(right: 6.w),
-                  padding: EdgeInsets.symmetric(horizontal: 10.w),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: entry.key == 'Choose Site'
-                        ? const Color(0xFFFFF7ED)
-                        : Colors.white,
-                    borderRadius: BorderRadius.circular(15.r),
-                    border: Border.all(
-                      color: entry.key == 'Choose Site'
-                          ? const Color(0xFFFDBA74)
-                          : AppColors.divider,
-                    ),
-                  ),
-                  child: Text(
-                    '${entry.key} · ${entry.value}',
-                    style: TextStyle(
-                      fontSize: 11.sp,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textH2,
-                    ),
-                  ),
+              _SiteFilterChip(
+                label: 'All Sites ($total)',
+                isSelected: active.isEmpty,
+                onTap: () => selectedSite.value = '',
+              ),
+              6.wBox,
+              for (final entry in counts.entries) ...[
+                _SiteFilterChip(
+                  label: '${entry.key} (${entry.value})',
+                  isWarning: entry.key == 'Choose Site',
+                  isSelected: active == entry.key,
+                  onTap: () {
+                    if (selectedSite.value == entry.key) {
+                      selectedSite.value = '';
+                    } else {
+                      selectedSite.value = entry.key;
+                    }
+                  },
                 ),
+                6.wBox,
+              ],
             ],
           ),
         ),
@@ -672,45 +1741,137 @@ class _SiteStrip extends StatelessWidget {
   }
 }
 
+class _SiteFilterChip extends StatelessWidget {
+  final String label;
+  final bool isSelected;
+  final bool isWarning;
+  final VoidCallback onTap;
+
+  const _SiteFilterChip({
+    required this.label,
+    required this.isSelected,
+    this.isWarning = false,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    Color bg;
+    Color fg;
+    Color border;
+
+    if (isSelected) {
+      bg = _purple;
+      fg = Colors.white;
+      border = _purple;
+    } else if (isWarning) {
+      bg = const Color(0xFFFFF7ED);
+      fg = const Color(0xFFC2410C);
+      border = const Color(0xFFFDBA74);
+    } else {
+      bg = Colors.white;
+      fg = AppColors.textH2;
+      border = AppColors.divider;
+    }
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16.r),
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 5.h),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(16.r),
+          border: Border.all(color: border),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11.sp,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+            color: fg,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── Empty State ──────────────────────────────────────────────────────────────
 class _EmptyState extends StatelessWidget {
   final MixedWarehouseController ctrl;
   const _EmptyState({required this.ctrl});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.symmetric(vertical: 32.h, horizontal: 20.w),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(color: AppColors.divider),
-      ),
-      child: Column(
-        children: [
-          Icon(
-            Icons.qr_code_2_rounded,
-            size: 40.w,
-            color: AppColors.textCaption,
-          ),
-          10.hBox,
-          Text(
-            ctrl.receivedCount > 0
-                ? 'Everything you scanned is saved.'
-                : 'Nothing scanned yet.',
-            style: TextStyle(
-              fontSize: 14.sp,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textH2,
+    return InkWell(
+      onTap: () => _showScanOptionsSheet(context, ctrl),
+      borderRadius: BorderRadius.circular(16.r),
+      child: Container(
+        width: double.infinity,
+        padding: EdgeInsets.symmetric(vertical: 36.h, horizontal: 20.w),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16.r),
+          border: Border.all(color: AppColors.divider),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.02),
+              blurRadius: 10,
+              offset: const Offset(0, 2),
             ),
-          ),
-          4.hBox,
-          Text(
-            'Scan or find an item to receive it.',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12.sp, color: AppColors.textMuted),
-          ),
-        ],
+          ],
+        ),
+        child: Column(
+          children: [
+            Container(
+              width: 58.w,
+              height: 58.w,
+              decoration: const BoxDecoration(
+                color: Color(0xFFF3E8FF),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.qr_code_scanner_rounded,
+                size: 28.w,
+                color: _purple,
+              ),
+            ),
+            14.hBox,
+            Text(
+              ctrl.receivedCount > 0
+                  ? 'All scanned items are saved!'
+                  : 'Ready to receive items',
+              style: TextStyle(
+                fontSize: 15.sp,
+                fontWeight: FontWeight.w700,
+                fontFamily: context.fontBold,
+                color: AppColors.textH1,
+              ),
+            ),
+            6.hBox,
+            Text(
+              'Tap to scan QR or enter item code manually.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12.sp, color: AppColors.textMuted),
+            ),
+            16.hBox,
+            ElevatedButton.icon(
+              onPressed: () => _showScanOptionsSheet(context, ctrl),
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: const Text('Add Product to Receive'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _purple,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10.r),
+                ),
+                padding: EdgeInsets.symmetric(horizontal: 18.w, vertical: 10.h),
+                elevation: 0,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -758,6 +1919,7 @@ class _SectionLabel extends StatelessWidget {
   }
 }
 
+// ── Receive Line Item Card ───────────────────────────────────────────────────
 class _ReceiveLineCard extends StatelessWidget {
   final ReceiveLine line;
   final MixedWarehouseController ctrl;
@@ -774,51 +1936,74 @@ class _ReceiveLineCard extends StatelessWidget {
       var border = const Color(0xFFE2E8F0);
       var bg = Colors.white;
       if (verdict == VerdictResult.damaged) {
-        border = const Color(0xFFD97706);
-        bg = const Color(0xFFFFFBEB);
+        border = const Color(0xFFFDE68A);
       }
       if (rejected || site == null) {
-        border = const Color(0xFFDC2626);
-        bg = const Color(0xFFFEF2F2);
+        border = const Color(0xFFFDBA74);
       }
-      if (highlighted && !rejected) border = AppColors.primary;
+      if (highlighted && !rejected) {
+        border = _purple;
+      }
 
-      final (icon, iconColor, kindLabel) = switch (line.kind) {
-        'box' => (Icons.inventory_2_outlined, const Color(0xFF7C3AED), 'BOX'),
-        'unit' => (Icons.sell_outlined, const Color(0xFF2563EB), 'UNIT'),
+      final (icon, iconColor, iconBg, kindLabel) = switch (line.kind) {
+        'box' => (
+          Icons.inventory_2_outlined,
+          const Color(0xFF7C3AED),
+          const Color(0xFFF5F3FF),
+          'BOX',
+        ),
+        'unit' => (
+          Icons.sell_outlined,
+          const Color(0xFF2563EB),
+          const Color(0xFFEFF6FF),
+          'UNIT',
+        ),
         'box_content' => (
           Icons.inventory_outlined,
           const Color(0xFF7C3AED),
+          const Color(0xFFF5F3FF),
           'BOX ITEM',
         ),
-        _ => (Icons.category_outlined, const Color(0xFF475569), 'COUNTED'),
+        _ => (
+          Icons.category_outlined,
+          const Color(0xFF475569),
+          const Color(0xFFF1F5F9),
+          'COUNTED',
+        ),
       };
 
-      return AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
+      return Container(
         decoration: BoxDecoration(
           color: bg,
-          borderRadius: BorderRadius.circular(14.r),
-          border: Border.all(color: border, width: highlighted ? 2 : 1.3),
+          borderRadius: BorderRadius.circular(16.r),
+          border: Border.all(color: border, width: highlighted ? 1.8 : 1.2),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Top Item Header Row
             Padding(
-              padding: EdgeInsets.fromLTRB(14.w, 12.h, 6.w, 8.h),
+              padding: EdgeInsets.fromLTRB(14.w, 14.h, 8.w, 10.h),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
-                    width: 40.w,
-                    height: 40.w,
+                    width: 44.w,
+                    height: 44.w,
                     decoration: BoxDecoration(
-                      color: iconColor.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(10.r),
+                      color: iconBg,
+                      borderRadius: BorderRadius.circular(12.r),
                     ),
-                    child: Icon(icon, size: 20.w, color: iconColor),
+                    child: Icon(icon, size: 22.w, color: iconColor),
                   ),
-                  10.wBox,
+                  12.wBox,
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -826,20 +2011,23 @@ class _ReceiveLineCard extends StatelessWidget {
                         Text(
                           line.name,
                           style: TextStyle(
-                            fontSize: 14.sp,
+                            fontSize: 14.5.sp,
                             fontWeight: FontWeight.w700,
                             color: AppColors.textH1,
                             fontFamily: context.fontBold,
                           ),
                         ),
-                        3.hBox,
+                        4.hBox,
                         Wrap(
                           spacing: 6.w,
                           runSpacing: 4.h,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             if ((line.unitCode ?? '').isNotEmpty)
-                              _Tag(text: line.unitCode!),
+                              _Tag(
+                                text: line.unitCode!,
+                                color: const Color(0xFF2563EB),
+                              ),
                             if (line.code.isNotEmpty &&
                                 line.code != line.unitCode)
                               Text(
@@ -855,10 +2043,40 @@ class _ReceiveLineCard extends StatelessWidget {
                                 onTap: line.site.value == null
                                     ? null
                                     : () => _editQuantity(line),
-                                child: _Tag(
-                                  text: line.maxQuantity.value > 0
-                                      ? 'Qty ${line.quantity.value} of ${line.maxQuantity.value}  ✎'
-                                      : 'Qty ${line.quantity.value}  ✎',
+                                borderRadius: BorderRadius.circular(6.r),
+                                child: Container(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: 7.w,
+                                    vertical: 2.5.h,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF3E8FF),
+                                    borderRadius: BorderRadius.circular(6.r),
+                                    border: Border.all(
+                                      color: const Color(0xFFE9D5FF),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        line.maxQuantity.value > 0
+                                            ? 'Qty ${line.quantity.value} of ${line.maxQuantity.value}'
+                                            : 'Qty ${line.quantity.value}',
+                                        style: TextStyle(
+                                          fontSize: 10.5.sp,
+                                          fontWeight: FontWeight.w700,
+                                          color: _purple,
+                                        ),
+                                      ),
+                                      3.wBox,
+                                      Icon(
+                                        Icons.edit_outlined,
+                                        size: 11.w,
+                                        color: _purple,
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                           ],
@@ -880,6 +2098,7 @@ class _ReceiveLineCard extends StatelessWidget {
               ),
             ),
 
+            // Site Card Box
             Padding(
               padding: EdgeInsets.fromLTRB(14.w, 0, 14.w, 10.h),
               child: site == null
@@ -892,8 +2111,9 @@ class _ReceiveLineCard extends StatelessWidget {
                   : Container(
                       padding: EdgeInsets.all(10.w),
                       decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(10.r),
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(12.r),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
                       ),
                       child: Row(
                         children: [
@@ -904,14 +2124,31 @@ class _ReceiveLineCard extends StatelessWidget {
                               dense: true,
                             ),
                           ),
+                          8.wBox,
                           if (line.sourceCustody == 'at_site' ||
                               line.sourceCustody == 'missing')
                             CustodyBadge(sourceCustody: line.sourceCustody),
+                          if (line.siteChoices.length > 1) ...[
+                            4.wBox,
+                            InkWell(
+                              onTap: () => _chooseSite(ctrl, line),
+                              borderRadius: BorderRadius.circular(6.r),
+                              child: Padding(
+                                padding: EdgeInsets.all(4.w),
+                                child: Icon(
+                                  Icons.swap_horiz_rounded,
+                                  size: 18.w,
+                                  color: _purple,
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
             ),
 
+            // Error rejection notice if rejected by backend
             if (rejected && line.errorMessage.value.isNotEmpty)
               Container(
                 margin: EdgeInsets.fromLTRB(14.w, 0, 14.w, 10.h),
@@ -919,6 +2156,7 @@ class _ReceiveLineCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: const Color(0xFFFEE2E2),
                   borderRadius: BorderRadius.circular(10.r),
+                  border: Border.all(color: const Color(0xFFFECACA)),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -943,15 +2181,16 @@ class _ReceiveLineCard extends StatelessWidget {
                 ),
               ),
 
+            // Verdict Action Buttons
             Padding(
-              padding: EdgeInsets.fromLTRB(14.w, 0, 14.w, 12.h),
+              padding: EdgeInsets.fromLTRB(14.w, 2.h, 14.w, 12.h),
               child: Row(
                 children: [
                   _VerdictButton(
                     label: 'OK',
-                    icon: Icons.check_circle_outline_rounded,
+                    icon: Icons.check_circle_rounded,
                     selected: verdict == VerdictResult.ok,
-                    bg: const Color(0xFFDCFCE7),
+                    bg: const Color(0xFFF0FDF4),
                     fg: const Color(0xFF15803D),
                     onTap: () => ctrl.setVerdict(line, VerdictResult.ok),
                   ),
@@ -960,7 +2199,7 @@ class _ReceiveLineCard extends StatelessWidget {
                     label: 'Damaged',
                     icon: Icons.warning_amber_rounded,
                     selected: verdict == VerdictResult.damaged,
-                    bg: const Color(0xFFFEF3C7),
+                    bg: const Color(0xFFFFFBEB),
                     fg: const Color(0xFFB45309),
                     onTap: () => ctrl.setVerdict(line, VerdictResult.damaged),
                   ),
@@ -968,9 +2207,11 @@ class _ReceiveLineCard extends StatelessWidget {
               ),
             ),
 
+            // Expandable Damage Details
             if (verdict == VerdictResult.damaged)
               _DamageForm(line: line, ctrl: ctrl),
 
+            // Expandable Box Contents
             if (line.isBox && line.contentVerdicts.isNotEmpty)
               _BoxContents(line: line),
           ],
@@ -989,27 +2230,27 @@ class _ChooseSiteButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(10.r),
+      borderRadius: BorderRadius.circular(12.r),
       child: Container(
         width: double.infinity,
-        padding: EdgeInsets.all(10.w),
+        padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
         decoration: BoxDecoration(
           color: const Color(0xFFFFF7ED),
-          borderRadius: BorderRadius.circular(10.r),
-          border: Border.all(color: const Color(0xFFFDBA74)),
+          borderRadius: BorderRadius.circular(12.r),
+          border: Border.all(color: const Color(0xFFFDBA74), width: 1.2),
         ),
         child: Row(
           children: [
             Icon(
-              Icons.add_location_alt_outlined,
-              size: 16.w,
+              Icons.add_location_alt_rounded,
+              size: 18.w,
               color: const Color(0xFFC2410C),
             ),
-            6.wBox,
+            8.wBox,
             Expanded(
               child: Text(
                 count > 0
-                    ? 'Out on $count Sites. Tap to choose the Site.'
+                    ? 'Out on $count Sites — Tap to choose Site'
                     : 'Site not known. Remove it and scan again.',
                 style: TextStyle(
                   fontSize: 12.sp,
@@ -1045,7 +2286,9 @@ class _DamageForm extends StatelessWidget {
     return Container(
       padding: EdgeInsets.fromLTRB(14.w, 10.h, 14.w, 14.h),
       decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: Color(0xFFF1F5F9))),
+        color: Color(0xFFFFFBEB),
+        border: Border(top: BorderSide(color: Color(0xFFFEF3C7))),
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(16)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1076,8 +2319,11 @@ class _DamageForm extends StatelessWidget {
             ),
           ),
           6.hBox,
-          _RxTextField(value: line.damageDescription),
-          10.hBox,
+          _RxTextField(
+            value: line.damageDescription,
+            hint: 'Describe the damage...',
+          ),
+          12.hBox,
           Text(
             'Photos (${line.photoLocalPaths.length}/5)',
             style: TextStyle(
@@ -1086,7 +2332,7 @@ class _DamageForm extends StatelessWidget {
               color: AppColors.textH2,
             ),
           ),
-          6.hBox,
+          8.hBox,
           SizedBox(
             height: 64.h,
             child: ListView(
@@ -1133,14 +2379,31 @@ class _DamageForm extends StatelessWidget {
                       width: 64.w,
                       height: 64.h,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
+                        color: Colors.white,
                         borderRadius: BorderRadius.circular(8.r),
-                        border: Border.all(color: AppColors.divider),
+                        border: Border.all(
+                          color: const Color(0xFFFDE68A),
+                          width: 1.2,
+                        ),
                       ),
-                      child: Icon(
-                        Icons.add_a_photo_outlined,
-                        size: 20.w,
-                        color: AppColors.textCaption,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.add_a_photo_outlined,
+                            size: 18.w,
+                            color: const Color(0xFFB45309),
+                          ),
+                          2.hBox,
+                          Text(
+                            'Add',
+                            style: TextStyle(
+                              fontSize: 10.sp,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFFB45309),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -1232,7 +2495,7 @@ class _BoxContentRow extends StatelessWidget {
         padding: EdgeInsets.all(10.w),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(8.r),
+          borderRadius: BorderRadius.circular(10.r),
           border: Border.all(
             color: result != null ? const Color(0xFFC084FC) : AppColors.divider,
           ),
@@ -1274,16 +2537,14 @@ class _BoxContentRow extends StatelessWidget {
             8.hBox,
             Row(
               children: [
-                ...[
-                  _MiniButton(
-                    label: 'OK',
-                    selected: result == null || result == VerdictResult.ok,
-                    fg: const Color(0xFF15803D),
-                    bg: const Color(0xFFDCFCE7),
-                    onTap: () => cv.result.value = VerdictResult.ok,
-                  ),
-                  6.wBox,
-                ],
+                _MiniButton(
+                  label: 'OK',
+                  selected: result == null || result == VerdictResult.ok,
+                  fg: const Color(0xFF15803D),
+                  bg: const Color(0xFFDCFCE7),
+                  onTap: () => cv.result.value = VerdictResult.ok,
+                ),
+                6.wBox,
                 _MiniButton(
                   label: 'Damaged',
                   selected: result == VerdictResult.damaged,
@@ -1339,6 +2600,7 @@ class _BoxContentRow extends StatelessWidget {
   }
 }
 
+// ── Saved / Received Section ─────────────────────────────────────────────────
 class _ReceivedSection extends StatelessWidget {
   final MixedWarehouseController ctrl;
   const _ReceivedSection({required this.ctrl});
@@ -1362,7 +2624,7 @@ class _ReceivedSection extends StatelessWidget {
             Container(
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(14.r),
+                borderRadius: BorderRadius.circular(16.r),
                 border: Border.all(color: AppColors.divider),
               ),
               child: Column(
@@ -1398,6 +2660,7 @@ class _ReceivedSection extends StatelessWidget {
   }
 }
 
+// ── Bottom Action Bar ────────────────────────────────────────────────────────
 class _BottomBar extends StatelessWidget {
   final MixedWarehouseController ctrl;
   const _BottomBar({required this.ctrl});
@@ -1406,7 +2669,7 @@ class _BottomBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return SafeArea(
       child: Container(
-        padding: EdgeInsets.fromLTRB(20.w, 14.h, 20.w, 10.h),
+        padding: EdgeInsets.fromLTRB(20.w, 14.h, 20.w, 12.h),
         decoration: BoxDecoration(
           color: Colors.white,
           boxShadow: [
@@ -1428,89 +2691,80 @@ class _BottomBar extends StatelessWidget {
                 width: double.infinity,
                 height: 52.h,
                 child: ElevatedButton(
-                  onPressed: open == 0 || ctrl.isSubmitting.value
+                  onPressed: ctrl.isSubmitting.value
                       ? null
-                      : () => _send(context, ctrl),
+                      : (open == 0
+                          ? () => _showScanOptionsSheet(context, ctrl)
+                          : () => _showReceiveConfirmDialog(context, ctrl)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: problem == null
+                    backgroundColor: open == 0
                         ? _purple
-                        : _purple.withValues(alpha: 0.55),
+                        : (problem == null
+                            ? _purple
+                            : _purple.withValues(alpha: 0.55)),
                     foregroundColor: Colors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12.r),
                     ),
                   ),
-                  child: Text(
-                    open == 0
-                        ? 'Scan items to send'
-                        : 'Send $open item${open == 1 ? '' : 's'}',
-                    style: TextStyle(
-                      fontSize: 16.sp,
-                      fontFamily: context.fontBold,
-                    ),
-                  ),
+                  child: ctrl.isSubmitting.value
+                      ? Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            SizedBox(
+                              width: 20.w,
+                              height: 20.w,
+                              child: const CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2.5,
+                              ),
+                            ),
+                            10.wBox,
+                            Text(
+                              'Receiving Items...',
+                              style: TextStyle(
+                                fontSize: 15.sp,
+                                fontFamily: context.fontBold,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        )
+                      : Text(
+                          open == 0
+                              ? 'Add items to receive'
+                              : 'Confirm Warehouse Receipt ($open item${open == 1 ? '' : 's'})',
+                          style: TextStyle(
+                            fontSize: 16.sp,
+                            fontFamily: context.fontBold,
+                          ),
+                        ),
                 ),
               ),
-              if (problem != null) ...[
-                6.hBox,
+              8.hBox,
+              if (problem != null)
                 Text(
                   problem,
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 11.sp,
                     color: const Color(0xFFD97706),
+                    fontWeight: FontWeight.w600,
+                  ),
+                )
+              else if (open > 0)
+                Text(
+                  '$open item${open > 1 ? "s" : ""} ready to confirm into warehouse',
+                  style: TextStyle(
+                    fontSize: 11.sp,
+                    color: const Color(0xFF15803D),
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-              ],
             ],
           );
         }),
-      ),
-    );
-  }
-}
-
-class _Chip extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color bg;
-  final Color fg;
-  const _Chip({
-    required this.icon,
-    required this.label,
-    required this.bg,
-    required this.fg,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 8.h),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(10.r),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: fg, size: 13.w),
-            3.wBox,
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 10.5.sp,
-                  fontWeight: FontWeight.w700,
-                  color: fg,
-                ),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -1572,6 +2826,9 @@ class _VerdictButton extends StatelessWidget {
           decoration: BoxDecoration(
             color: selected ? fg : bg,
             borderRadius: BorderRadius.circular(10.r),
+            border: Border.all(
+              color: selected ? fg : fg.withValues(alpha: 0.35),
+            ),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -1694,9 +2951,16 @@ class _RoundIconButton extends StatelessWidget {
         width: size,
         height: size,
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: Colors.white,
           shape: BoxShape.circle,
           border: Border.all(color: AppColors.divider),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 4,
+              offset: const Offset(0, 2),
+            ),
+          ],
         ),
         child: Icon(icon, size: small ? 16.w : 22.w, color: AppColors.textH1),
       ),
@@ -1746,6 +3010,10 @@ class _RxTextFieldState extends State<_RxTextField> {
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10.r),
           borderSide: const BorderSide(color: AppColors.divider),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10.r),
+          borderSide: const BorderSide(color: _purple, width: 1.5),
         ),
       ),
     );
