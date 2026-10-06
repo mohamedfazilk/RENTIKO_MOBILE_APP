@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:get/get.dart';
 import 'package:rentiko/core/extensions/localization_extension.dart';
 import 'package:rentiko/core/extensions/margin_ext.dart';
 import 'package:rentiko/core/theme/colors.dart';
@@ -273,6 +274,9 @@ Future<void> handleVerificationBack({
 
   if (!ctrl.hasUnsavedProgress) {
     if (context.mounted) {
+      if (Get.isRegistered<VerificationController>()) {
+        Get.delete<VerificationController>(force: true);
+      }
       Navigator.of(context).pop();
     }
     return;
@@ -285,6 +289,9 @@ Future<void> handleVerificationBack({
   );
 
   if (shouldLeave == true && context.mounted) {
+    if (Get.isRegistered<VerificationController>()) {
+      Get.delete<VerificationController>(force: true);
+    }
     Navigator.of(context).pop();
   }
 }

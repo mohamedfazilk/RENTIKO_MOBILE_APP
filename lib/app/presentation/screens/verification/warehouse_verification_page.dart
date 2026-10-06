@@ -639,41 +639,38 @@ class WarehouseVerificationPage extends StatelessWidget {
     BuildContext context,
     VerificationController ctrl,
   ) {
-    return SafeArea(
-      child: Container(
-        padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 12.h),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 10,
-              offset: const Offset(0, -5),
-            ),
-          ],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Obx(() {
-              final isSubmitting = ctrl.isSubmitting.value;
-              final pendingCount = ctrl.pendingCount;
-              final isAllVerified = ctrl.isAllVerified;
+    return Obx(() {
+      final verifiedCount = ctrl.verifiedCount;
+      if (verifiedCount == 0) {
+        return const SizedBox.shrink();
+      }
 
-              return SizedBox(
+      final isSubmitting = ctrl.isSubmitting.value;
+      final pendingCount = ctrl.pendingCount;
+
+      return SafeArea(
+        child: Container(
+          padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 12.h),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.05),
+                blurRadius: 10,
+                offset: const Offset(0, -5),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
                 width: double.infinity,
                 height: 52.h,
                 child: ElevatedButton(
                   onPressed: isSubmitting
                       ? null
                       : () {
-                          if (pendingCount > 0) {
-                            showToast(
-                              'Please verify all items before submitting ($pendingCount pending).',
-                              isError: true,
-                            );
-                            return;
-                          }
                           _showVerificationConfirmDialog(
                             context: context,
                             ctrl: ctrl,
@@ -681,9 +678,7 @@ class WarehouseVerificationPage extends StatelessWidget {
                           );
                         },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: isAllVerified
-                        ? const Color(0xFF6B21A8)
-                        : const Color(0xFF6B21A8).withValues(alpha: 0.55),
+                    backgroundColor: const Color(0xFF6B21A8),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12.r),
                     ),
@@ -721,30 +716,27 @@ class WarehouseVerificationPage extends StatelessWidget {
                           ),
                         ),
                 ),
-              );
-            }),
-            8.hBox,
-            Obx(() {
-              final pendingCount = ctrl.pendingCount;
-              if (pendingCount > 0) {
-                return AppText(
-                  '$pendingCount item${pendingCount > 1 ? "s" : ""} pending verification',
+              ),
+              8.hBox,
+              if (pendingCount > 0)
+                AppText(
+                  '$verifiedCount item${verifiedCount > 1 ? "s" : ""} verified • $pendingCount pending',
                   size: 11,
-                  color: const Color(0xFFD97706),
+                  color: const Color(0xFF15803D),
                   family: context.fontMedium,
-                );
-              }
-              return AppText(
-                'All items verified — ready to confirm',
-                size: 11,
-                color: const Color(0xFF15803D),
-                family: context.fontMedium,
-              );
-            }),
-          ],
+                )
+              else
+                AppText(
+                  'All items verified — ready to confirm',
+                  size: 11,
+                  color: const Color(0xFF15803D),
+                  family: context.fontMedium,
+                ),
+            ],
+          ),
         ),
-      ),
-    );
+      );
+    });
   }
 }
 
@@ -2388,10 +2380,6 @@ void _showVerificationConfirmDialog({
   final titleText = isWarehouse
       ? 'Confirm Warehouse Verification'
       : 'Confirm Site Verification';
-  final subtitleText = isWarehouse
-      ? 'Are you sure you want to confirm warehouse verification? Settling the final items will update inventory and complete the verification.'
-      : 'Are you sure you want to confirm site verification? This action will finalize item return statuses for this site.';
-
   Get.dialog(
     Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24.r)),
@@ -2438,18 +2426,6 @@ void _showVerificationConfirmDialog({
               ),
             ),
             8.hBox,
-
-            // Subtitle
-            Text(
-              subtitleText,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 12.sp,
-                color: AppColors.textMuted,
-                height: 1.4,
-              ),
-            ),
-            16.hBox,
 
             // Summary Breakdown Card
             Container(
@@ -2514,27 +2490,72 @@ void _showVerificationConfirmDialog({
                     10.hBox,
                   ],
                   Obx(
-                    () => Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    () => Column(
                       children: [
-                        _buildDialogCountBadge(
-                          'OK',
-                          ctrl.okCount,
-                          const Color(0xFF15803D),
-                          const Color(0xFFDCFCE7),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _buildDialogCountBadge(
+                                'OK',
+                                ctrl.okCount,
+                                const Color(0xFF15803D),
+                                const Color(0xFFDCFCE7),
+                              ),
+                            ),
+                            8.wBox,
+                            Expanded(
+                              child: _buildDialogCountBadge(
+                                'Damaged',
+                                ctrl.damagedCount,
+                                const Color(0xFFB45309),
+                                const Color(0xFFFEF3C7),
+                              ),
+                            ),
+                            8.wBox,
+                            Expanded(
+                              child: _buildDialogCountBadge(
+                                'Missing',
+                                ctrl.missingCount,
+                                const Color(0xFFB91C1C),
+                                const Color(0xFFFEE2E2),
+                              ),
+                            ),
+                          ],
                         ),
-                        _buildDialogCountBadge(
-                          'Damaged',
-                          ctrl.damagedCount,
-                          const Color(0xFFB45309),
-                          const Color(0xFFFEF3C7),
-                        ),
-                        _buildDialogCountBadge(
-                          'Missing',
-                          ctrl.missingCount,
-                          const Color(0xFFB91C1C),
-                          const Color(0xFFFEE2E2),
-                        ),
+                        if (ctrl.pendingCount > 0) ...[
+                          8.hBox,
+                          Container(
+                            width: double.infinity,
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 10.w,
+                              vertical: 6.h,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFFBEB),
+                              borderRadius: BorderRadius.circular(8.r),
+                              border: Border.all(color: const Color(0xFFFDE68A)),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.info_outline_rounded,
+                                  size: 13.w,
+                                  color: const Color(0xFFD97706),
+                                ),
+                                6.wBox,
+                                Text(
+                                  '${ctrl.pendingCount} item${ctrl.pendingCount > 1 ? "s" : ""} will remain pending',
+                                  style: TextStyle(
+                                    fontSize: 11.sp,
+                                    fontWeight: FontWeight.w600,
+                                    color: const Color(0xFFD97706),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -2621,12 +2642,13 @@ void _showVerificationConfirmDialog({
 
 Widget _buildDialogCountBadge(String label, int count, Color fg, Color bg) {
   return Container(
-    padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.h),
+    padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 6.h),
     decoration: BoxDecoration(
       color: bg,
       borderRadius: BorderRadius.circular(8.r),
     ),
     child: Row(
+      mainAxisAlignment: MainAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
@@ -2638,12 +2660,15 @@ Widget _buildDialogCountBadge(String label, int count, Color fg, Color bg) {
           ),
         ),
         4.wBox,
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 11.sp,
-            fontWeight: FontWeight.w600,
-            color: fg,
+        Flexible(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.sp,
+              fontWeight: FontWeight.w600,
+              color: fg,
+            ),
+            overflow: TextOverflow.ellipsis,
           ),
         ),
       ],

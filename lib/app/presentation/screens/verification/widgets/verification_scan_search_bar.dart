@@ -312,12 +312,16 @@ void showVerificationScannerSheet(
                           margin: EdgeInsets.only(right: 6.w),
                           decoration: BoxDecoration(
                             color: isTorchOn
-                                ? const Color(0xFFFBBF24).withValues(alpha: 0.25)
+                                ? const Color(
+                                    0xFFFBBF24,
+                                  ).withValues(alpha: 0.25)
                                 : Colors.white.withValues(alpha: 0.12),
                             shape: BoxShape.circle,
                           ),
                           child: IconButton(
-                            tooltip: isTorchOn ? 'Turn Flashlight Off' : 'Turn Flashlight On',
+                            tooltip: isTorchOn
+                                ? 'Turn Flashlight Off'
+                                : 'Turn Flashlight On',
                             onPressed: () => cameraController.toggleTorch(),
                             icon: Icon(
                               isTorchOn
@@ -336,7 +340,10 @@ void showVerificationScannerSheet(
                       onPressed: () {
                         if (Get.isBottomSheetOpen == true) Get.back();
                       },
-                      icon: const Icon(Icons.close_rounded, color: Colors.white),
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        color: Colors.white,
+                      ),
                     ),
                   ],
                 ),
@@ -447,13 +454,17 @@ Future<void> _handleScannedResult(
       final cvContentId = cv.content.boxContentId.trim().toLowerCase();
 
       // 1. Backend resolved unitCode
-      if (resolvedUnitCode.isNotEmpty && cvUnit.isNotEmpty && cvUnit == resolvedUnitCode) {
+      if (resolvedUnitCode.isNotEmpty &&
+          cvUnit.isNotEmpty &&
+          cvUnit == resolvedUnitCode) {
         matchedContent = cv;
         break;
       }
 
       // 2. Extracted raw unitCode
-      if (rawUnitCode.isNotEmpty && cvUnit.isNotEmpty && cvUnit == rawUnitCode) {
+      if (rawUnitCode.isNotEmpty &&
+          cvUnit.isNotEmpty &&
+          cvUnit == rawUnitCode) {
         matchedContent = cv;
         break;
       }
@@ -481,8 +492,9 @@ Future<void> _handleScannedResult(
     // For non-serialized items inside the box
     if (matchedContent == null && !isUnitScan) {
       final resolvedProdId = (res?.product?.id ?? '').trim().toLowerCase();
-      final resolvedProdCode =
-          (res?.product?.productCode ?? '').trim().toLowerCase();
+      final resolvedProdCode = (res?.product?.productCode ?? '')
+          .trim()
+          .toLowerCase();
 
       String rawProdCode = '';
       if (upperRaw.startsWith('RTK:P:')) {
@@ -506,7 +518,9 @@ Future<void> _handleScannedResult(
           matchedContent = cv;
           break;
         }
-        if (rawProdCode.isNotEmpty && cvCode.isNotEmpty && cvCode == rawProdCode) {
+        if (rawProdCode.isNotEmpty &&
+            cvCode.isNotEmpty &&
+            cvCode == rawProdCode) {
           matchedContent = cv;
           break;
         }
@@ -527,12 +541,7 @@ Future<void> _handleScannedResult(
       match.showContents.value = true;
     }
 
-    showQuickVerdictSheet(
-      context,
-      ctrl,
-      match,
-      matchedContent: matchedContent,
-    );
+    showQuickVerdictSheet(context, ctrl, match, matchedContent: matchedContent);
   }
 }
 
@@ -620,18 +629,18 @@ void showQuickVerdictSheet(
   if (itemIndex == -1) return;
 
   final bool isContentScan = matchedContent != null;
-  final String displayName =
-      isContentScan ? matchedContent.content.name : verdict.item.name;
+  final String displayName = isContentScan
+      ? matchedContent.content.name
+      : verdict.item.name;
   final String displayCode = isContentScan
       ? (matchedContent.content.unitCode ?? matchedContent.content.code)
       : (verdict.item.effectiveUnitCode ?? verdict.item.code);
-  final int displayQty =
-      isContentScan ? matchedContent.content.quantity : verdict.totalQty;
+  final int displayQty = isContentScan
+      ? matchedContent.content.quantity
+      : verdict.totalQty;
 
-  final Rx<VerdictResult?> currentVerdict = (isContentScan
-          ? matchedContent.result.value
-          : verdict.result.value)
-      .obs;
+  final Rx<VerdictResult?> currentVerdict =
+      (isContentScan ? matchedContent.result.value : verdict.result.value).obs;
 
   final descCtrl = TextEditingController(
     text: isContentScan
@@ -783,8 +792,8 @@ void showQuickVerdictSheet(
                         isContentScan
                             ? Icons.widgets_outlined
                             : (verdict.item.kind == 'box'
-                                ? Icons.inventory_2_outlined
-                                : Icons.sell_outlined),
+                                  ? Icons.inventory_2_outlined
+                                  : Icons.sell_outlined),
                         color: AppColors.primary,
                         size: 22.w,
                       ),
@@ -964,8 +973,8 @@ void showQuickVerdictSheet(
                             if (matchedContent.damagedQty.value <= 0) {
                               matchedContent.damagedQty.value =
                                   matchedContent.content.quantity > 0
-                                      ? matchedContent.content.quantity
-                                      : 1;
+                                  ? matchedContent.content.quantity
+                                  : 1;
                             }
                             matchedContent.missingQty.value = 0;
                           } else {
@@ -1019,8 +1028,8 @@ void showQuickVerdictSheet(
                             if (matchedContent.missingQty.value <= 0) {
                               matchedContent.missingQty.value =
                                   matchedContent.content.quantity > 0
-                                      ? matchedContent.content.quantity
-                                      : 1;
+                                  ? matchedContent.content.quantity
+                                  : 1;
                             }
                             matchedContent.damagedQty.value = 0;
                           } else {
@@ -1119,10 +1128,7 @@ void showQuickVerdictSheet(
                             ),
                           ),
                           const Spacer(),
-                          _QtyCounterSheet(
-                            value: dmgQtyRx,
-                            maxVal: displayQty,
-                          ),
+                          _QtyCounterSheet(value: dmgQtyRx, maxVal: displayQty),
                         ],
                       ),
                       10.hBox,
@@ -1178,18 +1184,21 @@ void showQuickVerdictSheet(
                           ),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(8.r),
-                            borderSide:
-                                const BorderSide(color: Color(0xFFE2E8F0)),
+                            borderSide: const BorderSide(
+                              color: Color(0xFFE2E8F0),
+                            ),
                           ),
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(8.r),
-                            borderSide:
-                                const BorderSide(color: Color(0xFFE2E8F0)),
+                            borderSide: const BorderSide(
+                              color: Color(0xFFE2E8F0),
+                            ),
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(8.r),
-                            borderSide:
-                                const BorderSide(color: Color(0xFFF59E0B)),
+                            borderSide: const BorderSide(
+                              color: Color(0xFFF59E0B),
+                            ),
                           ),
                         ),
                       ),
@@ -1218,64 +1227,63 @@ void showQuickVerdictSheet(
                           child: ListView(
                             scrollDirection: Axis.horizontal,
                             children: [
-                              ...List.generate(
-                                targetPhotoList.length,
-                                (pIdx) {
-                                  final path = targetPhotoList[pIdx];
-                                  return Padding(
-                                    padding: EdgeInsets.only(right: 8.w),
-                                    child: Stack(
-                                      children: [
-                                        ClipRRect(
-                                          borderRadius:
-                                              BorderRadius.circular(8.r),
-                                          child: Image.file(
-                                            File(path),
-                                            width: 64.w,
-                                            height: 64.h,
-                                            fit: BoxFit.cover,
-                                            errorBuilder: (_, __, ___) =>
-                                                Container(
-                                              width: 64.w,
-                                              height: 64.h,
-                                              color: const Color(0xFFF1F5F9),
-                                              child: const Icon(
-                                                Icons.broken_image_outlined,
+                              ...List.generate(targetPhotoList.length, (pIdx) {
+                                final path = targetPhotoList[pIdx];
+                                return Padding(
+                                  padding: EdgeInsets.only(right: 8.w),
+                                  child: Stack(
+                                    children: [
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(
+                                          8.r,
+                                        ),
+                                        child: Image.file(
+                                          File(path),
+                                          width: 64.w,
+                                          height: 64.h,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) =>
+                                              Container(
+                                                width: 64.w,
+                                                height: 64.h,
+                                                color: const Color(0xFFF1F5F9),
+                                                child: const Icon(
+                                                  Icons.broken_image_outlined,
+                                                ),
                                               ),
+                                        ),
+                                      ),
+                                      Positioned(
+                                        top: 2.h,
+                                        right: 2.w,
+                                        child: InkWell(
+                                          onTap: () {
+                                            final removed = targetPhotoList
+                                                .removeAt(pIdx);
+                                            if (isContentScan) {
+                                              verdict.photoLocalPaths.remove(
+                                                removed,
+                                              );
+                                            }
+                                          },
+                                          child: Container(
+                                            padding: EdgeInsets.all(2.w),
+                                            decoration: const BoxDecoration(
+                                              color: Colors.white,
+                                              shape: BoxShape.circle,
+                                            ),
+                                            child: Icon(
+                                              Icons.close_rounded,
+                                              size: 12.w,
+                                              color: Colors.red,
                                             ),
                                           ),
                                         ),
-                                        Positioned(
-                                          top: 2.h,
-                                          right: 2.w,
-                                          child: InkWell(
-                                            onTap: () {
-                                              final removed =
-                                                  targetPhotoList.removeAt(pIdx);
-                                              if (isContentScan) {
-                                                verdict.photoLocalPaths
-                                                    .remove(removed);
-                                              }
-                                            },
-                                            child: Container(
-                                              padding: EdgeInsets.all(2.w),
-                                              decoration: const BoxDecoration(
-                                                color: Colors.white,
-                                                shape: BoxShape.circle,
-                                              ),
-                                              child: Icon(
-                                                Icons.close_rounded,
-                                                size: 12.w,
-                                                color: Colors.red,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                },
-                              ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }),
                               if (targetPhotoList.length < 5)
                                 InkWell(
                                   onTap: pickPhoto,
@@ -1323,9 +1331,7 @@ void showQuickVerdictSheet(
                         child: ElevatedButton(
                           onPressed: () {
                             if (Get.isBottomSheetOpen == true) Get.back();
-                            showToast(
-                              'Saved Damaged details for $displayName',
-                            );
+                            showToast('Saved Damaged details for $displayName');
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFFF59E0B),
@@ -1416,9 +1422,7 @@ void showQuickVerdictSheet(
                         child: ElevatedButton(
                           onPressed: () {
                             if (Get.isBottomSheetOpen == true) Get.back();
-                            showToast(
-                              'Marked Missing: $displayName',
-                            );
+                            showToast('Marked Missing: $displayName');
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFFEF4444),

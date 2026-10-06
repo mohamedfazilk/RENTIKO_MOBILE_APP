@@ -941,16 +941,14 @@ class VerificationController extends GetxController {
 
     final allVerdicts = [...issueVerdicts, ...verdicts];
 
-    final pendingItems = allVerdicts
-        .where((v) => v.result.value == null)
-        .toList();
-    if (pendingItems.isNotEmpty) {
+    if (verifiedCount == 0) {
       showToast(
-        'Please verify all items before submitting (${pendingItems.length} pending).',
+        'Please verify at least one item before submitting.',
         isError: true,
       );
       return;
     }
+
 
     // Validate damage description for damaged items
     for (final v in allVerdicts) {
@@ -1035,16 +1033,14 @@ class VerificationController extends GetxController {
 
     final allVerdicts = [...issueVerdicts, ...verdicts];
 
-    final pendingItems = allVerdicts
-        .where((v) => v.result.value == null)
-        .toList();
-    if (pendingItems.isNotEmpty) {
+    if (verifiedCount == 0) {
       showToast(
-        'Please verify all items before submitting (${pendingItems.length} pending).',
+        'Please verify at least one item before submitting.',
         isError: true,
       );
       return;
     }
+
 
     // Validate damage description for damaged items
     for (final v in allVerdicts) {

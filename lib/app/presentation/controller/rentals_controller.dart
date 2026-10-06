@@ -8,6 +8,8 @@ import '../../data/models/site_model.dart';
 import '../../data/services/api.dart';
 import '../../data/services/urls.dart';
 import '../../routes/app_routes.dart';
+import 'new_rental_controller.dart';
+import 'verification_controller.dart';
 
 class RentalsController extends GetxController {
   final Api _api = Api();
@@ -433,7 +435,14 @@ class RentalsController extends GetxController {
                             : 'View and modify items currently at site'),
                   color: const Color(0xFF2563EB),
                   onTap: () async {
-                    await Get.toNamed(AppRoutes.newRental, arguments: site);
+                    if (Get.isRegistered<NewRentalController>()) {
+                      Get.delete<NewRentalController>(force: true);
+                    }
+                    await Get.toNamed(
+                      AppRoutes.newRental,
+                      arguments: site,
+                      preventDuplicates: false,
+                    );
                     fetchRentals(isSilent: true);
                   },
                 ),
@@ -446,12 +455,16 @@ class RentalsController extends GetxController {
                   subtitle: 'Verify items returned from the venue',
                   color: const Color(0xFFFF6B00),
                   onTap: () async {
+                    if (Get.isRegistered<VerificationController>()) {
+                      Get.delete<VerificationController>(force: true);
+                    }
                     await Get.toNamed(
                       AppRoutes.siteVerification,
                       arguments: {
                         'siteId': rental.siteId,
                         'verificationType': 'site',
                       },
+                      preventDuplicates: false,
                     );
                     fetchRentals(isSilent: true);
                   },
@@ -465,12 +478,16 @@ class RentalsController extends GetxController {
                   subtitle: 'Confirm items arrived at the godown',
                   color: const Color(0xFF7C3AED),
                   onTap: () async {
+                    if (Get.isRegistered<VerificationController>()) {
+                      Get.delete<VerificationController>(force: true);
+                    }
                     await Get.toNamed(
                       AppRoutes.warehouseVerification,
                       arguments: {
                         'siteId': rental.siteId,
                         'verificationType': 'warehouse',
                       },
+                      preventDuplicates: false,
                     );
                     fetchRentals(isSilent: true);
                   },
@@ -490,9 +507,11 @@ class RentalsController extends GetxController {
                       'siteName': rental.siteName,
                       'customerName': rental.customerName,
                     },
+                    preventDuplicates: false,
                   );
                 },
               ),
+
 
             ],
           ),
