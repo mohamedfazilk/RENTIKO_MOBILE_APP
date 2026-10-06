@@ -110,7 +110,7 @@ class VerificationController extends GetxController {
   final RxString searchQuery = ''.obs;
   final RxString highlightedItemId = ''.obs;
   final RxString statusFilter =
-      'all'.obs; // 'all', 'pending', 'ok', 'damaged', 'missing'
+      'pending'.obs; // 'all', 'pending', 'ok', 'damaged', 'missing'
 
   List<ItemVerdict> get filteredVerdicts {
     final list = verdicts.where((v) {
@@ -451,6 +451,7 @@ class VerificationController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    statusFilter.value = 'pending';
     final args = Get.arguments as Map<String, dynamic>? ?? {};
     siteId = args['siteId']?.toString() ?? '';
     verificationType = args['verificationType']?.toString() ?? 'site';

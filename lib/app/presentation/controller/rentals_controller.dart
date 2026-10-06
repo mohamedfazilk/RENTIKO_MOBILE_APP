@@ -433,7 +433,6 @@ class RentalsController extends GetxController {
                             : 'View and modify items currently at site'),
                   color: const Color(0xFF2563EB),
                   onTap: () async {
-                    Get.back();
                     await Get.toNamed(AppRoutes.newRental, arguments: site);
                     fetchRentals(isSilent: true);
                   },
@@ -447,7 +446,6 @@ class RentalsController extends GetxController {
                   subtitle: 'Verify items returned from the venue',
                   color: const Color(0xFFFF6B00),
                   onTap: () async {
-                    Get.back();
                     await Get.toNamed(
                       AppRoutes.siteVerification,
                       arguments: {
@@ -467,7 +465,6 @@ class RentalsController extends GetxController {
                   subtitle: 'Confirm items arrived at the godown',
                   color: const Color(0xFF7C3AED),
                   onTap: () async {
-                    Get.back();
                     await Get.toNamed(
                       AppRoutes.warehouseVerification,
                       arguments: {
@@ -485,9 +482,8 @@ class RentalsController extends GetxController {
                 title: 'History',
                 subtitle: 'Every accepted submission for this rental',
                 color: const Color(0xFF64748B),
-                onTap: () {
-                  Get.back();
-                  Get.toNamed(
+                onTap: () async {
+                  await Get.toNamed(
                     AppRoutes.rentalHistory,
                     arguments: {
                       'siteId': rental.siteId,
@@ -497,6 +493,7 @@ class RentalsController extends GetxController {
                   );
                 },
               ),
+
             ],
           ),
         ),

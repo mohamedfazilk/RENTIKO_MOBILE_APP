@@ -4,7 +4,7 @@ import '../../core/extensions/localization_extension.dart';
 import '../../core/extensions/margin_ext.dart';
 import '../../core/theme/colors.dart';
 
-class RentalWorkflowStepper extends StatelessWidget {
+class RentalWorkflowStepper extends StatefulWidget {
   /// currentStep:
   /// 1 = Load-Out
   /// 2 = Site Verification
@@ -17,12 +17,71 @@ class RentalWorkflowStepper extends StatelessWidget {
   });
 
   @override
+  State<RentalWorkflowStepper> createState() => _RentalWorkflowStepperState();
+}
+
+class _RentalWorkflowStepperState extends State<RentalWorkflowStepper> {
+  late final ScrollController _scrollController;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController = ScrollController();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scrollToActiveStep(animate: false);
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant RentalWorkflowStepper oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.currentStep != widget.currentStep) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _scrollToActiveStep(animate: true);
+      });
+    }
+  }
+
+  void _scrollToActiveStep({required bool animate}) {
+    if (!mounted || !_scrollController.hasClients) return;
+    if (widget.currentStep == 3) {
+      final target = _scrollController.position.maxScrollExtent;
+      if (animate) {
+        _scrollController.animateTo(
+          target,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      } else {
+        _scrollController.jumpTo(target);
+      }
+    } else if (widget.currentStep == 1) {
+      if (animate) {
+        _scrollController.animateTo(
+          0.0,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      } else {
+        _scrollController.jumpTo(0.0);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
       color: Colors.white,
       padding: EdgeInsets.symmetric(vertical: 8.h),
       child: SingleChildScrollView(
+        controller: _scrollController,
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
         padding: EdgeInsets.symmetric(horizontal: 16.w),
@@ -32,30 +91,31 @@ class RentalWorkflowStepper extends StatelessWidget {
               context,
               stepNumber: 1,
               title: 'Load-Out',
-              isCompleted: currentStep > 1,
-              isActive: currentStep == 1,
+              isCompleted: widget.currentStep > 1,
+              isActive: widget.currentStep == 1,
             ),
             _buildChevron(),
             _buildStepItem(
               context,
               stepNumber: 2,
               title: 'Site Verification',
-              isCompleted: currentStep > 2,
-              isActive: currentStep == 2,
+              isCompleted: widget.currentStep > 2,
+              isActive: widget.currentStep == 2,
             ),
             _buildChevron(),
             _buildStepItem(
               context,
               stepNumber: 3,
               title: 'Warehouse Verification',
-              isCompleted: currentStep > 3,
-              isActive: currentStep == 3,
+              isCompleted: widget.currentStep > 3,
+              isActive: widget.currentStep == 3,
             ),
           ],
         ),
       ),
     );
   }
+
 
   Widget _buildStepItem(
     BuildContext context, {
@@ -66,7 +126,7 @@ class RentalWorkflowStepper extends StatelessWidget {
   }) {
     if (isActive) {
       // Active pill style matching web blue/purple badge
-      final activeColor = currentStep == 3
+      final activeColor = widget.currentStep == 3
           ? const Color(0xFF2563EB)
           : AppColors.primary;
 
@@ -152,12 +212,13 @@ class RentalWorkflowStepper extends StatelessWidget {
 
   Widget _buildChevron() {
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 8.w),
+      padding: EdgeInsets.symmetric(horizontal: 5.w),
       child: Icon(
         Icons.chevron_right_rounded,
-        size: 16.w,
+        size: 15.w,
         color: const Color(0xFFD1D5DB),
       ),
     );
   }
+
 }

@@ -17,7 +17,6 @@ import 'widgets/verification_discard_dialog.dart';
 import 'widgets/verification_scan_search_bar.dart';
 
 class WarehouseVerificationPage extends StatelessWidget {
-
   const WarehouseVerificationPage({super.key});
 
   @override
@@ -48,389 +47,360 @@ class WarehouseVerificationPage extends StatelessWidget {
               isWarehouse: true,
             ),
           ),
-        title: AppText(
-          'Warehouse Verification',
-          size: 18,
-          color: AppColors.textH1,
-          weight: FontWeight.w700,
-          family: context.fontBold,
+          title: AppText(
+            'Warehouse Verification',
+            size: 18,
+            color: AppColors.textH1,
+            weight: FontWeight.w700,
+            family: context.fontBold,
+          ),
+          bottom: const PreferredSize(
+            preferredSize: Size.fromHeight(1),
+            child: Divider(height: 1, color: AppColors.divider),
+          ),
         ),
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1, color: AppColors.divider),
-        ),
-      ),
-      body: Obx(() {
-        if (ctrl.isLoading.value) {
-          return const Center(
-            child: CircularProgressIndicator(color: AppColors.primary),
-          );
-        }
+        body: Obx(() {
+          if (ctrl.isLoading.value) {
+            return const Center(
+              child: CircularProgressIndicator(color: AppColors.primary),
+            );
+          }
 
-        if (ctrl.workspace.value == null) {
-          return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.error_outline_rounded,
-                  size: 48.w,
-                  color: AppColors.textCaption,
-                ),
-                12.hBox,
-                AppText(
-                  'Failed to load workspace',
-                  size: 16,
-                  color: AppColors.textMuted,
-                  family: context.fontSemiBold,
-                ),
-                16.hBox,
-                ElevatedButton(
-                  onPressed: () => ctrl.fetchWorkspace(),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10.r),
-                    ),
+          if (ctrl.workspace.value == null) {
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.error_outline_rounded,
+                    size: 48.w,
+                    color: AppColors.textCaption,
                   ),
-                  child: const Text('Retry'),
-                ),
-              ],
-            ),
-          );
-        }
-
-        final ws = ctrl.workspace.value!;
-        final isSubmitting = ctrl.isSubmitting.value;
-
-        return Stack(
-          children: [
-            Column(
-              children: [
-                // ── Web-aligned Stepper Header ────────────────────────
-                const RentalWorkflowStepper(currentStep: 3),
-
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 16.w,
-                      vertical: 16.h,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // ── Site Info Header Card ──────────────────────────────
-                        _buildSiteHeaderCard(context, ws, ctrl),
-                        16.hBox,
-
-                        // ── Summary Badges ────────────────────────────────────
-                        _buildSummaryBadges(context, ctrl),
-                        16.hBox,
-
-                        // ── Info Banner ────────────────────────────────────────
-                        Container(
-                          padding: EdgeInsets.all(12.w),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFEFF6FF),
-                            borderRadius: BorderRadius.circular(10.r),
-                            border: Border.all(
-                              color: const Color(
-                                0xFF2563EB,
-                              ).withValues(alpha: 0.2),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.info_outline_rounded,
-                                size: 18.w,
-                                color: const Color(0xFF2563EB),
-                              ),
-                              10.wBox,
-                              Expanded(
-                                child: Text(
-                                  'Verify items as they arrive at the warehouse. '
-                                  'Settling the last item will close the rental.',
-                                  style: TextStyle(
-                                    fontSize: 12.sp,
-                                    color: const Color(0xFF1D4ED8),
-                                    height: 1.4,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        14.hBox,
-
-                        // ── Search & Scan Action Bar ───────────────────────────
-                        VerificationScanSearchBar(ctrl: ctrl),
-
-                        // ── Open Issues Section ──────────────────────────────────
-                        Obx(() {
-                          final issues = ctrl.filteredIssueVerdicts;
-                          if (issues.isEmpty) return const SizedBox.shrink();
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              10.hBox,
-                              Row(
-                                children: [
-                                  AppText(
-                                    'OPEN ISSUES',
-                                    size: 11,
-                                    color: AppColors.textCaption,
-                                    weight: FontWeight.w700,
-                                    family: context.fontBold,
-                                    letterSpacing: 1.2,
-                                  ),
-                                  8.wBox,
-                                  Container(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: 8.w,
-                                      vertical: 2.h,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFF97316),
-                                      borderRadius: BorderRadius.circular(10.r),
-                                    ),
-                                    child: AppText(
-                                      '${issues.length}',
-                                      size: 10,
-                                      color: Colors.white,
-                                      weight: FontWeight.w700,
-                                      family: context.fontBold,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              10.hBox,
-                              ListView.separated(
-                                shrinkWrap: true,
-                                physics: const NeverScrollableScrollPhysics(),
-                                itemCount: issues.length,
-                                separatorBuilder: (_, __) => 10.hBox,
-                                itemBuilder: (ctx, index) {
-                                  return _WarehouseVerificationItemCard(
-                                    verdict: issues[index],
-                                    index: index,
-                                    ctrl: ctrl,
-                                    isIssueCard: true,
-                                  );
-                                },
-                              ),
-                              16.hBox,
-                            ],
-                          );
-                        }),
-                        10.hBox,
-                        // ── Items Label ────────────────────────────────────────
-                        Row(
-                          children: [
-                            Obx(() {
-                              final hasInTransit =
-                                  ctrl.workspace.value?.inTransit.isNotEmpty ??
-                                  false;
-                              return AppText(
-                                hasInTransit
-                                    ? 'IN-TRANSIT ITEMS'
-                                    : 'SITE RETURN ITEMS',
-                                size: 11,
-                                color: AppColors.textCaption,
-                                weight: FontWeight.w700,
-                                family: context.fontBold,
-                                letterSpacing: 1.2,
-                              );
-                            }),
-                            8.wBox,
-                            Obx(() {
-                              final totalPieces = ctrl.totalPiecesCount;
-                              final cardCount = ctrl.filteredVerdicts.length;
-                              final countDisplay = totalPieces > 0 ? totalPieces : cardCount;
-                              return Container(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: 8.w,
-                                  vertical: 2.h,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF6B21A8),
-                                  borderRadius: BorderRadius.circular(10.r),
-                                ),
-                                child: AppText(
-                                  '$countDisplay',
-                                  size: 10,
-                                  color: Colors.white,
-                                  weight: FontWeight.w700,
-                                  family: context.fontBold,
-                                ),
-                              );
-                            }),
-                            8.wBox,
-                            Obx(() {
-                              final totalPieces = ctrl.totalPiecesCount;
-                              final cardCount = ctrl.filteredVerdicts.length;
-                              if (totalPieces > cardCount) {
-                                return AppText(
-                                  '($cardCount products • $totalPieces pieces)',
-                                  size: 11,
-                                  color: AppColors.textCaption,
-                                  family: context.fontRegular,
-                                );
-                              }
-                              return const SizedBox.shrink();
-                            }),
-                          ],
-                        ),
-                        12.hBox,
-
-                        // ── Item Verdicts List / Empty State ───────────────────
-                        Obx(() {
-                          final items = ctrl.filteredVerdicts;
-                          if (items.isEmpty) {
-                            final isFiltered =
-                                ctrl.searchQuery.value.isNotEmpty ||
-                                ctrl.statusFilter.value != 'all';
-                            return Container(
-                              width: double.infinity,
-                              padding: EdgeInsets.symmetric(
-                                vertical: 28.h,
-                                horizontal: 16.w,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(16.r),
-                                border: Border.all(color: AppColors.divider),
-                              ),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Container(
-                                    padding: EdgeInsets.all(10.w),
-                                    decoration: const BoxDecoration(
-                                      color: Color(0xFFF8FAFC),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: Icon(
-                                      isFiltered
-                                          ? Icons.search_off_rounded
-                                          : Icons.inventory_2_outlined,
-                                      size: 28.w,
-                                      color: AppColors.textCaption,
-                                    ),
-                                  ),
-                                  10.hBox,
-                                  Text(
-                                    isFiltered
-                                        ? 'No items matched current filter / search.'
-                                        : 'No items right now.',
-                                    style: TextStyle(
-                                      fontSize: 13.sp,
-                                      color: AppColors.textMuted,
-                                      fontFamily: context.fontRegular,
-                                    ),
-                                  ),
-                                  if (isFiltered) ...[
-                                    10.hBox,
-                                    TextButton(
-                                      onPressed: () {
-                                        ctrl.clearSearch();
-                                        ctrl.statusFilter.value = 'all';
-                                      },
-                                      child: const Text('Reset Filters'),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            );
-                          }
-
-                          return ListView.separated(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            itemCount: items.length,
-                            separatorBuilder: (_, __) => 10.hBox,
-                            itemBuilder: (ctx, index) {
-                              return _WarehouseVerificationItemCard(
-                                verdict: items[index],
-                                index: index,
-                                ctrl: ctrl,
-                              );
-                            },
-                          );
-                        }),
-                        24.hBox,
-                      ],
-                    ),
+                  12.hBox,
+                  AppText(
+                    'Failed to load workspace',
+                    size: 16,
+                    color: AppColors.textMuted,
+                    family: context.fontSemiBold,
                   ),
-                ),
+                  16.hBox,
+                  ElevatedButton(
+                    onPressed: () => ctrl.fetchWorkspace(),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10.r),
+                      ),
+                    ),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            );
+          }
 
+          final ws = ctrl.workspace.value!;
+          final isSubmitting = ctrl.isSubmitting.value;
 
-                // ── Bottom Submit Button ─────────────────────────────────────────
-                _buildBottomSubmitBar(context, ctrl),
-              ],
-            ),
-            if (isSubmitting)
-              Positioned.fill(
-                child: Container(
-                  color: Colors.black.withValues(alpha: 0.55),
-                  child: Center(
-                    child: Container(
-                      margin: EdgeInsets.symmetric(horizontal: 16.w),
+          return Stack(
+            children: [
+              Column(
+                children: [
+                  // ── Web-aligned Stepper Header ────────────────────────
+                  const RentalWorkflowStepper(currentStep: 3),
+
+                  Expanded(
+                    child: SingleChildScrollView(
                       padding: EdgeInsets.symmetric(
                         horizontal: 16.w,
                         vertical: 16.h,
                       ),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20.r),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.15),
-                            blurRadius: 20,
-                            offset: const Offset(0, 10),
-                          ),
-                        ],
-                      ),
                       child: Column(
-                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            padding: EdgeInsets.all(16.w),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFF3E8FF),
-                              shape: BoxShape.circle,
-                            ),
-                            child: SizedBox(
-                              width: 16.w,
-                              height: 16.w,
-                              child: const CircularProgressIndicator(
-                                color: Color(0xFF6B21A8),
-                                strokeWidth: 3.5,
-                              ),
-                            ),
+                          // ── Site Info Header Card ──────────────────────────────
+                          _buildSiteHeaderCard(context, ws, ctrl),
+                          16.hBox,
+
+                          // ── Summary Badges ────────────────────────────────────
+                          _buildSummaryBadges(context, ctrl),
+                          16.hBox,
+
+                          // ── Search & Scan Action Bar ───────────────────────────
+                          VerificationScanSearchBar(ctrl: ctrl),
+
+                          // ── Open Issues Section ──────────────────────────────────
+                          Obx(() {
+                            final issues = ctrl.filteredIssueVerdicts;
+                            if (issues.isEmpty) return const SizedBox.shrink();
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                10.hBox,
+                                Row(
+                                  children: [
+                                    AppText(
+                                      'OPEN ISSUES',
+                                      size: 11,
+                                      color: AppColors.textCaption,
+                                      weight: FontWeight.w700,
+                                      family: context.fontBold,
+                                      letterSpacing: 1.2,
+                                    ),
+                                    8.wBox,
+                                    Container(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: 8.w,
+                                        vertical: 2.h,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF97316),
+                                        borderRadius: BorderRadius.circular(
+                                          10.r,
+                                        ),
+                                      ),
+                                      child: AppText(
+                                        '${issues.length}',
+                                        size: 10,
+                                        color: Colors.white,
+                                        weight: FontWeight.w700,
+                                        family: context.fontBold,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                10.hBox,
+                                ListView.separated(
+                                  shrinkWrap: true,
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  itemCount: issues.length,
+                                  separatorBuilder: (_, __) => 10.hBox,
+                                  itemBuilder: (ctx, index) {
+                                    return _WarehouseVerificationItemCard(
+                                      verdict: issues[index],
+                                      index: index,
+                                      ctrl: ctrl,
+                                      isIssueCard: true,
+                                    );
+                                  },
+                                ),
+                                16.hBox,
+                              ],
+                            );
+                          }),
+                          10.hBox,
+                          // ── Items Label ────────────────────────────────────────
+                          Row(
+                            children: [
+                              Obx(() {
+                                final hasInTransit =
+                                    ctrl
+                                        .workspace
+                                        .value
+                                        ?.inTransit
+                                        .isNotEmpty ??
+                                    false;
+                                return AppText(
+                                  hasInTransit
+                                      ? 'IN-TRANSIT ITEMS'
+                                      : 'SITE RETURN ITEMS',
+                                  size: 11,
+                                  color: AppColors.textCaption,
+                                  weight: FontWeight.w700,
+                                  family: context.fontBold,
+                                  letterSpacing: 1.2,
+                                );
+                              }),
+                              8.wBox,
+                              Obx(() {
+                                final totalPieces = ctrl.totalPiecesCount;
+                                final cardCount = ctrl.filteredVerdicts.length;
+                                final countDisplay = totalPieces > 0
+                                    ? totalPieces
+                                    : cardCount;
+                                return Container(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: 8.w,
+                                    vertical: 2.h,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF6B21A8),
+                                    borderRadius: BorderRadius.circular(10.r),
+                                  ),
+                                  child: AppText(
+                                    '$countDisplay',
+                                    size: 10,
+                                    color: Colors.white,
+                                    weight: FontWeight.w700,
+                                    family: context.fontBold,
+                                  ),
+                                );
+                              }),
+                              8.wBox,
+                              Obx(() {
+                                final totalPieces = ctrl.totalPiecesCount;
+                                final cardCount = ctrl.filteredVerdicts.length;
+                                if (totalPieces > cardCount) {
+                                  return AppText(
+                                    '($cardCount products • $totalPieces pieces)',
+                                    size: 11,
+                                    color: AppColors.textCaption,
+                                    family: context.fontRegular,
+                                  );
+                                }
+                                return const SizedBox.shrink();
+                              }),
+                            ],
                           ),
-                          18.hBox,
-                          Text(
-                            'Submitting Warehouse Verification',
-                            style: TextStyle(
-                              fontSize: 14.sp,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textH1,
-                            ),
-                          ),
+                          12.hBox,
+
+                          // ── Item Verdicts List / Empty State ───────────────────
+                          Obx(() {
+                            final items = ctrl.filteredVerdicts;
+                            if (items.isEmpty) {
+                              final isFiltered =
+                                  ctrl.searchQuery.value.isNotEmpty ||
+                                  ctrl.statusFilter.value != 'all';
+                              return Container(
+                                width: double.infinity,
+                                padding: EdgeInsets.symmetric(
+                                  vertical: 28.h,
+                                  horizontal: 16.w,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(16.r),
+                                  border: Border.all(color: AppColors.divider),
+                                ),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Container(
+                                      padding: EdgeInsets.all(10.w),
+                                      decoration: const BoxDecoration(
+                                        color: Color(0xFFF8FAFC),
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Icon(
+                                        isFiltered
+                                            ? Icons.search_off_rounded
+                                            : Icons.inventory_2_outlined,
+                                        size: 28.w,
+                                        color: AppColors.textCaption,
+                                      ),
+                                    ),
+                                    10.hBox,
+                                    Text(
+                                      isFiltered
+                                          ? 'No items matched current filter / search.'
+                                          : 'No items right now.',
+                                      style: TextStyle(
+                                        fontSize: 13.sp,
+                                        color: AppColors.textMuted,
+                                        fontFamily: context.fontRegular,
+                                      ),
+                                    ),
+                                    if (isFiltered) ...[
+                                      10.hBox,
+                                      TextButton(
+                                        onPressed: () {
+                                          ctrl.clearSearch();
+                                          ctrl.statusFilter.value = 'all';
+                                        },
+                                        child: const Text('Reset Filters'),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              );
+                            }
+
+                            return ListView.separated(
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              itemCount: items.length,
+                              separatorBuilder: (_, __) => 10.hBox,
+                              itemBuilder: (ctx, index) {
+                                return _WarehouseVerificationItemCard(
+                                  verdict: items[index],
+                                  index: index,
+                                  ctrl: ctrl,
+                                );
+                              },
+                            );
+                          }),
+                          24.hBox,
                         ],
                       ),
                     ),
                   ),
-                ),
+
+                  // ── Bottom Submit Button ─────────────────────────────────────────
+                  _buildBottomSubmitBar(context, ctrl),
+                ],
               ),
-          ],
-        );
-      }),
-    ),
-  );
-}
+              if (isSubmitting)
+                Positioned.fill(
+                  child: Container(
+                    color: Colors.black.withValues(alpha: 0.55),
+                    child: Center(
+                      child: Container(
+                        margin: EdgeInsets.symmetric(horizontal: 16.w),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 16.w,
+                          vertical: 16.h,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(20.r),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.15),
+                              blurRadius: 20,
+                              offset: const Offset(0, 10),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              padding: EdgeInsets.all(16.w),
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFF3E8FF),
+                                shape: BoxShape.circle,
+                              ),
+                              child: SizedBox(
+                                width: 16.w,
+                                height: 16.w,
+                                child: const CircularProgressIndicator(
+                                  color: Color(0xFF6B21A8),
+                                  strokeWidth: 3.5,
+                                ),
+                              ),
+                            ),
+                            18.hBox,
+                            Text(
+                              'Submitting Warehouse Verification',
+                              style: TextStyle(
+                                fontSize: 14.sp,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textH1,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        }),
+      ),
+    );
+  }
 
   // ── Site Header Card ───────────────────────────────────────────────────────
   Widget _buildSiteHeaderCard(
@@ -872,7 +842,8 @@ class _WarehouseVerificationItemCard extends StatelessWidget {
       }
 
       final isBox = verdict.item.kind == 'box';
-      final isUnit = verdict.item.kind == 'unit' || verdict.item.kind == 'unit_product';
+      final isUnit =
+          verdict.item.kind == 'unit' || verdict.item.kind == 'unit_product';
 
       return AnimatedContainer(
         duration: const Duration(milliseconds: 250),
@@ -888,8 +859,8 @@ class _WarehouseVerificationItemCard extends StatelessWidget {
               color: isHighlighted
                   ? AppColors.primary.withValues(alpha: 0.18)
                   : (result != null
-                      ? borderColor.withValues(alpha: 0.08)
-                      : Colors.black.withValues(alpha: 0.02)),
+                        ? borderColor.withValues(alpha: 0.08)
+                        : Colors.black.withValues(alpha: 0.02)),
               blurRadius: isHighlighted ? 12 : 8,
               offset: const Offset(0, 2),
             ),
@@ -910,15 +881,15 @@ class _WarehouseVerificationItemCard extends StatelessWidget {
                       color: isBox
                           ? const Color(0xFFF3E8FF)
                           : (isUnit
-                              ? const Color(0xFFEFF6FF)
-                              : AppColors.surface),
+                                ? const Color(0xFFEFF6FF)
+                                : AppColors.surface),
                       borderRadius: BorderRadius.circular(12.r),
                       border: Border.all(
                         color: isBox
                             ? const Color(0xFFE9D5FF)
                             : (isUnit
-                                ? const Color(0xFFDBEAFE)
-                                : AppColors.divider),
+                                  ? const Color(0xFFDBEAFE)
+                                  : AppColors.divider),
                       ),
                     ),
                     child: Center(
@@ -926,14 +897,14 @@ class _WarehouseVerificationItemCard extends StatelessWidget {
                         isBox
                             ? Icons.inventory_2_outlined
                             : (isUnit
-                                ? Icons.sell_outlined
-                                : Icons.category_outlined),
+                                  ? Icons.sell_outlined
+                                  : Icons.category_outlined),
                         size: 20.w,
                         color: isBox
                             ? const Color(0xFF7C3AED)
                             : (isUnit
-                                ? const Color(0xFF2563EB)
-                                : AppColors.textCaption),
+                                  ? const Color(0xFF2563EB)
+                                  : AppColors.textCaption),
                       ),
                     ),
                   ),
@@ -998,22 +969,20 @@ class _WarehouseVerificationItemCard extends StatelessWidget {
                                 color: isBox
                                     ? const Color(0xFFF3E8FF)
                                     : (isUnit
-                                        ? const Color(0xFFEFF6FF)
-                                        : const Color(0xFFF1F5F9)),
+                                          ? const Color(0xFFEFF6FF)
+                                          : const Color(0xFFF1F5F9)),
                                 borderRadius: BorderRadius.circular(6.r),
                               ),
                               child: Text(
-                                isBox
-                                    ? 'BOX'
-                                    : (isUnit ? 'UNIT' : 'PRODUCT'),
+                                isBox ? 'BOX' : (isUnit ? 'UNIT' : 'PRODUCT'),
                                 style: TextStyle(
                                   fontSize: 9.sp,
                                   fontWeight: FontWeight.w700,
                                   color: isBox
                                       ? const Color(0xFF7C3AED)
                                       : (isUnit
-                                          ? const Color(0xFF2563EB)
-                                          : const Color(0xFF475569)),
+                                            ? const Color(0xFF2563EB)
+                                            : const Color(0xFF475569)),
                                 ),
                               ),
                             ),
@@ -1031,8 +1000,8 @@ class _WarehouseVerificationItemCard extends StatelessWidget {
                                 isBox
                                     ? '${verdict.totalQty} Box'
                                     : (isUnit
-                                        ? '${verdict.totalQty} Unit'
-                                        : 'Qty: ${verdict.totalQty}'),
+                                          ? '${verdict.totalQty} Unit'
+                                          : 'Qty: ${verdict.totalQty}'),
                                 style: TextStyle(
                                   fontSize: 10.sp,
                                   fontWeight: FontWeight.w600,
@@ -1292,7 +1261,6 @@ class _WarehouseVerificationItemCard extends StatelessWidget {
               ),
             ),
 
-
             // ── Box Contents Accordion / Toggle ─────────────────────────────
             if (verdict.item.contents.isNotEmpty) ...[
               const Divider(height: 1, color: Color(0xFFF1F5F9)),
@@ -1507,8 +1475,9 @@ class _WarehouseVerificationItemCard extends StatelessWidget {
                   onTap: () {
                     cv.result.value = VerdictResult.damaged;
                     if (cv.damagedQty.value <= 0) {
-                      cv.damagedQty.value =
-                          cv.content.quantity > 0 ? cv.content.quantity : 1;
+                      cv.damagedQty.value = cv.content.quantity > 0
+                          ? cv.content.quantity
+                          : 1;
                     }
                     cv.missingQty.value = 0;
                   },
@@ -1523,8 +1492,9 @@ class _WarehouseVerificationItemCard extends StatelessWidget {
                   onTap: () {
                     cv.result.value = VerdictResult.missing;
                     if (cv.missingQty.value <= 0) {
-                      cv.missingQty.value =
-                          cv.content.quantity > 0 ? cv.content.quantity : 1;
+                      cv.missingQty.value = cv.content.quantity > 0
+                          ? cv.content.quantity
+                          : 1;
                     }
                     cv.damagedQty.value = 0;
                   },
@@ -2247,7 +2217,8 @@ class _DamageDescriptionField extends StatefulWidget {
   });
 
   @override
-  State<_DamageDescriptionField> createState() => _DamageDescriptionFieldState();
+  State<_DamageDescriptionField> createState() =>
+      _DamageDescriptionFieldState();
 }
 
 class _DamageDescriptionFieldState extends State<_DamageDescriptionField> {
@@ -2308,10 +2279,7 @@ class _DamageDescriptionFieldState extends State<_DamageDescriptionField> {
             borderRadius: BorderRadius.circular(8.r),
             borderSide: const BorderSide(color: Color(0xFF6B21A8)),
           ),
-          contentPadding: EdgeInsets.symmetric(
-            horizontal: 10.w,
-            vertical: 8.h,
-          ),
+          contentPadding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 8.h),
         ),
       );
     });
