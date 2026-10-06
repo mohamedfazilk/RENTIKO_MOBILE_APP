@@ -627,8 +627,8 @@ class SiteVerificationPage extends StatelessWidget {
     VerificationController ctrl,
   ) {
     return Obx(() {
-      final verifiedCount = ctrl.verifiedCount;
-      if (verifiedCount == 0) {
+      final newlyVerifiedCount = ctrl.newlyVerifiedCount;
+      if (newlyVerifiedCount == 0) {
         return const SizedBox.shrink();
       }
 
@@ -707,7 +707,7 @@ class SiteVerificationPage extends StatelessWidget {
               8.hBox,
               if (pendingCount > 0)
                 AppText(
-                  '$verifiedCount item${verifiedCount > 1 ? "s" : ""} verified • $pendingCount pending',
+                  '$newlyVerifiedCount item${newlyVerifiedCount > 1 ? "s" : ""} verified • $pendingCount pending',
                   size: 11,
                   color: const Color(0xFF15803D),
                   family: context.fontMedium,

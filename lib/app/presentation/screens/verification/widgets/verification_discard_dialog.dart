@@ -15,8 +15,8 @@ Future<bool?> showVerificationDiscardDialog({
   HapticFeedback.lightImpact();
 
   final siteName = ctrl.workspace.value?.site.name ?? '';
-  final verifiedCount = ctrl.verifiedCount;
-  final okCount = ctrl.okCount;
+  final verifiedCount = ctrl.newlyVerifiedCount;
+  final okCount = ctrl.sessionOkCount;
   final damagedCount = ctrl.damagedCount;
   final missingCount = ctrl.missingCount;
 

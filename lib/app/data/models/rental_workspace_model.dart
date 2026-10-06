@@ -359,6 +359,8 @@ class RentalWorkspaceModel {
   final String? nextAction;
   final List<RentalAtSiteItem> atSite;
   final List<RentalAtSiteItem> inTransit;
+  final List<RentalAtSiteItem> rentalItems;
+  final List<RentalAtSiteItem> warehouseCandidates;
   final List<RentalIssueItem> issuesList;
   final RentalIssues? issues;
 
@@ -368,6 +370,8 @@ class RentalWorkspaceModel {
     this.nextAction,
     this.atSite = const [],
     this.inTransit = const [],
+    this.rentalItems = const [],
+    this.warehouseCandidates = const [],
     this.issuesList = const [],
     this.issues,
   });
@@ -415,9 +419,11 @@ class RentalWorkspaceModel {
       return [];
     }
 
+    final rentalItemsList = parseItems(json['rentalItems']);
+    final warehouseCandidatesList = parseItems(json['warehouseCandidates']);
     final atSiteList = json['atSite'] != null
         ? parseItems(json['atSite'])
-        : parseItems(json['rentalItems']);
+        : rentalItemsList;
     final effectiveAtSite = atSiteList;
 
     final issuesRaw = json['issues'];
@@ -433,6 +439,8 @@ class RentalWorkspaceModel {
       nextAction: json['nextAction']?.toString(),
       atSite: effectiveAtSite,
       inTransit: parseItems(json['inTransit']),
+      rentalItems: rentalItemsList,
+      warehouseCandidates: warehouseCandidatesList,
       issuesList: parsedIssuesList,
       issues: parsedIssuesSummary,
     );

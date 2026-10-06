@@ -40,6 +40,8 @@ class ItemVerdict {
   final RentalAtSiteItem item;
   final bool isIssue;
   final RentalIssueItem? issue;
+  final bool isAlreadyVerified;
+  final RxBool isModifiedByUser;
   final Rx<VerdictResult?> result;
   final RxInt okQty;
   final RxInt damagedQty;
@@ -53,22 +55,29 @@ class ItemVerdict {
   final RxList<BoxContentVerdict> boxContentVerdicts;
   final RxBool showContents;
 
-  ItemVerdict({required this.item, this.isIssue = false, this.issue})
-    : result = Rx<VerdictResult?>(null),
-      okQty = 0.obs,
-      damagedQty = 0.obs,
-      damageDescription = ''.obs,
-      missingQty = 0.obs,
-      missingNotes = ''.obs,
-      photoLocalPaths = <String>[].obs,
-      uploadedPhotoIds = <String>[].obs,
-      isExpanded = false.obs,
-      showIssueDetails = false.obs,
-      boxContentVerdicts = item.contents
-          .map((c) => BoxContentVerdict(content: c))
-          .toList()
-          .obs,
-      showContents = false.obs;
+  ItemVerdict({
+    required this.item,
+    this.isIssue = false,
+    this.issue,
+    this.isAlreadyVerified = false,
+  })  : result = Rx<VerdictResult?>(
+          isAlreadyVerified ? VerdictResult.ok : null,
+        ),
+        isModifiedByUser = false.obs,
+        okQty = (isAlreadyVerified ? item.effectiveTotalQuantity : 0).obs,
+        damagedQty = 0.obs,
+        damageDescription = ''.obs,
+        missingQty = 0.obs,
+        missingNotes = ''.obs,
+        photoLocalPaths = <String>[].obs,
+        uploadedPhotoIds = <String>[].obs,
+        isExpanded = false.obs,
+        showIssueDetails = false.obs,
+        boxContentVerdicts = item.contents
+            .map((c) => BoxContentVerdict(content: c))
+            .toList()
+            .obs,
+        showContents = false.obs;
 
   int get totalQty => item.effectiveTotalQuantity;
 
@@ -245,14 +254,16 @@ class VerificationController extends GetxController {
         if (v.item.units.any(
           (u) =>
               u.code.toLowerCase() == rawUnit || u.id.toLowerCase() == rawUnit,
-        ))
+        )) {
           return true;
+        }
         if (v.item.contents.any(
           (c) =>
               (c.unitCode ?? '').toLowerCase() == rawUnit ||
               (c.boxUnitId ?? '').toLowerCase() == rawUnit,
-        ))
+        )) {
           return true;
+        }
         return false;
       }
 
@@ -501,7 +512,7 @@ class VerificationController extends GetxController {
 
         final issuesToVerify = ws.issuesList;
 
-        _buildVerdicts(itemsToVerify, issuesToVerify);
+        _buildVerdicts(itemsToVerify, issuesToVerify, ws.rentalItems);
       }
     } catch (e) {
       log('Error fetching workspace: $e');
@@ -514,6 +525,7 @@ class VerificationController extends GetxController {
   void _buildVerdicts(
     List<RentalAtSiteItem> items,
     List<RentalIssueItem> issues,
+    List<RentalAtSiteItem> allRentalItems,
   ) {
     issueVerdicts.assignAll(
       issues
@@ -547,9 +559,92 @@ class VerificationController extends GetxController {
       }
     }
 
-    verdicts.assignAll(
-      adjustedItems.map((item) => ItemVerdict(item: item)).toList(),
-    );
+    final newVerdicts = <ItemVerdict>[];
+
+    // 1. Pending items (from active items at site / in transit)
+    for (final item in adjustedItems) {
+      newVerdicts.add(ItemVerdict(item: item));
+    }
+
+    // 2. Already verified OK items (from allRentalItems minus active items minus issues)
+    bool itemMatches(RentalAtSiteItem r, dynamic other) {
+      final String oProductId;
+      final String? oUnitId;
+      final String? oBoxUnitId;
+      final String? oUnitCode;
+      final String oCode;
+
+      if (other is RentalAtSiteItem) {
+        oProductId = other.productId;
+        oUnitId = other.unitId;
+        oBoxUnitId = other.boxUnitId;
+        oUnitCode = other.effectiveUnitCode;
+        oCode = other.code;
+      } else if (other is RentalIssueItem) {
+        oProductId = other.productId;
+        oUnitId = other.unitId;
+        oBoxUnitId = null;
+        oUnitCode = other.unitCode;
+        oCode = other.productCode;
+      } else {
+        return false;
+      }
+
+      if (r.unitId != null &&
+          r.unitId!.isNotEmpty &&
+          oUnitId != null &&
+          oUnitId.isNotEmpty) {
+        return r.unitId == oUnitId;
+      }
+      final rUCode = r.effectiveUnitCode;
+      if (rUCode != null &&
+          rUCode.isNotEmpty &&
+          oUnitCode != null &&
+          oUnitCode.isNotEmpty) {
+        return rUCode.toLowerCase() == oUnitCode.toLowerCase();
+      }
+      if (r.boxUnitId != null &&
+          r.boxUnitId!.isNotEmpty &&
+          oBoxUnitId != null &&
+          oBoxUnitId.isNotEmpty) {
+        return r.boxUnitId == oBoxUnitId;
+      }
+      if (r.productId.isNotEmpty && oProductId.isNotEmpty) {
+        return r.productId == oProductId;
+      }
+      if (r.code.isNotEmpty && oCode.isNotEmpty) {
+        return r.code.toLowerCase() == oCode.toLowerCase();
+      }
+      return false;
+    }
+
+    if (allRentalItems.isNotEmpty) {
+      for (final r in allRentalItems) {
+        int activeQty = 0;
+        for (final a in items) {
+          if (itemMatches(r, a)) {
+            activeQty += a.quantity;
+          }
+        }
+        int issueQty = 0;
+        for (final i in issues) {
+          if (itemMatches(r, i)) {
+            issueQty += i.quantity;
+          }
+        }
+        final alreadyOkQty = r.quantity - (activeQty + issueQty);
+        if (alreadyOkQty > 0) {
+          newVerdicts.add(
+            ItemVerdict(
+              item: r.copyWithQuantity(alreadyOkQty),
+              isAlreadyVerified: true,
+            ),
+          );
+        }
+      }
+    }
+
+    verdicts.assignAll(newVerdicts);
   }
 
   // ── Set Verdict ──────────────────────────────────────────────────────────
@@ -568,6 +663,10 @@ class VerificationController extends GetxController {
       }
     }
     if (v == null) return;
+
+    if (v.isAlreadyVerified) {
+      v.isModifiedByUser.value = true;
+    }
 
     if (v.result.value == result) {
       // Toggle off / back to pending
@@ -669,8 +768,28 @@ class VerificationController extends GetxController {
   bool get isAllVerified => pendingCount == 0 && totalItemCount > 0;
   int get verifiedCount => okCount + damagedCount + missingCount;
 
+  int get newlyVerifiedCount =>
+      verdicts
+          .where(
+            (v) =>
+                (!v.isAlreadyVerified && v.result.value != null) ||
+                (v.isAlreadyVerified && v.isModifiedByUser.value),
+          )
+          .length +
+      issueVerdicts.where((v) => v.result.value != null).length;
+
+  int get sessionOkCount =>
+      verdicts
+          .where(
+            (v) =>
+                v.result.value == VerdictResult.ok &&
+                (!v.isAlreadyVerified || v.isModifiedByUser.value),
+          )
+          .length +
+      issueVerdicts.where((v) => v.result.value == VerdictResult.ok).length;
+
   bool get hasUnsavedProgress =>
-      verifiedCount > 0 ||
+      newlyVerifiedCount > 0 ||
       verdicts.any(
         (v) =>
             v.overrideCount > 0 ||
@@ -687,7 +806,7 @@ class VerificationController extends GetxController {
 
   int get totalPiecesCount {
     int total = 0;
-    for (final v in verdicts) {
+    for (final v in filteredVerdicts) {
       final item = v.item;
       if (item.kind == 'box') {
         int contentsCount = 0;
@@ -701,9 +820,6 @@ class VerificationController extends GetxController {
         total += item.quantity;
       }
     }
-    for (final v in issueVerdicts) {
-      total += v.item.quantity > 0 ? v.item.quantity : 1;
-    }
     return total;
   }
 
@@ -713,6 +829,7 @@ class VerificationController extends GetxController {
     final allVerdicts = [...issueVerdicts, ...verdicts];
 
     for (final v in allVerdicts) {
+      if (v.isAlreadyVerified && !v.isModifiedByUser.value) continue;
       final totalQty = v.isIssue ? v.okQty.value : v.totalQty;
       final rawKind = v.item.kind;
       final String kindStr = rawKind == 'unit_product' ? 'unit' : rawKind;
@@ -941,7 +1058,7 @@ class VerificationController extends GetxController {
 
     final allVerdicts = [...issueVerdicts, ...verdicts];
 
-    if (verifiedCount == 0) {
+    if (newlyVerifiedCount == 0) {
       showToast(
         'Please verify at least one item before submitting.',
         isError: true,
@@ -1033,7 +1150,7 @@ class VerificationController extends GetxController {
 
     final allVerdicts = [...issueVerdicts, ...verdicts];
 
-    if (verifiedCount == 0) {
+    if (newlyVerifiedCount == 0) {
       showToast(
         'Please verify at least one item before submitting.',
         isError: true,
