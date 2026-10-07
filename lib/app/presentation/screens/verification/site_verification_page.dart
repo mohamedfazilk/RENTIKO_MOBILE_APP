@@ -1319,13 +1319,13 @@ class _VerificationItemCard extends StatelessWidget {
 
             // ── Expanded Form (Recovered / Damaged / Missing Details) ─────
             if (result != null && isExpanded) ...[
-              if (result != VerdictResult.ok || isIssueCard) ...[
+              if (result != VerdictResult.ok || verdict.totalQty > 1) ...[
                 const Divider(height: 1, color: Color(0xFFF1F5F9)),
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 200),
                   padding: EdgeInsets.all(14.w),
                   child: result == VerdictResult.ok
-                      ? _buildRecoveredForm(context)
+                      ? _buildOkForm(context)
                       : (result == VerdictResult.damaged
                             ? _buildDamagedForm(context)
                             : _buildMissingForm(context)),
@@ -1541,20 +1541,33 @@ class _VerificationItemCard extends StatelessWidget {
     });
   }
 
-  // ── Recovered Form ────────────────────────────────────────────────────────
-  Widget _buildRecoveredForm(BuildContext context) {
+  // ── OK Form ─────────────────────────────────────────────────────────────
+  Widget _buildOkForm(BuildContext context) {
     if (verdict.totalQty <= 1) return const SizedBox.shrink();
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AppText(
-          'Recovered Qty',
-          size: 12,
-          color: AppColors.textH2,
-          weight: FontWeight.w600,
-          family: context.fontSemiBold,
+        Row(
+          children: [
+            AppText(
+              'OK Qty',
+              size: 12,
+              color: AppColors.textH2,
+              weight: FontWeight.w600,
+              family: context.fontSemiBold,
+            ),
+            const Spacer(),
+            _QtyCounter(
+              value: verdict.okQty,
+              maxVal: verdict.totalQty,
+              onChanged: () {
+                if (verdict.isAlreadyVerified) {
+                  verdict.isModifiedByUser.value = true;
+                }
+              },
+            ),
+          ],
         ),
-        const Spacer(),
-        _QtyCounter(value: verdict.okQty, maxVal: verdict.totalQty),
       ],
     );
   }
@@ -2099,8 +2112,9 @@ class _VerdictButton extends StatelessWidget {
 class _QtyCounter extends StatelessWidget {
   final RxInt value;
   final int maxVal;
+  final VoidCallback? onChanged;
 
-  const _QtyCounter({required this.value, required this.maxVal});
+  const _QtyCounter({required this.value, required this.maxVal, this.onChanged});
 
   @override
   Widget build(BuildContext context) {
@@ -2111,7 +2125,10 @@ class _QtyCounter extends StatelessWidget {
           _counterBtn(
             icon: Icons.remove_rounded,
             onTap: () {
-              if (value.value > 1) value.value--;
+              if (value.value > 1) {
+                value.value--;
+                onChanged?.call();
+              }
             },
           ),
           Container(
@@ -2129,7 +2146,10 @@ class _QtyCounter extends StatelessWidget {
           _counterBtn(
             icon: Icons.add_rounded,
             onTap: () {
-              if (value.value < maxVal) value.value++;
+              if (value.value < maxVal) {
+                value.value++;
+                onChanged?.call();
+              }
             },
           ),
         ],

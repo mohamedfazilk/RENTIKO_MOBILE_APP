@@ -710,7 +710,7 @@ class VerificationController extends GetxController {
         v.damageDescription.value = '';
         v.missingQty.value = 0;
         v.missingNotes.value = '';
-        v.isExpanded.value = isIssue;
+        v.isExpanded.value = v.totalQty > 1;
       } else {
         v.isExpanded.value = true;
         if (result == VerdictResult.damaged) {
@@ -963,11 +963,12 @@ class VerificationController extends GetxController {
       final uniqueClientLineId = 'vfy-${const Uuid().v4().substring(0, 8)}';
 
       if (currentRes == VerdictResult.ok) {
+        final okQuantity = v.okQty.value > 0 ? v.okQty.value : totalQty;
         final lineMap = <String, dynamic>{
           'kind': kindStr,
           'clientLineId': uniqueClientLineId,
           idKey: sanitizedId,
-          'quantity': totalQty,
+          'quantity': okQuantity,
           'verdict': 'okay',
         };
         if (v.isIssue && v.issue != null && v.issue!.issueId.isNotEmpty) {
