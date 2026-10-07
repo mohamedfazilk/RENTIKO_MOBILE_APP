@@ -923,15 +923,28 @@ void showQuickVerdictSheet(
                           currentVerdict.value = VerdictResult.ok;
                           if (isContentScan) {
                             matchedContent.result.value = VerdictResult.ok;
+                            if (matchedContent.okQty.value <= 0) {
+                              matchedContent.okQty.value =
+                                  matchedContent.content.quantity > 0
+                                      ? matchedContent.content.quantity
+                                      : 1;
+                            }
+                            matchedContent.damagedQty.value = 0;
+                            matchedContent.missingQty.value = 0;
                           } else {
                             ctrl.setVerdict(
                               itemIndex,
                               VerdictResult.ok,
                               isIssue: isIssue,
                             );
+                            if (verdict.okQty.value <= 0) {
+                              verdict.okQty.value = displayQty;
+                            }
                           }
-                          if (Get.isBottomSheetOpen == true) Get.back();
-                          showToast('Marked OK: $displayNameWithCode');
+                          if (displayQty <= 1) {
+                            if (Get.isBottomSheetOpen == true) Get.back();
+                            showToast('Marked OK: $displayNameWithCode');
+                          }
                         },
                         icon: const Icon(
                           Icons.check_circle_rounded,
@@ -1075,6 +1088,106 @@ void showQuickVerdictSheet(
                       ),
                     ),
                   ],
+                );
+              }),
+
+              // ── Inline OK Details Section ─────────────────────────────────
+              Obx(() {
+                if (currentVerdict.value != VerdictResult.ok) {
+                  return const SizedBox.shrink();
+                }
+                if (displayQty <= 1) {
+                  return const SizedBox.shrink();
+                }
+
+                final okQtyRx = isContentScan
+                    ? matchedContent.okQty
+                    : verdict.okQty;
+
+                if (okQtyRx.value <= 0) {
+                  okQtyRx.value = displayQty;
+                }
+
+                return Container(
+                  margin: EdgeInsets.only(top: 14.h),
+                  padding: EdgeInsets.all(12.w),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF0FDF4),
+                    borderRadius: BorderRadius.circular(12.r),
+                    border: Border.all(color: const Color(0xFFBBF7D0)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.check_circle_outline_rounded,
+                            color: const Color(0xFF16A34A),
+                            size: 18.w,
+                          ),
+                          6.wBox,
+                          Text(
+                            'OK Details',
+                            style: TextStyle(
+                              fontSize: 13.sp,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF166534),
+                              fontFamily: context.fontBold,
+                            ),
+                          ),
+                        ],
+                      ),
+                      12.hBox,
+                      Row(
+                        children: [
+                          Text(
+                            'OK Quantity',
+                            style: TextStyle(
+                              fontSize: 12.sp,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textH2,
+                              fontFamily: context.fontSemiBold,
+                            ),
+                          ),
+                          const Spacer(),
+                          _QtyCounterSheet(
+                            value: okQtyRx,
+                            maxVal: displayQty,
+                          ),
+                        ],
+                      ),
+                      12.hBox,
+
+                      // Save OK details button
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          onPressed: () {
+                            if (Get.isBottomSheetOpen == true) Get.back();
+                            showToast(
+                              'Marked OK (${okQtyRx.value}/$displayQty): $displayNameWithCode',
+                            );
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF10B981),
+                            foregroundColor: Colors.white,
+                            padding: EdgeInsets.symmetric(vertical: 10.h),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10.r),
+                            ),
+                          ),
+                          child: Text(
+                            'Done',
+                            style: TextStyle(
+                              fontSize: 13.sp,
+                              fontFamily: context.fontBold,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 );
               }),
 

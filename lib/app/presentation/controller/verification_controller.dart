@@ -20,6 +20,7 @@ enum VerdictResult { ok, damaged, missing }
 class BoxContentVerdict {
   final RentalBoxContent content;
   final Rx<VerdictResult?> result; // null = Follows box verdict
+  final RxInt okQty;
   final RxInt damagedQty;
   final RxString damageDescription;
   final RxInt missingQty;
@@ -27,6 +28,7 @@ class BoxContentVerdict {
 
   BoxContentVerdict({required this.content})
     : result = Rx<VerdictResult?>(null),
+      okQty = (content.quantity > 0 ? content.quantity : 1).obs,
       damagedQty = (content.quantity > 0 ? content.quantity : 1).obs,
       damageDescription = ''.obs,
       missingQty = (content.quantity > 0 ? content.quantity : 1).obs,
