@@ -60,15 +60,26 @@ class ItemVerdict {
     this.isIssue = false,
     this.issue,
     this.isAlreadyVerified = false,
+    VerdictResult? initialResult,
   })  : result = Rx<VerdictResult?>(
-          isAlreadyVerified ? VerdictResult.ok : null,
+          initialResult ?? (isAlreadyVerified ? VerdictResult.ok : null),
         ),
         isModifiedByUser = false.obs,
-        okQty = (isAlreadyVerified ? item.effectiveTotalQuantity : 0).obs,
-        damagedQty = 0.obs,
-        damageDescription = ''.obs,
-        missingQty = 0.obs,
-        missingNotes = ''.obs,
+        okQty = ((initialResult == VerdictResult.ok ||
+                    (initialResult == null && isAlreadyVerified))
+                ? item.effectiveTotalQuantity
+                : 0)
+            .obs,
+        damagedQty = (initialResult == VerdictResult.damaged
+                ? (issue?.quantity ?? item.effectiveTotalQuantity)
+                : 0)
+            .obs,
+        damageDescription = (issue?.damageDescription ?? '').obs,
+        missingQty = (initialResult == VerdictResult.missing
+                ? (issue?.quantity ?? item.effectiveTotalQuantity)
+                : 0)
+            .obs,
+        missingNotes = (issue?.damageDescription ?? '').obs,
         photoLocalPaths = <String>[].obs,
         uploadedPhotoIds = <String>[].obs,
         isExpanded = false.obs,
@@ -538,15 +549,18 @@ class VerificationController extends GetxController {
     List<RentalAtSiteItem> allRentalItems,
   ) {
     issueVerdicts.assignAll(
-      issues
-          .map(
-            (issue) => ItemVerdict(
-              item: issue.toAtSiteItem(),
-              isIssue: true,
-              issue: issue,
-            ),
-          )
-          .toList(),
+      issues.map((issue) {
+        final isMissing = issue.issueKind.toLowerCase() == 'missing';
+        final initialVerdict =
+            isMissing ? VerdictResult.missing : VerdictResult.damaged;
+        return ItemVerdict(
+          item: issue.toAtSiteItem(),
+          isIssue: true,
+          issue: issue,
+          isAlreadyVerified: true,
+          initialResult: initialVerdict,
+        );
+      }).toList(),
     );
 
     final adjustedItems = <RentalAtSiteItem>[];
@@ -786,7 +800,13 @@ class VerificationController extends GetxController {
                 (v.isAlreadyVerified && v.isModifiedByUser.value),
           )
           .length +
-      issueVerdicts.where((v) => v.result.value != null).length;
+      issueVerdicts
+          .where(
+            (v) =>
+                (!v.isAlreadyVerified && v.result.value != null) ||
+                (v.isAlreadyVerified && v.isModifiedByUser.value),
+          )
+          .length;
 
   int get sessionOkCount =>
       verdicts
@@ -796,7 +816,45 @@ class VerificationController extends GetxController {
                 (!v.isAlreadyVerified || v.isModifiedByUser.value),
           )
           .length +
-      issueVerdicts.where((v) => v.result.value == VerdictResult.ok).length;
+      issueVerdicts
+          .where(
+            (v) =>
+                v.result.value == VerdictResult.ok &&
+                (!v.isAlreadyVerified || v.isModifiedByUser.value),
+          )
+          .length;
+
+  int get sessionDamagedCount =>
+      verdicts
+          .where(
+            (v) =>
+                v.result.value == VerdictResult.damaged &&
+                (!v.isAlreadyVerified || v.isModifiedByUser.value),
+          )
+          .length +
+      issueVerdicts
+          .where(
+            (v) =>
+                v.result.value == VerdictResult.damaged &&
+                v.isModifiedByUser.value,
+          )
+          .length;
+
+  int get sessionMissingCount =>
+      verdicts
+          .where(
+            (v) =>
+                v.result.value == VerdictResult.missing &&
+                (!v.isAlreadyVerified || v.isModifiedByUser.value),
+          )
+          .length +
+      issueVerdicts
+          .where(
+            (v) =>
+                v.result.value == VerdictResult.missing &&
+                v.isModifiedByUser.value,
+          )
+          .length;
 
   bool get hasUnsavedProgress =>
       newlyVerifiedCount > 0 ||
@@ -809,9 +867,8 @@ class VerificationController extends GetxController {
       ) ||
       issueVerdicts.any(
         (v) =>
-            v.photoLocalPaths.isNotEmpty ||
-            v.damageDescription.value.trim().isNotEmpty ||
-            v.missingNotes.value.trim().isNotEmpty,
+            v.isModifiedByUser.value ||
+            v.photoLocalPaths.isNotEmpty,
       );
 
   int get totalPiecesCount {
@@ -840,7 +897,7 @@ class VerificationController extends GetxController {
 
     for (final v in allVerdicts) {
       if (v.isAlreadyVerified && !v.isModifiedByUser.value) continue;
-      final totalQty = v.isIssue ? v.okQty.value : v.totalQty;
+      final totalQty = v.totalQty;
       final rawKind = v.item.kind;
       final String kindStr = rawKind == 'unit_product' ? 'unit' : rawKind;
 
@@ -1079,6 +1136,7 @@ class VerificationController extends GetxController {
 
     // Validate damage description for damaged items
     for (final v in allVerdicts) {
+      if (v.isAlreadyVerified && !v.isModifiedByUser.value) continue;
       if (v.result.value == VerdictResult.damaged) {
         if (v.damageDescription.value.trim().isEmpty) {
           showToast(
@@ -1171,6 +1229,7 @@ class VerificationController extends GetxController {
 
     // Validate damage description for damaged items
     for (final v in allVerdicts) {
+      if (v.isAlreadyVerified && !v.isModifiedByUser.value) continue;
       if (v.result.value == VerdictResult.damaged) {
         if (v.damageDescription.value.trim().isEmpty) {
           showToast(

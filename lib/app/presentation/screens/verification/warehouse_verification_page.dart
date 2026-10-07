@@ -191,74 +191,78 @@ class WarehouseVerificationPage extends StatelessWidget {
                           }),
                           10.hBox,
                           // ── Items Label ────────────────────────────────────────
-                          Row(
-                            children: [
-                              Obx(() {
-                                final hasInTransit =
-                                    ctrl
-                                        .workspace
-                                        .value
-                                        ?.inTransit
-                                        .isNotEmpty ??
-                                    false;
-                                return AppText(
-                                  hasInTransit
-                                      ? 'IN-TRANSIT ITEMS'
-                                      : 'SITE RETURN ITEMS',
-                                  size: 11,
-                                  color: AppColors.textCaption,
-                                  weight: FontWeight.w700,
-                                  family: context.fontBold,
-                                  letterSpacing: 1.2,
-                                );
-                              }),
-                              8.wBox,
-                              Obx(() {
-                                final totalPieces = ctrl.totalPiecesCount;
-                                final cardCount = ctrl.filteredVerdicts.length;
-                                final countDisplay = totalPieces > 0
-                                    ? totalPieces
-                                    : cardCount;
-                                return Container(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: 8.w,
-                                    vertical: 2.h,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF6B21A8),
-                                    borderRadius: BorderRadius.circular(10.r),
-                                  ),
-                                  child: AppText(
-                                    '$countDisplay',
-                                    size: 10,
-                                    color: Colors.white,
-                                    weight: FontWeight.w700,
-                                    family: context.fontBold,
-                                  ),
-                                );
-                              }),
-                              8.wBox,
-                              Obx(() {
-                                final totalPieces = ctrl.totalPiecesCount;
-                                final cardCount = ctrl.filteredVerdicts.length;
-                                if (totalPieces > cardCount) {
-                                  return AppText(
-                                    '($cardCount products • $totalPieces pieces)',
-                                    size: 11,
-                                    color: AppColors.textCaption,
-                                    family: context.fontRegular,
-                                  );
-                                }
-                                return const SizedBox.shrink();
-                              }),
-                            ],
-                          ),
-                          12.hBox,
+                          Obx(() {
+                            final items = ctrl.filteredVerdicts;
+                            final issues = ctrl.filteredIssueVerdicts;
+                            if (items.isEmpty && issues.isNotEmpty) {
+                              return const SizedBox.shrink();
+                            }
+                            final hasInTransit =
+                                ctrl.workspace.value?.inTransit.isNotEmpty ??
+                                false;
+                            final totalPieces = ctrl.totalPiecesCount;
+                            final cardCount = items.length;
+                            final countDisplay = totalPieces > 0
+                                ? totalPieces
+                                : cardCount;
+
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    AppText(
+                                      hasInTransit
+                                          ? 'IN-TRANSIT ITEMS'
+                                          : 'SITE RETURN ITEMS',
+                                      size: 11,
+                                      color: AppColors.textCaption,
+                                      weight: FontWeight.w700,
+                                      family: context.fontBold,
+                                      letterSpacing: 1.2,
+                                    ),
+                                    8.wBox,
+                                    Container(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: 8.w,
+                                        vertical: 2.h,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF6B21A8),
+                                        borderRadius: BorderRadius.circular(10.r),
+                                      ),
+                                      child: AppText(
+                                        '$countDisplay',
+                                        size: 10,
+                                        color: Colors.white,
+                                        weight: FontWeight.w700,
+                                        family: context.fontBold,
+                                      ),
+                                    ),
+                                    if (totalPieces > cardCount) ...[
+                                      8.wBox,
+                                      AppText(
+                                        '($cardCount products • $totalPieces pieces)',
+                                        size: 11,
+                                        color: AppColors.textCaption,
+                                        family: context.fontRegular,
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                                12.hBox,
+                              ],
+                            );
+                          }),
 
                           // ── Item Verdicts List / Empty State ───────────────────
                           Obx(() {
                             final items = ctrl.filteredVerdicts;
+                            final issues = ctrl.filteredIssueVerdicts;
                             if (items.isEmpty) {
+                              if (issues.isNotEmpty) {
+                                return const SizedBox.shrink();
+                              }
                               final isFiltered =
                                   ctrl.searchQuery.value.isNotEmpty ||
                                   ctrl.statusFilter.value != 'all';

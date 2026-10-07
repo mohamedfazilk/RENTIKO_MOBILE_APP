@@ -17,8 +17,8 @@ Future<bool?> showVerificationDiscardDialog({
   final siteName = ctrl.workspace.value?.site.name ?? '';
   final verifiedCount = ctrl.newlyVerifiedCount;
   final okCount = ctrl.sessionOkCount;
-  final damagedCount = ctrl.damagedCount;
-  final missingCount = ctrl.missingCount;
+  final damagedCount = ctrl.sessionDamagedCount;
+  final missingCount = ctrl.sessionMissingCount;
 
   final titleText = isWarehouse
       ? 'Discard Warehouse Verification?'
