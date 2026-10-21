@@ -24,6 +24,7 @@ class NewRentalPage extends StatelessWidget {
       canPop: false,
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
+        if (ctrl.isScanning.value || ctrl.isSubmitting.value) return;
         await _handleBack(context, ctrl);
       },
       child: Scaffold(
@@ -99,10 +100,6 @@ class NewRentalPage extends StatelessWidget {
             ),
           );
         }),
-        bottomNavigationBar: SafeArea(
-          top: false,
-          child: Obx(() => _buildBottomSubmitBar(context, ctrl)),
-        ),
         body: Obx(() {
           final isSubmitting = ctrl.isSubmitting.value;
           return Stack(
@@ -260,6 +257,71 @@ class NewRentalPage extends StatelessWidget {
                   ),
                 ),
               ),
+              if (ctrl.isScanning.value)
+                Positioned.fill(
+                  child: Container(
+                    color: Colors.black.withValues(alpha: 0.45),
+                    child: Center(
+                      child: Container(
+                        margin: EdgeInsets.symmetric(horizontal: 24.w),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 24.w,
+                          vertical: 22.h,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(20.r),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.15),
+                              blurRadius: 24,
+                              offset: const Offset(0, 8),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              padding: EdgeInsets.all(14.w),
+                              decoration: BoxDecoration(
+                                color: AppColors.primary.withValues(alpha: 0.1),
+                                shape: BoxShape.circle,
+                              ),
+                              child: SizedBox(
+                                width: 22.w,
+                                height: 22.w,
+                                child: const CircularProgressIndicator(
+                                  color: AppColors.primary,
+                                  strokeWidth: 2.8,
+                                ),
+                              ),
+                            ),
+                            16.hBox,
+                            Text(
+                              'Resolving Item...',
+                              style: TextStyle(
+                                fontSize: 15.sp,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textH1,
+                                fontFamily: context.fontBold,
+                              ),
+                            ),
+                            6.hBox,
+                            Text(
+                              'Fetching product details from server',
+                              style: TextStyle(
+                                fontSize: 12.sp,
+                                color: AppColors.textCaption,
+                                fontFamily: context.fontRegular,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               if (isSubmitting)
                 Positioned.fill(
                   child: Container(
@@ -325,139 +387,12 @@ class NewRentalPage extends StatelessWidget {
   }
 
   // ── Bottom Submit Bar ──────────────────────────────────────────────────────
+  // ignore: unused_element
   Widget _buildBottomSubmitBar(
     BuildContext context,
     NewRentalController ctrl,
   ) {
-    final isSubmitting = ctrl.isSubmitting.value;
-
-    if (ctrl.isReadOnly.value) {
-      return Container(
-        padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 16.h),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 10,
-              offset: const Offset(0, -5),
-            ),
-          ],
-        ),
-        child: Container(
-          width: double.infinity,
-          padding: EdgeInsets.symmetric(
-            vertical: 14.h,
-            horizontal: 16.w,
-          ),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF8FAFC),
-            borderRadius: BorderRadius.circular(12.r),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.lock_outline_rounded,
-                size: 16.w,
-                color: AppColors.textCaption,
-              ),
-              8.wBox,
-              Text(
-                'Site Verification Completed (View Only)',
-                style: TextStyle(
-                  fontSize: 13.sp,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textMuted,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    final canSubmit =
-        ctrl.scannedItems.isNotEmpty ||
-        ctrl.removedWorkspaceItems.isNotEmpty;
-
-    return Container(
-      padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 16.h),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, -5),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            width: double.infinity,
-            height: 52.h,
-            child: ElevatedButton(
-              onPressed: isSubmitting ? null : () => ctrl.submitLoadOut(),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: canSubmit
-                    ? AppColors.primary
-                    : AppColors.primary.withValues(alpha: 0.4),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12.r),
-                ),
-                elevation: 0,
-              ),
-              child: isSubmitting
-                  ? Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        SizedBox(
-                          width: 20.w,
-                          height: 20.w,
-                          child: const CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2.5,
-                          ),
-                        ),
-                        10.wBox,
-                        Text(
-                          'Submitting...',
-                          style: TextStyle(
-                            fontSize: 15.sp,
-                            fontFamily: context.fontBold,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
-                    )
-                  : Text(
-                      ctrl.hasNewItems || !ctrl.isEditMode.value
-                          ? 'Commit Load-Out'
-                          : 'Update Rental',
-                      style: TextStyle(
-                        fontSize: 16.sp,
-                        fontFamily: context.fontBold,
-                        color: Colors.white,
-                      ),
-                    ),
-            ),
-          ),
-          8.hBox,
-          AppText(
-            ctrl.hasNewItems || !ctrl.isEditMode.value
-                ? 'Submits scanned items for the selected site'
-                : 'Updates rental items for the selected site',
-            size: 11,
-            color: AppColors.textCaption,
-            family: context.fontRegular,
-          ),
-        ],
-      ),
-    );
+    return const SizedBox.shrink();
   }
 
   Future<void> _handleBack(
@@ -1229,7 +1164,7 @@ class NewRentalPage extends StatelessWidget {
                           if (Get.isBottomSheetOpen == true) {
                             Get.back();
                           }
-                          ctrl.handleScan(code);
+                          ctrl.handleScan(code, context: context);
                         }
                       }
                     },
@@ -1428,7 +1363,7 @@ class NewRentalPage extends StatelessWidget {
                       if (Get.isBottomSheetOpen == true) {
                         Get.back();
                       }
-                      ctrl.handleScan(trimmed);
+                      ctrl.handleScan(trimmed, context: context);
                     }
                   },
                 ),
@@ -1443,7 +1378,7 @@ class NewRentalPage extends StatelessWidget {
                         if (Get.isBottomSheetOpen == true) {
                           Get.back();
                         }
-                        ctrl.handleScan(val);
+                        ctrl.handleScan(val, context: context);
                       }
                     },
                     style: ElevatedButton.styleFrom(

@@ -738,7 +738,23 @@ Future<void> _handleOutcome(
           ? ctrl.addOrMergeRow(rows[rowIndex])
           : ctrl.addIssue(issues[issueChoices.indexOf(choice)]);
       await _editQuantity(line);
-    case ScanAdded(:final line, :final focusContent):
+    case ScanAdded(:final line, :final alreadyScanned, :final focusContent):
+      final where = line.site.value?.siteName ?? '';
+      final code = (line.unitCode != null && line.unitCode!.isNotEmpty)
+          ? line.unitCode!
+          : line.code;
+      final nameWithCode = code.isNotEmpty ? '${line.name} ($code)' : line.name;
+      final locationStr = where.isNotEmpty ? ' ($where)' : '';
+
+      if (alreadyScanned) {
+        showToast(
+          '$nameWithCode is already in the list$locationStr',
+          isError: false,
+        );
+      } else if (!line.hasCount && !line.isBox) {
+        showToast('Added $nameWithCode$locationStr', isError: false);
+      }
+
       if (line.hasCount) {
         await _editQuantity(line);
       } else if (line.isBox) {
@@ -760,6 +776,8 @@ Future<void> _handleOutcome(
             'Check the box contents below.',
             isError: false,
           );
+        } else if (!alreadyScanned) {
+          showToast('Added $nameWithCode$locationStr', isError: false);
         }
       }
   }

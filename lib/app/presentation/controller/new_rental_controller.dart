@@ -9,14 +9,16 @@ import '../../data/models/rental_workspace_model.dart';
 import '../../data/models/scan_result_model.dart';
 import '../../data/models/site_model.dart';
 import '../../data/services/api.dart';
+import '../../data/services/api_response.dart';
 import '../../data/services/urls.dart';
 import 'home_controller.dart';
 import 'rentals_controller.dart';
 import 'sites_controller.dart';
+import '../screens/new_rental/widgets/load_out_confirm_dialog.dart';
 
 class ScannedItem {
   final String uniqueId;
-  final ProductModel product;
+  ProductModel product;
   final RxInt quantity;
   final RxList<ProductUnitModel> units;
   final String kind; // 'product', 'unit', 'box'
@@ -72,6 +74,7 @@ class NewRentalController extends GetxController {
   final RxBool isScanning = false.obs;
   final RxBool isEditMode = false.obs;
   final RxBool isLoadingWorkspace = false.obs;
+  final Rx<String?> lastActionError = Rx<String?>(null);
 
   final RxBool isReadOnly = false.obs;
   final ScrollController scrollController = ScrollController();
@@ -369,11 +372,11 @@ class NewRentalController extends GetxController {
                 trackingMode: kind == 'unit_product' || kind == 'unit'
                     ? 'individual'
                     : 'quantity',
-                stockQuantity: qty > 10 ? qty : 50,
+                stockQuantity: 0,
                 productCode: code,
                 isActive: true,
                 isBox: kind == 'box',
-                availableStockQuantity: qty > 10 ? qty : 50,
+                availableStockQuantity: 0,
                 qrPayload: code,
                 imageUrl:
                     display['imageUrl']?.toString() ??
@@ -461,8 +464,514 @@ class NewRentalController extends GetxController {
     }
   }
 
+  String generateClientLineId(String codeOrId) {
+    final cleaned = codeOrId.isNotEmpty
+        ? codeOrId.toLowerCase().replaceAll(RegExp(r'[^a-z0-9-]'), '-')
+        : 'item';
+    var candidate = 'card-$cleaned';
+    if (candidate.length > 100) {
+      candidate = candidate.substring(0, 100);
+    }
+    return candidate;
+  }
+
+  void _refreshBackgroundControllers() {
+    if (Get.isRegistered<RentalsController>()) {
+      Get.find<RentalsController>().fetchRentals(isRefresh: true);
+    }
+    if (Get.isRegistered<SitesController>()) {
+      Get.find<SitesController>().fetchSites(isRefresh: true);
+    }
+  }
+
+  // ── Rejection Error Parser ────────────────────────────────────────────────
+  ({String message, String? tag, String? reason, String? siteName})
+      _extractRejectionDetails(
+    List<dynamic> rejectedResults,
+    ApiResponse response, {
+    String fallbackMessage = 'Operation failed. Please try again.',
+  }) {
+    if (rejectedResults.isNotEmpty) {
+      for (final r in rejectedResults) {
+        if (r is Map) {
+          final errMap = r['error'] is Map
+              ? Map<String, dynamic>.from(r['error'])
+              : {};
+          final msg = (errMap['message'] != null
+                  ? errMap['message'].toString()
+                  : (r['message'] != null
+                      ? r['message'].toString()
+                      : r['code']?.toString()))
+              ?.trim();
+          final tag = (errMap['_tag'] != null
+                  ? errMap['_tag'].toString()
+                  : (errMap['code'] != null
+                      ? errMap['code'].toString()
+                      : r['code']?.toString()))
+              ?.trim();
+          final reason = errMap['reason']?.toString().trim();
+
+          String? siteName;
+          try {
+            if (errMap['site'] is Map) {
+              final siteMap = Map<String, dynamic>.from(errMap['site']);
+              final name =
+                  siteMap['name'] ?? siteMap['siteName'] ?? siteMap['title'];
+              if (name != null && name.toString().trim().isNotEmpty) {
+                siteName = name.toString().trim();
+              }
+            } else if (errMap['site'] is String &&
+                errMap['site'].toString().trim().isNotEmpty) {
+              siteName = errMap['site'].toString().trim();
+            } else if (errMap['siteName'] != null &&
+                errMap['siteName'].toString().trim().isNotEmpty) {
+              siteName = errMap['siteName'].toString().trim();
+            }
+          } catch (_) {}
+
+          if (msg != null && msg.isNotEmpty) {
+            return (
+              message: msg,
+              tag: tag,
+              reason: reason,
+              siteName: siteName,
+            );
+          }
+        }
+      }
+    }
+
+    if (response.data is Map) {
+      final map = response.data as Map;
+      if (map['message'] != null &&
+          map['message'].toString().trim().isNotEmpty) {
+        return (
+          message: map['message'].toString().trim(),
+          tag: map['code']?.toString().trim(),
+          reason: null,
+          siteName: null,
+        );
+      }
+    }
+
+    if (response.message.trim().isNotEmpty) {
+      return (
+        message: response.message.trim(),
+        tag: null,
+        reason: null,
+        siteName: null,
+      );
+    }
+
+    return (
+      message: fallbackMessage,
+      tag: null,
+      reason: null,
+      siteName: null,
+    );
+  }
+
+  // ── Immediate Single Item Load-Out to API ─────────────────────────────────
+  Future<bool> loadOutSingleItem({
+    required ProductModel product,
+    ProductUnitModel? unit,
+    String? scanKind,
+    bool isBoxScan = false,
+    List<RentalBoxContent>? contents,
+    int quantity = 1,
+  }) async {
+    lastActionError.value = null;
+    final site = selectedSite.value;
+    if (site == null) {
+      const err = 'No site selected for rental load-out.';
+      lastActionError.value = err;
+      showToast(err, isError: true);
+      return false;
+    }
+
+    try {
+      final codeOrId = product.productCode.isNotEmpty ? product.productCode : product.id;
+      final isBox = isBoxScan ||
+          scanKind == 'box' ||
+          scanKind == 'box_unit' ||
+          scanKind == 'boxUnit' ||
+          product.isBox;
+
+      final Map<String, dynamic> line;
+      if (unit != null) {
+        final unitCodeOrId = unit.unitCode.isNotEmpty ? unit.unitCode : unit.id;
+        final lineId = generateClientLineId(unitCodeOrId);
+        line = {
+          "kind": "unit",
+          "clientLineId": lineId,
+          "unitId": unit.id,
+          "quantity": 1,
+        };
+      } else if (isBox) {
+        final boxUnitId = product.id;
+        final lineId = generateClientLineId(codeOrId);
+        line = {
+          "kind": "box",
+          "clientLineId": lineId,
+          "boxUnitId": boxUnitId,
+          "quantity": quantity,
+        };
+      } else {
+        final lineId = generateClientLineId(codeOrId);
+        line = {
+          "kind": "product",
+          "clientLineId": lineId,
+          "productId": product.id,
+          "quantity": quantity,
+        };
+      }
+
+      final body = {
+        "idempotencyKey": const Uuid().v4(),
+        "lines": [line],
+      };
+
+      log('📤 Calling single item load-out API: $body');
+      final response = await _api.call(
+        endPoint: siteLoadOutUrl(site.id),
+        method: Method.post,
+        body: body,
+        isShowToast: false,
+      );
+
+      final dataMap = response.data is Map
+          ? Map<String, dynamic>.from(response.data)
+          : <String, dynamic>{};
+      final results = dataMap['results'] is List
+          ? (dataMap['results'] as List)
+          : [];
+
+      final rejectedResults = results
+          .where((r) => r is Map && r['kind'] == 'rejected')
+          .toList();
+
+      if (response.success && rejectedResults.isEmpty) {
+        _applyLoadedItemLocally(
+          product: product,
+          unit: unit,
+          scanKind: scanKind,
+          isBoxScan: isBoxScan,
+          contents: contents,
+          quantity: quantity,
+        );
+        lastActionError.value = null;
+        showToast('${product.name} loaded out successfully!', isError: false);
+        vibrateFnSound();
+        scrollToTop();
+
+        _refreshBackgroundControllers();
+        return true;
+      } else {
+        final details = _extractRejectionDetails(
+          rejectedResults,
+          response,
+          fallbackMessage: 'Failed to load out item.',
+        );
+        lastActionError.value = details.message;
+        showToast(details.message, isError: true);
+        return false;
+      }
+    } catch (e, st) {
+      log('Error loading out single item: $e\n$st');
+      lastActionError.value = 'Error: $e';
+      showToast('Error: $e', isError: true);
+      return false;
+    }
+  }
+
+  // ── Immediate Quantity Update to API ──────────────────────────────────────
+  Future<bool> updateItemQuantity(ScannedItem item, int newQuantity) async {
+    lastActionError.value = null;
+    if (newQuantity <= 0) {
+      return removeSingleItem(item);
+    }
+
+    final site = selectedSite.value;
+    if (site == null) {
+      const err = 'No site selected.';
+      lastActionError.value = err;
+      showToast(err, isError: true);
+      return false;
+    }
+
+    try {
+      final codeOrId = item.product.productCode.isNotEmpty
+          ? item.product.productCode
+          : item.product.id;
+      final lineId = item.clientLineId ?? generateClientLineId(codeOrId);
+
+      final Map<String, dynamic> line;
+      if (item.kind == 'box') {
+        final boxUnitId = (item.units.isNotEmpty && item.units.first.id.isNotEmpty)
+            ? item.units.first.id
+            : item.product.id;
+        line = {
+          "kind": "box",
+          "clientLineId": lineId,
+          "boxUnitId": boxUnitId,
+          "quantity": newQuantity,
+        };
+      } else if (item.kind == 'unit') {
+        line = {
+          "kind": "unit",
+          "clientLineId": lineId,
+          "unitId": item.units.first.id,
+          "quantity": newQuantity,
+        };
+      } else {
+        line = {
+          "kind": "product",
+          "clientLineId": lineId,
+          "productId": item.product.id,
+          "quantity": newQuantity,
+        };
+      }
+
+      final body = {
+        "idempotencyKey": const Uuid().v4(),
+        "lines": [line],
+      };
+
+      log('📤 Calling update item quantity API: $body');
+      final response = await _api.call(
+        endPoint: siteLoadOutUrl(site.id),
+        method: Method.post,
+        body: body,
+        isShowToast: false,
+      );
+
+      final dataMap = response.data is Map
+          ? Map<String, dynamic>.from(response.data)
+          : <String, dynamic>{};
+      final results = dataMap['results'] is List
+          ? (dataMap['results'] as List)
+          : [];
+
+      final rejectedResults = results
+          .where((r) => r is Map && r['kind'] == 'rejected')
+          .toList();
+
+      if (response.success && rejectedResults.isEmpty) {
+        item.quantity.value = newQuantity;
+        item.originalQuantity = newQuantity;
+        item.isFromExistingWorkspace = true;
+        _clearItemError(item);
+        lastActionError.value = null;
+        showToast('Quantity updated to $newQuantity', isError: false);
+        _refreshBackgroundControllers();
+        return true;
+      } else {
+        final details = _extractRejectionDetails(
+          rejectedResults,
+          response,
+          fallbackMessage: 'Failed to update quantity.',
+        );
+        lastActionError.value = details.message;
+        item.errorMessage.value = details.message;
+        item.errorCode.value = details.tag;
+        item.errorSiteName.value = details.siteName;
+        showToast(details.message, isError: true);
+        return false;
+      }
+    } catch (e, st) {
+      log('Error updating quantity: $e\n$st');
+      lastActionError.value = 'Error: $e';
+      item.errorMessage.value = 'Error: $e';
+      showToast('Error: $e', isError: true);
+      return false;
+    }
+  }
+
+  // ── Immediate Single Item Removal from API ────────────────────────────────
+  Future<bool> removeSingleItem(ScannedItem item) async {
+    lastActionError.value = null;
+    final site = selectedSite.value;
+    if (site == null) {
+      const err = 'No site selected.';
+      lastActionError.value = err;
+      showToast(err, isError: true);
+      return false;
+    }
+
+    try {
+      final codeOrId = item.product.productCode.isNotEmpty
+          ? item.product.productCode
+          : item.product.id;
+      final lineId = item.clientLineId ?? generateClientLineId(codeOrId);
+
+      final Map<String, dynamic> line;
+      if (item.kind == 'unit' && item.units.isNotEmpty) {
+        line = {
+          "kind": "unit",
+          "clientLineId": lineId,
+          "unitId": item.units.first.id,
+          "quantity": 0,
+        };
+      } else if (item.kind == 'box') {
+        final boxUnitId = (item.units.isNotEmpty && item.units.first.id.isNotEmpty)
+            ? item.units.first.id
+            : item.product.id;
+        line = {
+          "kind": "box",
+          "clientLineId": lineId,
+          "boxUnitId": boxUnitId,
+          "quantity": 0,
+        };
+      } else {
+        line = {
+          "kind": "product",
+          "clientLineId": lineId,
+          "productId": item.product.id,
+          "quantity": 0,
+        };
+      }
+
+      final body = {
+        "idempotencyKey": const Uuid().v4(),
+        "lines": [line],
+      };
+
+      log('📤 Calling remove single item API: $body');
+      final response = await _api.call(
+        endPoint: siteLoadOutUrl(site.id),
+        method: Method.post,
+        body: body,
+        isShowToast: false,
+      );
+
+      final dataMap = response.data is Map
+          ? Map<String, dynamic>.from(response.data)
+          : <String, dynamic>{};
+      final results = dataMap['results'] is List
+          ? (dataMap['results'] as List)
+          : [];
+
+      final rejectedResults = results
+          .where((r) => r is Map && r['kind'] == 'rejected')
+          .toList();
+
+      if (response.success && rejectedResults.isEmpty) {
+        _clearItemError(item);
+        scannedItems.remove(item);
+        lastActionError.value = null;
+        showToast('${item.product.name} removed from rental.', isError: false);
+        _refreshBackgroundControllers();
+        return true;
+      } else {
+        final details = _extractRejectionDetails(
+          rejectedResults,
+          response,
+          fallbackMessage: 'Failed to remove item.',
+        );
+        lastActionError.value = details.message;
+        item.errorMessage.value = details.message;
+        item.errorCode.value = details.tag;
+        item.errorSiteName.value = details.siteName;
+        showToast(details.message, isError: true);
+        return false;
+      }
+    } catch (e, st) {
+      log('Error removing item: $e\n$st');
+      lastActionError.value = 'Error: $e';
+      showToast('Error: $e', isError: true);
+      return false;
+    }
+  }
+
+  void _applyLoadedItemLocally({
+    required ProductModel product,
+    ProductUnitModel? unit,
+    String? scanKind,
+    bool isBoxScan = false,
+    List<RentalBoxContent>? contents,
+    int quantity = 1,
+  }) {
+    final isBox = isBoxScan ||
+        scanKind == 'box' ||
+        scanKind == 'box_unit' ||
+        scanKind == 'boxUnit' ||
+        product.isBox;
+
+    if (isBox) {
+      removedWorkspaceItems.removeWhere(
+        (item) => item.product.id == product.id && item.kind == 'box',
+      );
+      scannedItems.insert(
+        0,
+        ScannedItem(
+          product: product,
+          initialQuantity: quantity,
+          initialUnits: unit != null ? [unit] : [],
+          kind: 'box',
+          isFromExistingWorkspace: true,
+          originalQuantity: quantity,
+          contents: contents ?? const [],
+        ),
+      );
+      return;
+    }
+
+    if (unit != null) {
+      removedWorkspaceItems.removeWhere(
+        (item) => item.units.any(
+          (u) =>
+              (u.id.isNotEmpty && u.id == unit.id) ||
+              (u.unitCode.isNotEmpty && u.unitCode == unit.unitCode),
+        ),
+      );
+      scannedItems.insert(
+        0,
+        ScannedItem(
+          product: product,
+          initialQuantity: 1,
+          initialUnits: [unit],
+          kind: 'unit',
+          isFromExistingWorkspace: true,
+          originalQuantity: 1,
+        ),
+      );
+      return;
+    }
+
+    removedWorkspaceItems.removeWhere(
+      (item) => item.product.id == product.id && item.kind == 'product',
+    );
+
+    final existingIndex = scannedItems.indexWhere(
+      (item) => item.product.id == product.id && item.kind == 'product',
+    );
+
+    if (existingIndex >= 0) {
+      final item = scannedItems[existingIndex];
+      item.product = product;
+      item.quantity.value += quantity;
+      item.originalQuantity = item.quantity.value;
+      item.isFromExistingWorkspace = true;
+      if (existingIndex > 0) {
+        scannedItems.removeAt(existingIndex);
+        scannedItems.insert(0, item);
+      }
+    } else {
+      scannedItems.insert(
+        0,
+        ScannedItem(
+          product: product,
+          initialQuantity: quantity,
+          kind: 'product',
+          isFromExistingWorkspace: true,
+          originalQuantity: quantity,
+        ),
+      );
+    }
+  }
+
   // ── Scanning Logic ────────────────────────────────────────────────────────
-  Future<void> handleScan(String payload) async {
+  Future<void> handleScan(String payload, {BuildContext? context}) async {
     if (payload.isEmpty || isScanning.value) return;
 
     isScanning.value = true;
@@ -481,13 +990,90 @@ class NewRentalController extends GetxController {
         log('📦 Full Scan Response Data: ${response.data}');
         final result = ScanResultModel.fromJson(response.data);
         if (result.isValid && result.product != null) {
-          _addProduct(
-            result.product!,
-            unit: result.unit,
-            scanKind: result.kind,
-            isBoxScan: result.isBox,
-            contents: result.contents,
-          );
+          final isBox = result.isBox ||
+              result.kind == 'box' ||
+              result.kind == 'box_unit' ||
+              result.kind == 'boxUnit' ||
+              result.product!.isBox;
+
+          // Check if box already scanned
+          if (isBox) {
+            final alreadyScanned = scannedItems.any(
+              (item) => item.product.id == result.product!.id && item.kind == 'box',
+            );
+            if (alreadyScanned) {
+              if (!Get.isSnackbarOpen) {
+                showToast('Box is already added.', isError: true);
+              }
+              return;
+            }
+          }
+
+          // Check if unit already scanned
+          if (result.unit != null) {
+            final alreadyScanned = scannedItems.any(
+              (item) => item.units.any(
+                (u) =>
+                    (u.id.isNotEmpty && u.id == result.unit!.id) ||
+                    (u.unitCode.isNotEmpty && u.unitCode == result.unit!.unitCode),
+              ),
+            );
+            if (alreadyScanned) {
+              if (!Get.isSnackbarOpen) {
+                showToast('Unit ${result.unit!.unitCode} is already added.', isError: true);
+              }
+              return;
+            }
+          }
+
+          // Check if bulk product already exists
+          final existingItem = (!isBox && result.unit == null)
+              ? scannedItems.firstWhereOrNull(
+                  (item) => item.product.id == result.product!.id && item.kind == 'product',
+                )
+              : null;
+
+          final ctx = (context != null && context.mounted) ? context : Get.context;
+          if (ctx != null && ctx.mounted) {
+            if (existingItem != null) {
+              existingItem.product = result.product!;
+              final maxAvailable = result.product!.maxAvailableStock;
+              if (existingItem.quantity.value >= maxAvailable) {
+                showToast('Max Stock: Only $maxAvailable available.', isError: true);
+                return;
+              }
+              showLoadOutItemConfirmDialog(
+                context: ctx,
+                ctrl: this,
+                action: LoadOutActionType.updateQuantity,
+                product: result.product,
+                item: existingItem,
+                newQuantity: existingItem.quantity.value + 1,
+              );
+            } else {
+              showLoadOutItemConfirmDialog(
+                context: ctx,
+                ctrl: this,
+                action: LoadOutActionType.add,
+                product: result.product,
+                unit: result.unit,
+                scanKind: result.kind,
+                isBoxScan: result.isBox,
+                contents: result.contents,
+                quantity: 1,
+              );
+            }
+          } else {
+            // Fallback if context is somehow unavailable
+            loadOutSingleItem(
+              product: result.product!,
+              unit: result.unit,
+              scanKind: result.kind,
+              isBoxScan: result.isBox,
+              contents: result.contents,
+              quantity: 1,
+            );
+          }
         } else {
           showToast('This code is not a valid product or unit.', isError: true);
         }
@@ -498,6 +1084,7 @@ class NewRentalController extends GetxController {
     }
   }
 
+  // ignore: unused_element
   void _addProduct(
     ProductModel newProduct, {
     ProductUnitModel? unit,

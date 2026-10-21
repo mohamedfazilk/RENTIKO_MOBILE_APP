@@ -10,6 +10,7 @@ import 'package:rentiko/core/extensions/localization_extension.dart';
 import 'package:rentiko/core/extensions/margin_ext.dart';
 import 'package:rentiko/core/theme/colors.dart';
 import 'package:rentiko/shared/utils/fan.dart';
+import 'verification_item_confirm_dialog.dart';
 
 // ── Search & Scan Bar for Verification Pages ──────────────────────────────────
 class VerificationScanSearchBar extends StatelessWidget {
@@ -635,9 +636,6 @@ void showQuickVerdictSheet(
   final String displayCode = isContentScan
       ? (matchedContent.content.unitCode ?? matchedContent.content.code)
       : (verdict.item.effectiveUnitCode ?? verdict.item.code);
-  final String displayNameWithCode = displayCode.isNotEmpty
-      ? '$displayName ($displayCode)'
-      : displayName;
   final int displayQty = isContentScan
       ? matchedContent.content.quantity
       : verdict.totalQty;
@@ -919,31 +917,21 @@ void showQuickVerdictSheet(
                     // OK
                     Expanded(
                       child: ElevatedButton.icon(
-                        onPressed: () {
+                        onPressed: () async {
                           currentVerdict.value = VerdictResult.ok;
-                          if (isContentScan) {
-                            matchedContent.result.value = VerdictResult.ok;
-                            if (matchedContent.okQty.value <= 0) {
-                              matchedContent.okQty.value =
-                                  matchedContent.content.quantity > 0
-                                      ? matchedContent.content.quantity
-                                      : 1;
-                            }
-                            matchedContent.damagedQty.value = 0;
-                            matchedContent.missingQty.value = 0;
-                          } else {
-                            ctrl.setVerdict(
-                              itemIndex,
-                              VerdictResult.ok,
-                              isIssue: isIssue,
-                            );
-                            if (verdict.okQty.value <= 0) {
-                              verdict.okQty.value = displayQty;
-                            }
-                          }
                           if (displayQty <= 1) {
-                            if (Get.isBottomSheetOpen == true) Get.back();
-                            showToast('Marked OK: $displayNameWithCode');
+                            final confirmed =
+                                await showVerificationItemConfirmDialog(
+                              context: context,
+                              ctrl: ctrl,
+                              verdict: verdict,
+                              result: VerdictResult.ok,
+                              quantity: 1,
+                            );
+                            if (confirmed == true &&
+                                Get.isBottomSheetOpen == true) {
+                              Get.back();
+                            }
                           }
                         },
                         icon: const Icon(
@@ -1163,11 +1151,26 @@ void showQuickVerdictSheet(
                       SizedBox(
                         width: double.infinity,
                         child: ElevatedButton(
-                          onPressed: () {
-                            if (Get.isBottomSheetOpen == true) Get.back();
-                            showToast(
-                              'Marked OK (${okQtyRx.value}/$displayQty): $displayNameWithCode',
+                          onPressed: () async {
+                            if (isContentScan) {
+                              matchedContent.result.value = VerdictResult.ok;
+                              matchedContent.okQty.value = okQtyRx.value;
+                            } else {
+                              verdict.result.value = VerdictResult.ok;
+                              verdict.okQty.value = okQtyRx.value;
+                            }
+                            final confirmed =
+                                await showVerificationItemConfirmDialog(
+                              context: context,
+                              ctrl: ctrl,
+                              verdict: verdict,
+                              result: VerdictResult.ok,
+                              quantity: okQtyRx.value,
                             );
+                            if (confirmed == true &&
+                                Get.isBottomSheetOpen == true) {
+                              Get.back();
+                            }
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF10B981),
@@ -1178,7 +1181,7 @@ void showQuickVerdictSheet(
                             ),
                           ),
                           child: Text(
-                            'Done',
+                            'Confirm OK',
                             style: TextStyle(
                               fontSize: 13.sp,
                               fontFamily: context.fontBold,
@@ -1445,11 +1448,29 @@ void showQuickVerdictSheet(
                       SizedBox(
                         width: double.infinity,
                         child: ElevatedButton(
-                          onPressed: () {
-                            if (Get.isBottomSheetOpen == true) Get.back();
-                            showToast(
-                              'Saved Damaged details for $displayNameWithCode',
+                          onPressed: () async {
+                            final desc = descCtrl.text.trim();
+                            if (desc.isEmpty) {
+                              showToast('Please enter a damage description', isError: true);
+                              return;
+                            }
+                            if (isContentScan) {
+                              matchedContent.damageDescription.value = desc;
+                            } else {
+                              verdict.damageDescription.value = desc;
+                            }
+                            final confirmed = await showVerificationItemConfirmDialog(
+                              context: context,
+                              ctrl: ctrl,
+                              verdict: verdict,
+                              result: VerdictResult.damaged,
+                              quantity: dmgQtyRx.value,
+                              damageDescription: desc,
+                              photoPaths: targetPhotoList,
                             );
+                            if (confirmed == true && Get.isBottomSheetOpen == true) {
+                              Get.back();
+                            }
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFFF59E0B),
@@ -1460,7 +1481,7 @@ void showQuickVerdictSheet(
                             ),
                           ),
                           child: Text(
-                            'Done',
+                            'Confirm Damaged',
                             style: TextStyle(
                               fontSize: 13.sp,
                               fontFamily: context.fontBold,
@@ -1538,9 +1559,17 @@ void showQuickVerdictSheet(
                       SizedBox(
                         width: double.infinity,
                         child: ElevatedButton(
-                          onPressed: () {
-                            if (Get.isBottomSheetOpen == true) Get.back();
-                            showToast('Marked Missing: $displayNameWithCode');
+                          onPressed: () async {
+                            final confirmed = await showVerificationItemConfirmDialog(
+                              context: context,
+                              ctrl: ctrl,
+                              verdict: verdict,
+                              result: VerdictResult.missing,
+                              quantity: missQtyRx.value,
+                            );
+                            if (confirmed == true && Get.isBottomSheetOpen == true) {
+                              Get.back();
+                            }
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFFEF4444),
@@ -1551,7 +1580,7 @@ void showQuickVerdictSheet(
                             ),
                           ),
                           child: Text(
-                            'Done',
+                            'Confirm Missing',
                             style: TextStyle(
                               fontSize: 13.sp,
                               fontFamily: context.fontBold,

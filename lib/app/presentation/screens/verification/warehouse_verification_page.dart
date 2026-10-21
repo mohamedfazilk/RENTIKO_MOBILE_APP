@@ -15,6 +15,7 @@ import '../../../../core/dialog/app_snackbar.dart';
 import '../../controller/verification_controller.dart';
 import 'widgets/verification_discard_dialog.dart';
 import 'widgets/verification_scan_search_bar.dart';
+import 'widgets/verification_item_confirm_dialog.dart';
 
 class WarehouseVerificationPage extends StatelessWidget {
   const WarehouseVerificationPage({super.key});
@@ -643,104 +644,7 @@ class WarehouseVerificationPage extends StatelessWidget {
     BuildContext context,
     VerificationController ctrl,
   ) {
-    return Obx(() {
-      final newlyVerifiedCount = ctrl.newlyVerifiedCount;
-      if (newlyVerifiedCount == 0) {
-        return const SizedBox.shrink();
-      }
-
-      final isSubmitting = ctrl.isSubmitting.value;
-      final pendingCount = ctrl.pendingCount;
-
-      return SafeArea(
-        child: Container(
-          padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 12.h),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.05),
-                blurRadius: 10,
-                offset: const Offset(0, -5),
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                width: double.infinity,
-                height: 52.h,
-                child: ElevatedButton(
-                  onPressed: isSubmitting
-                      ? null
-                      : () {
-                          _showVerificationConfirmDialog(
-                            context: context,
-                            ctrl: ctrl,
-                            isWarehouse: true,
-                          );
-                        },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF6B21A8),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12.r),
-                    ),
-                    elevation: 0,
-                  ),
-                  child: isSubmitting
-                      ? Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            SizedBox(
-                              width: 20.w,
-                              height: 20.w,
-                              child: const CircularProgressIndicator(
-                                color: Colors.white,
-                                strokeWidth: 2.5,
-                              ),
-                            ),
-                            10.wBox,
-                            Text(
-                              'Submitting Verification...',
-                              style: TextStyle(
-                                fontSize: 15.sp,
-                                fontFamily: context.fontBold,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ],
-                        )
-                      : Text(
-                          'Confirm Warehouse Verification',
-                          style: TextStyle(
-                            fontSize: 16.sp,
-                            fontFamily: context.fontBold,
-                            color: Colors.white,
-                          ),
-                        ),
-                ),
-              ),
-              8.hBox,
-              if (pendingCount > 0)
-                AppText(
-                  '$newlyVerifiedCount item${newlyVerifiedCount > 1 ? "s" : ""} verified • $pendingCount pending',
-                  size: 11,
-                  color: const Color(0xFF15803D),
-                  family: context.fontMedium,
-                )
-              else
-                AppText(
-                  'All items verified — ready to confirm',
-                  size: 11,
-                  color: const Color(0xFF15803D),
-                  family: context.fontMedium,
-                ),
-            ],
-          ),
-        ),
-      );
-    });
+    return const SizedBox.shrink();
   }
 }
 
@@ -1200,16 +1104,29 @@ class _WarehouseVerificationItemCard extends StatelessWidget {
                     isSelected: result == VerdictResult.ok,
                     bgColor: const Color(0xFFDCFCE7),
                     fgColor: const Color(0xFF15803D),
-                    onTap: () {
-                      final targetIndex = isIssueCard
-                          ? ctrl.issueVerdicts.indexOf(verdict)
-                          : ctrl.verdicts.indexOf(verdict);
-                      if (targetIndex != -1) {
-                        ctrl.setVerdict(
-                          targetIndex,
-                          VerdictResult.ok,
-                          isIssue: isIssueCard,
+                    onTap: () async {
+                      if (verdict.serverResult.value == VerdictResult.ok) {
+                        return;
+                      }
+                      if (verdict.totalQty <= 1) {
+                        await showVerificationItemConfirmDialog(
+                          context: context,
+                          ctrl: ctrl,
+                          verdict: verdict,
+                          result: VerdictResult.ok,
+                          quantity: verdict.totalQty,
                         );
+                      } else {
+                        final targetIndex = isIssueCard
+                            ? ctrl.issueVerdicts.indexOf(verdict)
+                            : ctrl.verdicts.indexOf(verdict);
+                        if (targetIndex != -1) {
+                          ctrl.setVerdict(
+                            targetIndex,
+                            VerdictResult.ok,
+                            isIssue: isIssueCard,
+                          );
+                        }
                       }
                     },
                   ),
@@ -1221,6 +1138,9 @@ class _WarehouseVerificationItemCard extends StatelessWidget {
                     bgColor: const Color(0xFFFEF3C7),
                     fgColor: const Color(0xFFB45309),
                     onTap: () {
+                      if (verdict.serverResult.value == VerdictResult.damaged) {
+                        return;
+                      }
                       final targetIndex = isIssueCard
                           ? ctrl.issueVerdicts.indexOf(verdict)
                           : ctrl.verdicts.indexOf(verdict);
@@ -1240,16 +1160,29 @@ class _WarehouseVerificationItemCard extends StatelessWidget {
                     isSelected: result == VerdictResult.missing,
                     bgColor: const Color(0xFFFEE2E2),
                     fgColor: const Color(0xFFB91C1C),
-                    onTap: () {
-                      final targetIndex = isIssueCard
-                          ? ctrl.issueVerdicts.indexOf(verdict)
-                          : ctrl.verdicts.indexOf(verdict);
-                      if (targetIndex != -1) {
-                        ctrl.setVerdict(
-                          targetIndex,
-                          VerdictResult.missing,
-                          isIssue: isIssueCard,
+                    onTap: () async {
+                      if (verdict.serverResult.value == VerdictResult.missing) {
+                        return;
+                      }
+                      if (verdict.totalQty <= 1) {
+                        await showVerificationItemConfirmDialog(
+                          context: context,
+                          ctrl: ctrl,
+                          verdict: verdict,
+                          result: VerdictResult.missing,
+                          quantity: verdict.totalQty,
                         );
+                      } else {
+                        final targetIndex = isIssueCard
+                            ? ctrl.issueVerdicts.indexOf(verdict)
+                            : ctrl.verdicts.indexOf(verdict);
+                        if (targetIndex != -1) {
+                          ctrl.setVerdict(
+                            targetIndex,
+                            VerdictResult.missing,
+                            isIssue: isIssueCard,
+                          );
+                        }
                       }
                     },
                   ),
@@ -1324,7 +1257,7 @@ class _WarehouseVerificationItemCard extends StatelessWidget {
 
             // ── Expanded Form ─────────────────────────────────────────────
             if (result != null && verdict.isExpanded.value) ...[
-              if (result != VerdictResult.ok || verdict.totalQty > 1) ...[
+              if (result != verdict.serverResult.value) ...[
                 const Divider(height: 1, color: Color(0xFFF1F5F9)),
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 200),
@@ -1572,6 +1505,42 @@ class _WarehouseVerificationItemCard extends StatelessWidget {
             ),
           ],
         ),
+        12.hBox,
+        SizedBox(
+          width: double.infinity,
+          height: 40.h,
+          child: ElevatedButton.icon(
+            onPressed: () async {
+              await showVerificationItemConfirmDialog(
+                context: context,
+                ctrl: ctrl,
+                verdict: verdict,
+                result: VerdictResult.ok,
+                quantity: verdict.okQty.value,
+              );
+            },
+            icon: const Icon(
+              Icons.check_circle_outline_rounded,
+              size: 16,
+              color: Colors.white,
+            ),
+            label: Text(
+              'Confirm & Save OK',
+              style: TextStyle(
+                fontSize: 13.sp,
+                fontFamily: context.fontBold,
+                color: Colors.white,
+              ),
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF16A34A),
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8.r),
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -1619,6 +1588,48 @@ class _WarehouseVerificationItemCard extends StatelessWidget {
         ),
         12.hBox,
         _buildPhotosSection(context),
+        12.hBox,
+        SizedBox(
+          width: double.infinity,
+          height: 40.h,
+          child: ElevatedButton.icon(
+            onPressed: () async {
+              if (verdict.damageDescription.value.trim().isEmpty) {
+                showToast('Please enter a damage description', isError: true);
+                return;
+              }
+              await showVerificationItemConfirmDialog(
+                context: context,
+                ctrl: ctrl,
+                verdict: verdict,
+                result: VerdictResult.damaged,
+                quantity: verdict.damagedQty.value,
+                damageDescription: verdict.damageDescription.value,
+                photoPaths: verdict.photoLocalPaths,
+              );
+            },
+            icon: const Icon(
+              Icons.warning_amber_rounded,
+              size: 16,
+              color: Colors.white,
+            ),
+            label: Text(
+              'Confirm & Save Damaged',
+              style: TextStyle(
+                fontSize: 13.sp,
+                fontFamily: context.fontBold,
+                color: Colors.white,
+              ),
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFD97706),
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8.r),
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -1639,6 +1650,42 @@ class _WarehouseVerificationItemCard extends StatelessWidget {
             const Spacer(),
             _QtyCounter(value: verdict.missingQty, maxVal: verdict.totalQty),
           ],
+        ),
+        12.hBox,
+        SizedBox(
+          width: double.infinity,
+          height: 40.h,
+          child: ElevatedButton.icon(
+            onPressed: () async {
+              await showVerificationItemConfirmDialog(
+                context: context,
+                ctrl: ctrl,
+                verdict: verdict,
+                result: VerdictResult.missing,
+                quantity: verdict.missingQty.value,
+              );
+            },
+            icon: const Icon(
+              Icons.cancel_outlined,
+              size: 16,
+              color: Colors.white,
+            ),
+            label: Text(
+              'Confirm & Save Missing',
+              style: TextStyle(
+                fontSize: 13.sp,
+                fontFamily: context.fontBold,
+                color: Colors.white,
+              ),
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFDC2626),
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8.r),
+              ),
+            ),
+          ),
         ),
       ],
     );
@@ -2393,6 +2440,7 @@ void _openImageViewer(
 }
 
 // ── Verification Confirmation Dialog ─────────────────────────────────────────
+// ignore: unused_element
 void _showVerificationConfirmDialog({
   required BuildContext context,
   required VerificationController ctrl,

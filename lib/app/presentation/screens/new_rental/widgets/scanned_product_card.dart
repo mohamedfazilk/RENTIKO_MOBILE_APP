@@ -9,6 +9,7 @@ import '../../../../../core/theme/colors.dart';
 import '../../../../../core/dialog/app_snackbar.dart';
 import '../../../../../shared/widgets/app_text.dart';
 import '../../../controller/new_rental_controller.dart';
+import 'load_out_confirm_dialog.dart';
 
 class ScannedProductCard extends StatefulWidget {
   final ScannedItem item;
@@ -248,15 +249,20 @@ class _ScannedProductCardState extends State<ScannedProductCard> {
                           color: AppColors.primary,
                           onTap: () async {
                             if (item.quantity.value > 1) {
-                              ctrl.decrementQty(item);
-                            } else {
-                              final confirm = await _showDeleteConfirmDialog(
-                                context,
-                                item,
+                              showLoadOutItemConfirmDialog(
+                                context: context,
+                                ctrl: ctrl,
+                                action: LoadOutActionType.updateQuantity,
+                                item: item,
+                                newQuantity: item.quantity.value - 1,
                               );
-                              if (confirm == true) {
-                                ctrl.removeItem(item);
-                              }
+                            } else {
+                              showLoadOutItemConfirmDialog(
+                                context: context,
+                                ctrl: ctrl,
+                                action: LoadOutActionType.remove,
+                                item: item,
+                              );
                             }
                           },
                         ),
@@ -290,29 +296,20 @@ class _ScannedProductCardState extends State<ScannedProductCard> {
                                 isDense: true,
                                 contentPadding: EdgeInsets.zero,
                               ),
-                              onChanged: (val) {
+                              onSubmitted: (val) {
                                 final parsed = int.tryParse(val);
-                                if (parsed != null) {
-                                  final maxAvailable =
-                                      item.product.maxAvailableStock;
-                                  if (parsed > maxAvailable) {
-                                    _txtCtrl.text = maxAvailable.toString();
-                                    _txtCtrl.selection =
-                                        TextSelection.fromPosition(
-                                          TextPosition(
-                                            offset: _txtCtrl.text.length,
-                                          ),
-                                        );
-                                    item.quantity.value = maxAvailable;
-                                    if (!Get.isSnackbarOpen) {
-                                      showToast(
-                                        'Max Stock: Only $maxAvailable available.',
-                                        isError: true,
-                                      );
-                                    }
-                                  } else if (parsed >= 1) {
-                                    item.quantity.value = parsed;
-                                  }
+                                if (parsed != null && parsed != item.quantity.value && parsed >= 1) {
+                                  final maxAvailable = item.product.maxAvailableStock;
+                                  final targetQty = parsed > maxAvailable ? maxAvailable : parsed;
+                                  showLoadOutItemConfirmDialog(
+                                    context: context,
+                                    ctrl: ctrl,
+                                    action: LoadOutActionType.updateQuantity,
+                                    item: item,
+                                    newQuantity: targetQty,
+                                  );
+                                } else {
+                                  _txtCtrl.text = item.quantity.value.toString();
                                 }
                               },
                             );
@@ -322,7 +319,20 @@ class _ScannedProductCardState extends State<ScannedProductCard> {
                         _buildActionBtn(
                           icon: Icons.add,
                           color: AppColors.primary,
-                          onTap: () => ctrl.incrementQty(item),
+                          onTap: () {
+                            final maxAvailable = item.product.maxAvailableStock;
+                            if (item.quantity.value < maxAvailable) {
+                              showLoadOutItemConfirmDialog(
+                                context: context,
+                                ctrl: ctrl,
+                                action: LoadOutActionType.updateQuantity,
+                                item: item,
+                                newQuantity: item.quantity.value + 1,
+                              );
+                            } else {
+                              showToast('Max Stock: Only $maxAvailable available.', isError: true);
+                            }
+                          },
                         ),
                       ],
                     ),
@@ -482,9 +492,14 @@ class _ScannedProductCardState extends State<ScannedProductCard> {
         key: ValueKey(cardKey),
         direction: DismissDirection.endToStart,
         confirmDismiss: (direction) async {
-          return await _showDeleteConfirmDialog(context, item);
+          await showLoadOutItemConfirmDialog(
+            context: context,
+            ctrl: ctrl,
+            action: LoadOutActionType.remove,
+            item: item,
+          );
+          return false;
         },
-        onDismissed: (_) => ctrl.removeItem(item),
         background: Container(
           margin: EdgeInsets.only(bottom: 12.h),
           padding: EdgeInsets.symmetric(horizontal: 20.w),
@@ -520,7 +535,21 @@ class _ScannedProductCardState extends State<ScannedProductCard> {
     });
   }
 
+  // ignore: unused_element
   Future<bool?> _showDeleteConfirmDialog(
+    BuildContext context,
+    ScannedItem item,
+  ) {
+    return showLoadOutItemConfirmDialog(
+      context: context,
+      ctrl: widget.ctrl,
+      action: LoadOutActionType.remove,
+      item: item,
+    );
+  }
+
+  // ignore: unused_element
+  Future<bool?> _showLegacyDeleteConfirmDialog(
     BuildContext context,
     ScannedItem item,
   ) {

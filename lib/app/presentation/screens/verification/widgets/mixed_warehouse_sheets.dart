@@ -10,6 +10,7 @@ import 'package:rentiko/core/theme/colors.dart';
 
 import '../../../../data/models/mixed_warehouse_model.dart';
 import '../../../../data/models/rental_workspace_model.dart';
+import 'package:rentiko/shared/utils/fan.dart';
 import '../../../controller/mixed_warehouse_controller.dart';
 
 const _purple = Color(0xFF6B21A8);
@@ -365,150 +366,155 @@ Future<void> showMixedScannerSheet(
   MixedWarehouseController ctrl, {
   required Future<void> Function(ScanOutcome outcome) onNeedsInput,
 }) async {
-  final camera = MobileScannerController();
-  final lastMessage = ''.obs;
-  final lastIsError = false.obs;
-  final lastCodes = <String, DateTime>{};
-  ScanOutcome? pending;
+  bool isHandled = false;
+  final MobileScannerController cameraController = MobileScannerController();
 
   await Get.bottomSheet(
     Container(
-      height: MediaQuery.of(context).size.height * 0.72,
+      height: MediaQuery.of(context).size.height * 0.65,
       decoration: BoxDecoration(
         color: Colors.black,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
       ),
       child: Column(
         children: [
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 10.h),
+          // Header
+          Container(
+            padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
+            color: Colors.black.withValues(alpha: 0.85),
             child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Icon(Icons.qr_code_scanner_rounded, color: Colors.white),
-                8.wBox,
-                Expanded(
-                  child: Text(
-                    'Scan gear from any Site',
-                    style: TextStyle(
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.qr_code_scanner_rounded,
                       color: Colors.white,
-                      fontSize: 15.sp,
-                      fontFamily: context.fontBold,
+                      size: 20,
                     ),
-                  ),
-                ),
-                ValueListenableBuilder<MobileScannerState>(
-                  valueListenable: camera,
-                  builder: (context, state, _) {
-                    final on = state.torchState == TorchState.on;
-                    return IconButton(
-                      tooltip: on ? 'Turn off the light' : 'Turn on the light',
-                      onPressed: () => camera.toggleTorch(),
-                      icon: Icon(
-                        on ? Icons.flash_on_rounded : Icons.flash_off_rounded,
-                        color: on ? const Color(0xFFFBBF24) : Colors.white,
+                    8.wBox,
+                    Text(
+                      'Scan Barcode / QR Code',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 15.sp,
+                        fontFamily: context.fontBold,
                       ),
-                    );
-                  },
+                    ),
+                  ],
                 ),
-                IconButton(
-                  tooltip: 'Close',
-                  onPressed: () => Get.back(),
-                  icon: const Icon(Icons.close_rounded, color: Colors.white),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ValueListenableBuilder<MobileScannerState>(
+                      valueListenable: cameraController,
+                      builder: (context, state, child) {
+                        final isTorchOn = state.torchState == TorchState.on;
+                        return Container(
+                          margin: EdgeInsets.only(right: 6.w),
+                          decoration: BoxDecoration(
+                            color: isTorchOn
+                                ? const Color(0xFFFBBF24).withValues(alpha: 0.25)
+                                : Colors.white.withValues(alpha: 0.12),
+                            shape: BoxShape.circle,
+                          ),
+                          child: IconButton(
+                            tooltip: isTorchOn
+                                ? 'Turn Flashlight Off'
+                                : 'Turn Flashlight On',
+                            onPressed: () => cameraController.toggleTorch(),
+                            icon: Icon(
+                              isTorchOn
+                                  ? Icons.flash_on_rounded
+                                  : Icons.flash_off_rounded,
+                              color: isTorchOn
+                                  ? const Color(0xFFFBBF24)
+                                  : Colors.white,
+                              size: 20.w,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                    IconButton(
+                      onPressed: () {
+                        if (Get.isBottomSheetOpen == true) Get.back();
+                      },
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
+          // Scanner Camera View
           Expanded(
             child: Stack(
               children: [
                 MobileScanner(
-                  controller: camera,
+                  controller: cameraController,
                   onDetect: (capture) async {
-                    final raw = capture.barcodes.firstOrNull?.rawValue?.trim();
-                    if (raw == null || raw.isEmpty || ctrl.isScanning.value) {
-                      return;
-                    }
-                    final now = DateTime.now();
-                    final seen = lastCodes[raw];
-                    if (seen != null &&
-                        now.difference(seen) < const Duration(seconds: 3)) {
-                      return;
-                    }
-                    lastCodes[raw] = now;
-
-                    final outcome = await ctrl.handleScan(raw);
-                    switch (outcome) {
-                      case null:
-                        return;
-                      case ScanFailed(:final message):
-                        lastIsError.value = true;
-                        lastMessage.value = message;
-                      case ScanAdded(:final line, :final alreadyScanned):
-                        lastIsError.value = false;
-                        final where = line.site.value?.siteName ?? 'no Site';
-                        final code = (line.unitCode != null && line.unitCode!.isNotEmpty)
-                            ? line.unitCode!
-                            : line.code;
-                        final nameWithCode = code.isNotEmpty ? '${line.name} ($code)' : line.name;
-                        lastMessage.value = alreadyScanned
-                            ? '$nameWithCode is already in the list ($where)'
-                            : 'Added $nameWithCode → $where';
-                        if (line.hasCount || (line.isBox && !alreadyScanned)) {
-                          pending = outcome;
-                          if (Get.isBottomSheetOpen == true) Get.back();
+                    if (isHandled) return;
+                    final barcodes = capture.barcodes;
+                    if (barcodes.isNotEmpty &&
+                        barcodes.first.rawValue != null) {
+                      final rawCode = barcodes.first.rawValue!.trim();
+                      if (rawCode.isNotEmpty) {
+                        isHandled = true;
+                        vibrateFnSound();
+                        if (Get.isBottomSheetOpen == true) {
+                          Get.back();
                         }
-                      case ScanNeedsSite():
-                        pending = outcome;
-                        if (Get.isBottomSheetOpen == true) Get.back();
+                        final outcome = await ctrl.handleScan(rawCode);
+                        if (outcome != null) {
+                          await onNeedsInput(outcome);
+                        }
+                      }
                     }
                   },
                 ),
+                // Reticle frame
                 Center(
                   child: Container(
                     width: 230.w,
                     height: 230.w,
                     decoration: BoxDecoration(
-                      border: Border.all(color: AppColors.primary, width: 2.5),
+                      border: Border.all(
+                        color: AppColors.primary,
+                        width: 2.5,
+                      ),
                       borderRadius: BorderRadius.circular(16.r),
                     ),
                   ),
                 ),
+                // Instruction hint
                 Positioned(
-                  left: 16.w,
-                  right: 16.w,
                   bottom: 20.h,
-                  child: Obx(() {
-                    final scanning = ctrl.isScanning.value;
-                    final message = lastMessage.value;
-                    final text = scanning
-                        ? 'Looking up the item…'
-                        : (message.isEmpty ? 'Scan an item sticker' : message);
-                    final color = scanning || message.isEmpty
-                        ? Colors.black.withValues(alpha: 0.7)
-                        : (lastIsError.value
-                              ? const Color(0xFFB91C1C)
-                              : const Color(0xFF15803D));
-                    return AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
+                  left: 0,
+                  right: 0,
+                  child: Center(
+                    child: Container(
                       padding: EdgeInsets.symmetric(
-                        horizontal: 14.w,
-                        vertical: 10.h,
+                        horizontal: 16.w,
+                        vertical: 8.h,
                       ),
                       decoration: BoxDecoration(
-                        color: color,
-                        borderRadius: BorderRadius.circular(14.r),
+                        color: Colors.black.withValues(alpha: 0.7),
+                        borderRadius: BorderRadius.circular(20.r),
                       ),
                       child: Text(
-                        text,
-                        textAlign: TextAlign.center,
+                        'Align barcode / QR within frame',
                         style: TextStyle(
                           color: Colors.white,
-                          fontSize: 12.5.sp,
+                          fontSize: 12.sp,
                           fontFamily: context.fontMedium,
                         ),
                       ),
-                    );
-                  }),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -518,9 +524,7 @@ Future<void> showMixedScannerSheet(
     ),
     isScrollControlled: true,
   );
-  await camera.dispose();
-  final next = pending;
-  if (next != null) await onNeedsInput(next);
+  await cameraController.dispose();
 }
 
 Future<void> showSearchPickSheet(

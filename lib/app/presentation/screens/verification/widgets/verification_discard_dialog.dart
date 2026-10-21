@@ -14,8 +14,12 @@ Future<bool?> showVerificationDiscardDialog({
 }) {
   HapticFeedback.lightImpact();
 
-  final siteName = ctrl.workspace.value?.site.name ?? '';
   final verifiedCount = ctrl.newlyVerifiedCount;
+  if (verifiedCount <= 0) {
+    return Future.value(true);
+  }
+
+  final siteName = ctrl.workspace.value?.site.name ?? '';
   final okCount = ctrl.sessionOkCount;
   final damagedCount = ctrl.sessionDamagedCount;
   final missingCount = ctrl.sessionMissingCount;
@@ -25,8 +29,8 @@ Future<bool?> showVerificationDiscardDialog({
       : 'Discard Site Verification?';
 
   final descriptionText = verifiedCount == 1
-      ? 'You have verified 1 item that has not been confirmed yet. Leaving now will discard your progress.'
-      : 'You have verified $verifiedCount items that have not been confirmed yet. Leaving now will discard your progress.';
+      ? 'You have 1 unconfirmed item change. If you leave now, this change will not be saved. (Previously confirmed items are safely saved on the server).'
+      : 'You have $verifiedCount unconfirmed item changes. If you leave now, these changes will not be saved. (Previously confirmed items are safely saved on the server).';
 
   return showDialog<bool>(
     context: context,

@@ -42,7 +42,8 @@ class ItemVerdict {
   final RentalAtSiteItem item;
   final bool isIssue;
   final RentalIssueItem? issue;
-  final bool isAlreadyVerified;
+  bool isAlreadyVerified;
+  final Rx<VerdictResult?> serverResult;
   final RxBool isModifiedByUser;
   final Rx<VerdictResult?> result;
   final RxInt okQty;
@@ -63,7 +64,10 @@ class ItemVerdict {
     this.issue,
     this.isAlreadyVerified = false,
     VerdictResult? initialResult,
-  })  : result = Rx<VerdictResult?>(
+  })  : serverResult = Rx<VerdictResult?>(
+          isAlreadyVerified ? (initialResult ?? VerdictResult.ok) : null,
+        ),
+        result = Rx<VerdictResult?>(
           initialResult ?? (isAlreadyVerified ? VerdictResult.ok : null),
         ),
         isModifiedByUser = false.obs,
@@ -171,13 +175,13 @@ class VerificationController extends GetxController {
       }
 
       if (statusFilter.value == 'pending') {
-        return v.result.value == null;
+        return v.serverResult.value == null;
       } else if (statusFilter.value == 'ok') {
-        return v.result.value == VerdictResult.ok;
+        return v.serverResult.value == VerdictResult.ok;
       } else if (statusFilter.value == 'damaged') {
-        return v.result.value == VerdictResult.damaged;
+        return v.serverResult.value == VerdictResult.damaged;
       } else if (statusFilter.value == 'missing') {
-        return v.result.value == VerdictResult.missing;
+        return v.serverResult.value == VerdictResult.missing;
       }
       return true;
     }).toList();
@@ -197,8 +201,8 @@ class VerificationController extends GetxController {
       if (aHighlighted != bHighlighted) {
         return aHighlighted.compareTo(bHighlighted);
       }
-      final aPending = a.result.value == null ? 0 : 1;
-      final bPending = b.result.value == null ? 0 : 1;
+      final aPending = a.serverResult.value == null ? 0 : 1;
+      final bPending = b.serverResult.value == null ? 0 : 1;
       return aPending.compareTo(bPending);
     });
 
@@ -218,13 +222,13 @@ class VerificationController extends GetxController {
       }
 
       if (statusFilter.value == 'pending') {
-        return v.result.value == null;
+        return v.serverResult.value == null;
       } else if (statusFilter.value == 'ok') {
-        return v.result.value == VerdictResult.ok;
+        return v.serverResult.value == VerdictResult.ok;
       } else if (statusFilter.value == 'damaged') {
-        return v.result.value == VerdictResult.damaged;
+        return v.serverResult.value == VerdictResult.damaged;
       } else if (statusFilter.value == 'missing') {
-        return v.result.value == VerdictResult.missing;
+        return v.serverResult.value == VerdictResult.missing;
       }
       return true;
     }).toList();
@@ -690,21 +694,29 @@ class VerificationController extends GetxController {
     }
     if (v == null) return;
 
-    if (v.isAlreadyVerified) {
-      v.isModifiedByUser.value = true;
+    if (v.serverResult.value != null && v.serverResult.value == result) {
+      // It is already committed as this result on the server
+      if (v.result.value != result) {
+        v.result.value = result;
+        v.isExpanded.value = false;
+        v.isModifiedByUser.value = false;
+      }
+      return;
     }
 
     if (v.result.value == result) {
-      // Toggle off / back to pending
-      v.result.value = null;
-      v.okQty.value = 0;
-      v.damagedQty.value = 0;
-      v.missingQty.value = 0;
+      // Toggle off / back to server committed state
+      v.result.value = v.serverResult.value;
+      v.okQty.value = v.serverResult.value == VerdictResult.ok ? v.totalQty : 0;
+      v.damagedQty.value = v.serverResult.value == VerdictResult.damaged ? v.totalQty : 0;
+      v.missingQty.value = v.serverResult.value == VerdictResult.missing ? v.totalQty : 0;
       v.damageDescription.value = '';
       v.missingNotes.value = '';
       v.isExpanded.value = false;
+      v.isModifiedByUser.value = false;
     } else {
       v.result.value = result;
+      v.isModifiedByUser.value = (result != v.serverResult.value);
 
       if (result == VerdictResult.ok) {
         v.okQty.value = v.totalQty;
@@ -712,7 +724,7 @@ class VerificationController extends GetxController {
         v.damageDescription.value = '';
         v.missingQty.value = 0;
         v.missingNotes.value = '';
-        v.isExpanded.value = v.totalQty > 1;
+        v.isExpanded.value = v.totalQty > 1 && v.serverResult.value != VerdictResult.ok;
       } else {
         v.isExpanded.value = true;
         if (result == VerdictResult.damaged) {
@@ -775,103 +787,54 @@ class VerificationController extends GetxController {
 
   // ── Summary Counts ───────────────────────────────────────────────────────
   int get okCount =>
-      verdicts.where((v) => v.result.value == VerdictResult.ok).length +
-      issueVerdicts.where((v) => v.result.value == VerdictResult.ok).length;
+      verdicts.where((v) => v.serverResult.value == VerdictResult.ok).length +
+      issueVerdicts.where((v) => v.serverResult.value == VerdictResult.ok).length;
   int get damagedCount =>
-      verdicts.where((v) => v.result.value == VerdictResult.damaged).length +
+      verdicts.where((v) => v.serverResult.value == VerdictResult.damaged).length +
       issueVerdicts
-          .where((v) => v.result.value == VerdictResult.damaged)
+          .where((v) => v.serverResult.value == VerdictResult.damaged)
           .length;
   int get missingCount =>
-      verdicts.where((v) => v.result.value == VerdictResult.missing).length +
+      verdicts.where((v) => v.serverResult.value == VerdictResult.missing).length +
       issueVerdicts
-          .where((v) => v.result.value == VerdictResult.missing)
+          .where((v) => v.serverResult.value == VerdictResult.missing)
           .length;
   int get pendingCount =>
-      verdicts.where((v) => v.result.value == null).length +
-      issueVerdicts.where((v) => v.result.value == null).length;
+      verdicts.where((v) => v.serverResult.value == null).length +
+      issueVerdicts.where((v) => v.serverResult.value == null).length;
   int get totalItemCount => verdicts.length + issueVerdicts.length;
   bool get isAllVerified => pendingCount == 0 && totalItemCount > 0;
   int get verifiedCount => okCount + damagedCount + missingCount;
 
   int get newlyVerifiedCount =>
-      verdicts
-          .where(
-            (v) =>
-                (!v.isAlreadyVerified && v.result.value != null) ||
-                (v.isAlreadyVerified && v.isModifiedByUser.value),
-          )
-          .length +
-      issueVerdicts
-          .where(
-            (v) =>
-                (!v.isAlreadyVerified && v.result.value != null) ||
-                (v.isAlreadyVerified && v.isModifiedByUser.value),
-          )
-          .length;
+      verdicts.where((v) => v.result.value != v.serverResult.value).length +
+      issueVerdicts.where((v) => v.result.value != v.serverResult.value).length;
 
   int get sessionOkCount =>
       verdicts
-          .where(
-            (v) =>
-                v.result.value == VerdictResult.ok &&
-                (!v.isAlreadyVerified || v.isModifiedByUser.value),
-          )
+          .where((v) => v.result.value == VerdictResult.ok && v.serverResult.value != VerdictResult.ok)
           .length +
       issueVerdicts
-          .where(
-            (v) =>
-                v.result.value == VerdictResult.ok &&
-                (!v.isAlreadyVerified || v.isModifiedByUser.value),
-          )
+          .where((v) => v.result.value == VerdictResult.ok && v.serverResult.value != VerdictResult.ok)
           .length;
 
   int get sessionDamagedCount =>
       verdicts
-          .where(
-            (v) =>
-                v.result.value == VerdictResult.damaged &&
-                (!v.isAlreadyVerified || v.isModifiedByUser.value),
-          )
+          .where((v) => v.result.value == VerdictResult.damaged && v.serverResult.value != VerdictResult.damaged)
           .length +
       issueVerdicts
-          .where(
-            (v) =>
-                v.result.value == VerdictResult.damaged &&
-                v.isModifiedByUser.value,
-          )
+          .where((v) => v.result.value == VerdictResult.damaged && v.serverResult.value != VerdictResult.damaged)
           .length;
 
   int get sessionMissingCount =>
       verdicts
-          .where(
-            (v) =>
-                v.result.value == VerdictResult.missing &&
-                (!v.isAlreadyVerified || v.isModifiedByUser.value),
-          )
+          .where((v) => v.result.value == VerdictResult.missing && v.serverResult.value != VerdictResult.missing)
           .length +
       issueVerdicts
-          .where(
-            (v) =>
-                v.result.value == VerdictResult.missing &&
-                v.isModifiedByUser.value,
-          )
+          .where((v) => v.result.value == VerdictResult.missing && v.serverResult.value != VerdictResult.missing)
           .length;
 
-  bool get hasUnsavedProgress =>
-      newlyVerifiedCount > 0 ||
-      verdicts.any(
-        (v) =>
-            v.overrideCount > 0 ||
-            v.photoLocalPaths.isNotEmpty ||
-            v.damageDescription.value.trim().isNotEmpty ||
-            v.missingNotes.value.trim().isNotEmpty,
-      ) ||
-      issueVerdicts.any(
-        (v) =>
-            v.isModifiedByUser.value ||
-            v.photoLocalPaths.isNotEmpty,
-      );
+  bool get hasUnsavedProgress => newlyVerifiedCount > 0;
 
   int get totalPiecesCount {
     int total = 0;
@@ -893,171 +856,390 @@ class VerificationController extends GetxController {
   }
 
   // ── Helper to build lines payload matching OpenAPI return-verification spec ──
+  List<Map<String, dynamic>> buildSingleVerdictLinesPayload(ItemVerdict v) {
+    final lines = <Map<String, dynamic>>[];
+    if (v.result.value == null) return lines;
+
+    final totalQty = v.totalQty;
+    final rawKind = v.item.kind;
+    final String kindStr = rawKind == 'unit_product' ? 'unit' : rawKind;
+
+    final String targetId;
+    final String idKey;
+    if (kindStr == 'unit') {
+      final uId = (v.item.unitId != null && v.item.unitId!.isNotEmpty)
+          ? v.item.unitId!
+          : (v.item.units.isNotEmpty ? v.item.units.first.id : '');
+      targetId = uId.isNotEmpty ? uId : v.item.productId;
+      idKey = 'unitId';
+    } else if (kindStr == 'box') {
+      final bId = (v.item.boxUnitId != null && v.item.boxUnitId!.isNotEmpty)
+          ? v.item.boxUnitId!
+          : (v.item.boxes.isNotEmpty
+                ? v.item.boxes.first.id
+                : v.item.productId);
+      targetId = bId;
+      idKey = 'boxUnitId';
+    } else {
+      targetId = v.item.productId;
+      idKey = 'productId';
+    }
+
+    final String sanitizedId =
+        targetId.isNotEmpty ? targetId : const Uuid().v4();
+
+    final contentExceptions = <Map<String, dynamic>>[];
+    if (kindStr == 'box' && v.boxContentVerdicts.isNotEmpty) {
+      for (final cv in v.boxContentVerdicts) {
+        if (cv.result.value != null) {
+          final String cvVerdictStr;
+          switch (cv.result.value!) {
+            case VerdictResult.ok:
+              cvVerdictStr = 'okay';
+              break;
+            case VerdictResult.damaged:
+              cvVerdictStr = 'damaged';
+              break;
+            case VerdictResult.missing:
+              cvVerdictStr = 'missing';
+              break;
+          }
+          final exceptionMap = <String, dynamic>{
+            'boxContentId': cv.content.boxContentId,
+            'verdict': cvVerdictStr,
+            'quantity': cv.content.quantity,
+          };
+          if (cv.result.value == VerdictResult.damaged &&
+              cv.damageDescription.value.trim().isNotEmpty) {
+            exceptionMap['damage'] = {
+              'description': cv.damageDescription.value.trim(),
+            };
+          }
+          contentExceptions.add(exceptionMap);
+        }
+      }
+    }
+
+    final currentRes = v.result.value!;
+    final uniqueClientLineId = 'vfy-${const Uuid().v4().substring(0, 8)}';
+
+    if (currentRes == VerdictResult.ok) {
+      final okQuantity = v.okQty.value > 0 ? v.okQty.value : totalQty;
+      final lineMap = <String, dynamic>{
+        'kind': kindStr,
+        'clientLineId': uniqueClientLineId,
+        idKey: sanitizedId,
+        'quantity': okQuantity,
+        'verdict': 'okay',
+      };
+      if (v.isIssue && v.issue != null && v.issue!.issueId.isNotEmpty) {
+        lineMap['issueId'] = v.issue!.issueId;
+      }
+      if (kindStr == 'box') {
+        lineMap['contentExceptions'] = contentExceptions;
+      }
+      lines.add(lineMap);
+    } else if (currentRes == VerdictResult.damaged) {
+      final dmgQty = v.damagedQty.value > 0 ? v.damagedQty.value : 1;
+      final okQty = (totalQty - dmgQty).clamp(0, totalQty);
+      final description = v.damageDescription.value.trim().isNotEmpty
+          ? v.damageDescription.value.trim()
+          : 'Damaged item reported during verification';
+
+      if (okQty > 0) {
+        final okLineMap = <String, dynamic>{
+          'kind': kindStr,
+          'clientLineId': 'vfy-${const Uuid().v4().substring(0, 8)}',
+          idKey: sanitizedId,
+          'quantity': okQty,
+          'verdict': 'okay',
+        };
+        if (v.isIssue && v.issue != null && v.issue!.issueId.isNotEmpty) {
+          okLineMap['issueId'] = v.issue!.issueId;
+        }
+        if (kindStr == 'box') {
+          okLineMap['contentExceptions'] = contentExceptions;
+        }
+        lines.add(okLineMap);
+      }
+
+      final dmgLineMap = <String, dynamic>{
+        'kind': kindStr,
+        'clientLineId': 'vfy-${const Uuid().v4().substring(0, 8)}',
+        idKey: sanitizedId,
+        'quantity': dmgQty,
+        'verdict': 'damaged',
+        'damage': {'description': description},
+      };
+      if (v.isIssue && v.issue != null && v.issue!.issueId.isNotEmpty) {
+        dmgLineMap['issueId'] = v.issue!.issueId;
+      }
+      if (kindStr == 'box') {
+        dmgLineMap['contentExceptions'] = contentExceptions;
+      }
+      lines.add(dmgLineMap);
+    } else if (currentRes == VerdictResult.missing) {
+      final missQty = v.missingQty.value > 0 ? v.missingQty.value : 1;
+      final okQty = (totalQty - missQty).clamp(0, totalQty);
+
+      if (okQty > 0) {
+        final okLineMap = <String, dynamic>{
+          'kind': kindStr,
+          'clientLineId': 'vfy-${const Uuid().v4().substring(0, 8)}',
+          idKey: sanitizedId,
+          'quantity': okQty,
+          'verdict': 'okay',
+        };
+        if (v.isIssue && v.issue != null && v.issue!.issueId.isNotEmpty) {
+          okLineMap['issueId'] = v.issue!.issueId;
+        }
+        if (kindStr == 'box') {
+          okLineMap['contentExceptions'] = contentExceptions;
+        }
+        lines.add(okLineMap);
+      }
+
+      final missLineMap = <String, dynamic>{
+        'kind': kindStr,
+        'clientLineId': 'vfy-${const Uuid().v4().substring(0, 8)}',
+        idKey: sanitizedId,
+        'quantity': missQty,
+        'verdict': 'missing',
+      };
+      if (v.isIssue && v.issue != null && v.issue!.issueId.isNotEmpty) {
+        missLineMap['issueId'] = v.issue!.issueId;
+      }
+      if (kindStr == 'box') {
+        missLineMap['contentExceptions'] = contentExceptions;
+      }
+      lines.add(missLineMap);
+    }
+
+    return lines;
+  }
+
   List<Map<String, dynamic>> _buildVerdictsLinesPayload() {
     final lines = <Map<String, dynamic>>[];
     final allVerdicts = [...issueVerdicts, ...verdicts];
 
     for (final v in allVerdicts) {
       if (v.isAlreadyVerified && !v.isModifiedByUser.value) continue;
-      final totalQty = v.totalQty;
-      final rawKind = v.item.kind;
-      final String kindStr = rawKind == 'unit_product' ? 'unit' : rawKind;
-
-      final String targetId;
-      final String idKey;
-      if (kindStr == 'unit') {
-        final uId = (v.item.unitId != null && v.item.unitId!.isNotEmpty)
-            ? v.item.unitId!
-            : (v.item.units.isNotEmpty ? v.item.units.first.id : '');
-        targetId = uId.isNotEmpty ? uId : v.item.productId;
-        idKey = 'unitId';
-      } else if (kindStr == 'box') {
-        final bId = (v.item.boxUnitId != null && v.item.boxUnitId!.isNotEmpty)
-            ? v.item.boxUnitId!
-            : (v.item.boxes.isNotEmpty
-                  ? v.item.boxes.first.id
-                  : v.item.productId);
-        targetId = bId;
-        idKey = 'boxUnitId';
-      } else {
-        targetId = v.item.productId;
-        idKey = 'productId';
-      }
-
-      final String sanitizedId = targetId.isNotEmpty
-          ? targetId
-          : const Uuid().v4();
-
-      final contentExceptions = <Map<String, dynamic>>[];
-      if (kindStr == 'box' && v.boxContentVerdicts.isNotEmpty) {
-        for (final cv in v.boxContentVerdicts) {
-          if (cv.result.value != null) {
-            final String cvVerdictStr;
-            switch (cv.result.value!) {
-              case VerdictResult.ok:
-                cvVerdictStr = 'okay';
-                break;
-              case VerdictResult.damaged:
-                cvVerdictStr = 'damaged';
-                break;
-              case VerdictResult.missing:
-                cvVerdictStr = 'missing';
-                break;
-            }
-            final exceptionMap = <String, dynamic>{
-              'boxContentId': cv.content.boxContentId,
-              'verdict': cvVerdictStr,
-              'quantity': cv.content.quantity,
-            };
-            if (cv.result.value == VerdictResult.damaged &&
-                cv.damageDescription.value.trim().isNotEmpty) {
-              exceptionMap['damage'] = {
-                'description': cv.damageDescription.value.trim(),
-              };
-            }
-            contentExceptions.add(exceptionMap);
-          }
-        }
-      }
-
-      if (v.result.value == null) continue;
-      final currentRes = v.result.value!;
-      final uniqueClientLineId = 'vfy-${const Uuid().v4().substring(0, 8)}';
-
-      if (currentRes == VerdictResult.ok) {
-        final okQuantity = v.okQty.value > 0 ? v.okQty.value : totalQty;
-        final lineMap = <String, dynamic>{
-          'kind': kindStr,
-          'clientLineId': uniqueClientLineId,
-          idKey: sanitizedId,
-          'quantity': okQuantity,
-          'verdict': 'okay',
-        };
-        if (v.isIssue && v.issue != null && v.issue!.issueId.isNotEmpty) {
-          lineMap['issueId'] = v.issue!.issueId;
-        }
-        if (kindStr == 'box') {
-          lineMap['contentExceptions'] = contentExceptions;
-        }
-        lines.add(lineMap);
-      } else if (currentRes == VerdictResult.damaged) {
-        final dmgQty = v.damagedQty.value > 0 ? v.damagedQty.value : 1;
-        final okQty = (totalQty - dmgQty).clamp(0, totalQty);
-        final description = v.damageDescription.value.trim().isNotEmpty
-            ? v.damageDescription.value.trim()
-            : 'Damaged item reported during verification';
-
-        if (okQty > 0) {
-          final okLineMap = <String, dynamic>{
-            'kind': kindStr,
-            'clientLineId': 'vfy-${const Uuid().v4().substring(0, 8)}',
-            idKey: sanitizedId,
-            'quantity': okQty,
-            'verdict': 'okay',
-          };
-          if (v.isIssue && v.issue != null && v.issue!.issueId.isNotEmpty) {
-            okLineMap['issueId'] = v.issue!.issueId;
-          }
-          if (kindStr == 'box') {
-            okLineMap['contentExceptions'] = contentExceptions;
-          }
-          lines.add(okLineMap);
-        }
-
-        final dmgLineMap = <String, dynamic>{
-          'kind': kindStr,
-          'clientLineId': 'vfy-${const Uuid().v4().substring(0, 8)}',
-          idKey: sanitizedId,
-          'quantity': dmgQty,
-          'verdict': 'damaged',
-          'damage': {'description': description},
-        };
-        if (v.isIssue && v.issue != null && v.issue!.issueId.isNotEmpty) {
-          dmgLineMap['issueId'] = v.issue!.issueId;
-        }
-        if (kindStr == 'box') {
-          dmgLineMap['contentExceptions'] = contentExceptions;
-        }
-        lines.add(dmgLineMap);
-      } else if (currentRes == VerdictResult.missing) {
-        final missQty = v.missingQty.value > 0 ? v.missingQty.value : 1;
-        final okQty = (totalQty - missQty).clamp(0, totalQty);
-
-        if (okQty > 0) {
-          final okLineMap = <String, dynamic>{
-            'kind': kindStr,
-            'clientLineId': 'vfy-${const Uuid().v4().substring(0, 8)}',
-            idKey: sanitizedId,
-            'quantity': okQty,
-            'verdict': 'okay',
-          };
-          if (v.isIssue && v.issue != null && v.issue!.issueId.isNotEmpty) {
-            okLineMap['issueId'] = v.issue!.issueId;
-          }
-          if (kindStr == 'box') {
-            okLineMap['contentExceptions'] = contentExceptions;
-          }
-          lines.add(okLineMap);
-        }
-
-        final missLineMap = <String, dynamic>{
-          'kind': kindStr,
-          'clientLineId': 'vfy-${const Uuid().v4().substring(0, 8)}',
-          idKey: sanitizedId,
-          'quantity': missQty,
-          'verdict': 'missing',
-        };
-        if (v.isIssue && v.issue != null && v.issue!.issueId.isNotEmpty) {
-          missLineMap['issueId'] = v.issue!.issueId;
-        }
-        if (kindStr == 'box') {
-          missLineMap['contentExceptions'] = contentExceptions;
-        }
-        lines.add(missLineMap);
-      }
+      lines.addAll(buildSingleVerdictLinesPayload(v));
     }
 
     return lines;
+  }
+
+  // ── Immediate Single Item Verification ───────────────────────────────────
+  Future<bool> verifySingleItem({
+    required ItemVerdict verdict,
+    required VerdictResult result,
+    int? okQty,
+    int? damagedQty,
+    String? damageDescription,
+    int? missingQty,
+    List<String>? photoPaths,
+  }) async {
+    if (isSubmitting.value) return false;
+
+    // Validate damage description for damaged items
+    if (result == VerdictResult.damaged) {
+      final desc = (damageDescription ?? verdict.damageDescription.value).trim();
+      if (desc.isEmpty) {
+        showToast(
+          'Please enter a damage description for ${verdict.displayNameWithCode}.',
+          isError: true,
+        );
+        return false;
+      }
+    }
+
+    // Save previous state for rollback on error
+    final prevResult = verdict.result.value;
+    final prevServerResult = verdict.serverResult.value;
+    final prevOkQty = verdict.okQty.value;
+    final prevDamagedQty = verdict.damagedQty.value;
+    final prevMissingQty = verdict.missingQty.value;
+    final prevDesc = verdict.damageDescription.value;
+    final prevIsAlreadyVerified = verdict.isAlreadyVerified;
+    final prevIsModified = verdict.isModifiedByUser.value;
+
+    // Apply new verdict values
+    verdict.result.value = result;
+    if (result == VerdictResult.ok) {
+      verdict.okQty.value = okQty ?? verdict.totalQty;
+      verdict.damagedQty.value = 0;
+      verdict.missingQty.value = 0;
+      verdict.damageDescription.value = '';
+    } else if (result == VerdictResult.damaged) {
+      verdict.damagedQty.value = damagedQty ?? verdict.totalQty;
+      verdict.okQty.value = (verdict.totalQty - verdict.damagedQty.value).clamp(0, verdict.totalQty);
+      verdict.damageDescription.value = damageDescription ?? verdict.damageDescription.value;
+      if (photoPaths != null && photoPaths.isNotEmpty) {
+        verdict.photoLocalPaths.assignAll(photoPaths);
+      }
+    } else if (result == VerdictResult.missing) {
+      verdict.missingQty.value = missingQty ?? verdict.totalQty;
+      verdict.okQty.value = (verdict.totalQty - verdict.missingQty.value).clamp(0, verdict.totalQty);
+      verdict.damageDescription.value = '';
+    }
+
+    final linesPayload = buildSingleVerdictLinesPayload(verdict);
+    if (linesPayload.isEmpty) {
+      showToast('Could not build verification line.', isError: true);
+      return false;
+    }
+
+    isSubmitting.value = true;
+    try {
+      final body = {
+        'idempotencyKey': const Uuid().v4(),
+        'lines': linesPayload,
+      };
+
+      final endPoint = verificationType == 'warehouse'
+          ? siteWarehouseVerificationUrl(siteId)
+          : siteReturnVerificationUrl(siteId);
+
+      log('📤 Submitting immediate item verification: $body to $endPoint');
+
+      final response = await _api.call(
+        endPoint: endPoint,
+        method: Method.post,
+        body: body,
+        isShowToast: false,
+      );
+
+      if (response.success) {
+        await _uploadPendingPhotosForResults(response.data);
+
+        final itemName = verdict.displayNameWithCode;
+        final statusStr = result == VerdictResult.ok
+            ? 'OK'
+            : (result == VerdictResult.damaged ? 'Damaged' : 'Missing');
+
+        if (response.data is Map && response.data['workspace'] != null) {
+          final wsData = response.data['workspace'];
+          final ws = RentalWorkspaceModel.fromJson(
+            wsData is Map<String, dynamic>
+                ? wsData
+                : Map<String, dynamic>.from(wsData as Map),
+          );
+          workspace.value = ws;
+
+          final itemsToVerify = verificationType == 'warehouse'
+              ? (ws.inTransit.isNotEmpty ? ws.inTransit : ws.atSite)
+              : ws.atSite;
+
+          final issuesToVerify = ws.issuesList;
+
+          _buildVerdicts(itemsToVerify, issuesToVerify, ws.rentalItems);
+        } else {
+          await fetchWorkspace();
+        }
+
+        verdicts.refresh();
+        issueVerdicts.refresh();
+        vibrateFn();
+
+        showToast('Verified $itemName as $statusStr');
+
+        if (verificationType == 'warehouse' &&
+            response.data is Map &&
+            response.data['siteCompleted'] == true) {
+          showToast('Warehouse verification complete — site closed!');
+        }
+
+        if (Get.isRegistered<RentalsController>()) {
+          Get.find<RentalsController>().fetchRentals(isRefresh: true);
+        }
+        if (Get.isRegistered<SitesController>()) {
+          Get.find<SitesController>().fetchSites(isRefresh: true);
+        }
+
+        return true;
+      } else if (response.data is Map &&
+          response.data['error'] == 'ConflictException') {
+        _showConflictDialog();
+        // Rollback
+        verdict.result.value = prevResult;
+        verdict.serverResult.value = prevServerResult;
+        verdict.okQty.value = prevOkQty;
+        verdict.damagedQty.value = prevDamagedQty;
+        verdict.missingQty.value = prevMissingQty;
+        verdict.damageDescription.value = prevDesc;
+        verdict.isAlreadyVerified = prevIsAlreadyVerified;
+        verdict.isModifiedByUser.value = prevIsModified;
+        verdicts.refresh();
+        issueVerdicts.refresh();
+        return false;
+      } else {
+        String msg = 'Failed to verify item.';
+        if (response.data is Map && response.data['results'] is List) {
+          final resultsList = response.data['results'] as List;
+          if (resultsList.isNotEmpty && resultsList.first is Map) {
+            final firstErr = resultsList.first['error'];
+            if (firstErr is Map && firstErr['message'] != null) {
+              msg = firstErr['message'].toString();
+            }
+          }
+        } else if (response.message.isNotEmpty) {
+          msg = response.message;
+        }
+        showToast(msg, isError: true);
+
+        // If the API error response also returned updated workspace data, sync it so UI matches server reality
+        if (response.data is Map && response.data['workspace'] != null) {
+          try {
+            final wsData = response.data['workspace'];
+            final ws = RentalWorkspaceModel.fromJson(
+              wsData is Map<String, dynamic>
+                  ? wsData
+                  : Map<String, dynamic>.from(wsData as Map),
+            );
+            workspace.value = ws;
+            final itemsToVerify = verificationType == 'warehouse'
+                ? (ws.inTransit.isNotEmpty ? ws.inTransit : ws.atSite)
+                : ws.atSite;
+            _buildVerdicts(itemsToVerify, ws.issuesList, ws.rentalItems);
+            verdicts.refresh();
+            issueVerdicts.refresh();
+          } catch (e) {
+            log('Error parsing workspace on error: $e');
+          }
+        } else {
+          // Rollback
+          verdict.result.value = prevResult;
+          verdict.serverResult.value = prevServerResult;
+          verdict.okQty.value = prevOkQty;
+          verdict.damagedQty.value = prevDamagedQty;
+          verdict.missingQty.value = prevMissingQty;
+          verdict.damageDescription.value = prevDesc;
+          verdict.isAlreadyVerified = prevIsAlreadyVerified;
+          verdict.isModifiedByUser.value = prevIsModified;
+          verdicts.refresh();
+          issueVerdicts.refresh();
+        }
+        return false;
+      }
+    } catch (e) {
+      log('Error submitting single item verification: $e');
+      showToast('Error: $e', isError: true);
+      // Rollback
+      verdict.result.value = prevResult;
+      verdict.serverResult.value = prevServerResult;
+      verdict.okQty.value = prevOkQty;
+      verdict.damagedQty.value = prevDamagedQty;
+      verdict.missingQty.value = prevMissingQty;
+      verdict.damageDescription.value = prevDesc;
+      verdict.isAlreadyVerified = prevIsAlreadyVerified;
+      verdict.isModifiedByUser.value = prevIsModified;
+      verdicts.refresh();
+      issueVerdicts.refresh();
+      return false;
+    } finally {
+      isSubmitting.value = false;
+    }
   }
 
   // ── Helper to upload pending damage photos ──────────────────────────────

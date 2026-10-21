@@ -49,11 +49,15 @@ class ProductModel {
   });
 
   factory ProductModel.fromJson(Map<String, dynamic> json) {
-    final stock = (json['stockQuantity'] as num?)?.toInt() ??
-        int.tryParse(json['stockQuantity']?.toString() ?? '0') ?? 0;
+    final stock =
+        (json['stockQuantity'] as num?)?.toInt() ??
+        int.tryParse(json['stockQuantity']?.toString() ?? '0') ??
+        0;
     final availRaw = json['availableStockQuantity'];
     final avail = availRaw != null
-        ? ((availRaw as num?)?.toInt() ?? int.tryParse(availRaw.toString()) ?? stock)
+        ? ((availRaw as num?)?.toInt() ??
+              int.tryParse(availRaw.toString()) ??
+              stock)
         : stock;
 
     return ProductModel(
@@ -76,13 +80,18 @@ class ProductModel {
       imageUrl: json['imageUrl']?.toString(),
       qrPayload: json['qrPayload'],
       category: json['category'] != null && json['category'] is Map
-          ? ProductCategory.fromJson(Map<String, dynamic>.from(json['category']))
+          ? ProductCategory.fromJson(
+              Map<String, dynamic>.from(json['category']),
+            )
           : null,
       units: json['units'] != null && json['units'] is List
           ? (json['units'] as List)
-              .whereType<Map>()
-              .map((u) => ProductUnitModel.fromJson(Map<String, dynamic>.from(u)))
-              .toList()
+                .whereType<Map>()
+                .map(
+                  (u) =>
+                      ProductUnitModel.fromJson(Map<String, dynamic>.from(u)),
+                )
+                .toList()
           : [],
     );
   }
@@ -121,10 +130,7 @@ class ProductCategory {
   ProductCategory({required this.id, required this.name});
 
   factory ProductCategory.fromJson(Map<String, dynamic> json) {
-    return ProductCategory(
-      id: json['id'] ?? '',
-      name: json['name'] ?? '',
-    );
+    return ProductCategory(id: json['id'] ?? '', name: json['name'] ?? '');
   }
 }
 
