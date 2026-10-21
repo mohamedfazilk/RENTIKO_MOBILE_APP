@@ -16,6 +16,7 @@ import '../../../data/models/mixed_warehouse_model.dart';
 import '../../controller/mixed_warehouse_controller.dart';
 import '../../controller/verification_controller.dart'
     show BoxContentVerdict, VerdictResult;
+import 'widgets/mixed_warehouse_item_confirm_dialog.dart';
 import 'widgets/mixed_warehouse_sheets.dart';
 
 const _purple = Color(0xFF6B21A8);
@@ -96,6 +97,31 @@ class MixedWarehousePage extends StatelessWidget {
             child: Divider(height: 1, color: AppColors.divider),
           ),
         ),
+        floatingActionButton: Obx(() {
+          if (ctrl.isSubmitting.value || ctrl.openLines.isEmpty) {
+            return const SizedBox.shrink();
+          }
+          return FloatingActionButton.extended(
+            onPressed: () => _showScanOptionsSheet(context, ctrl),
+            backgroundColor: _purple,
+            elevation: 4,
+            highlightElevation: 6,
+            icon: const Icon(
+              Icons.qr_code_scanner_rounded,
+              color: Colors.white,
+              size: 20,
+            ),
+            label: Text(
+              'Scan / Add Items',
+              style: TextStyle(
+                color: Colors.white,
+                fontFamily: context.fontBold,
+                fontSize: 13.sp,
+                letterSpacing: 0.2,
+              ),
+            ),
+          );
+        }),
         body: Stack(
           children: [
             Column(
@@ -187,7 +213,6 @@ class MixedWarehousePage extends StatelessWidget {
                     ],
                   ),
                 ),
-                _BottomBar(ctrl: ctrl),
               ],
             ),
             // ── Loading Overlay during item lookup ─────────────────
@@ -2210,7 +2235,26 @@ class _ReceiveLineCard extends StatelessWidget {
                     selected: verdict == VerdictResult.ok,
                     bg: const Color(0xFFF0FDF4),
                     fg: const Color(0xFF15803D),
-                    onTap: () => ctrl.setVerdict(line, VerdictResult.ok),
+                    onTap: () async {
+                      if (line.site.value == null) {
+                        showToast('Please select a site before confirming receipt.', isError: true);
+                        if (line.siteChoices.isNotEmpty) {
+                          _chooseSite(ctrl, line);
+                        }
+                        return;
+                      }
+                      if (!line.countable || line.quantity.value <= 1) {
+                        await showMixedWarehouseItemConfirmDialog(
+                          context: context,
+                          ctrl: ctrl,
+                          line: line,
+                          verdict: VerdictResult.ok,
+                          quantity: line.quantity.value,
+                        );
+                      } else {
+                        ctrl.setVerdict(line, VerdictResult.ok);
+                      }
+                    },
                   ),
                   8.wBox,
                   _VerdictButton(
@@ -2219,11 +2263,93 @@ class _ReceiveLineCard extends StatelessWidget {
                     selected: verdict == VerdictResult.damaged,
                     bg: const Color(0xFFFFFBEB),
                     fg: const Color(0xFFB45309),
-                    onTap: () => ctrl.setVerdict(line, VerdictResult.damaged),
+                    onTap: () {
+                      if (line.site.value == null) {
+                        showToast('Please select a site before confirming damage.', isError: true);
+                        if (line.siteChoices.isNotEmpty) {
+                          _chooseSite(ctrl, line);
+                        }
+                        return;
+                      }
+                      ctrl.setVerdict(line, VerdictResult.damaged);
+                    },
                   ),
                 ],
               ),
             ),
+
+            // Inline Confirmation for OK with multiple quantity
+            if (verdict == VerdictResult.ok && line.countable && line.quantity.value > 1) ...[
+              const Divider(height: 1, color: Color(0xFFF1F5F9)),
+              Padding(
+                padding: EdgeInsets.fromLTRB(14.w, 10.h, 14.w, 12.h),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          'Quantity to receive as OK:',
+                          style: TextStyle(
+                            fontSize: 12.sp,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textH2,
+                          ),
+                        ),
+                        const Spacer(),
+                        _Counter(
+                          value: line.quantity,
+                          max: line.maxQuantity.value > 0 ? line.maxQuantity.value : 0,
+                        ),
+                      ],
+                    ),
+                    12.hBox,
+                    SizedBox(
+                      width: double.infinity,
+                      height: 40.h,
+                      child: ElevatedButton.icon(
+                        onPressed: () async {
+                          if (line.site.value == null) {
+                            showToast('Please select a site before confirming receipt.', isError: true);
+                            if (line.siteChoices.isNotEmpty) {
+                              _chooseSite(ctrl, line);
+                            }
+                            return;
+                          }
+                          await showMixedWarehouseItemConfirmDialog(
+                            context: context,
+                            ctrl: ctrl,
+                            line: line,
+                            verdict: VerdictResult.ok,
+                            quantity: line.quantity.value,
+                          );
+                        },
+                        icon: const Icon(
+                          Icons.check_circle_outline_rounded,
+                          size: 16,
+                          color: Colors.white,
+                        ),
+                        label: Text(
+                          'Confirm & Save OK',
+                          style: TextStyle(
+                            fontSize: 13.sp,
+                            fontFamily: context.fontBold,
+                            color: Colors.white,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF16A34A),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8.r),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
 
             // Expandable Damage Details
             if (verdict == VerdictResult.damaged)
@@ -2231,7 +2357,7 @@ class _ReceiveLineCard extends StatelessWidget {
 
             // Expandable Box Contents
             if (line.isBox && line.contentVerdicts.isNotEmpty)
-              _BoxContents(line: line),
+              _BoxContents(line: line, ctrl: ctrl),
           ],
         ),
       );
@@ -2428,6 +2554,55 @@ class _DamageForm extends StatelessWidget {
               ],
             ),
           ),
+          14.hBox,
+          SizedBox(
+            width: double.infinity,
+            height: 40.h,
+            child: ElevatedButton.icon(
+              onPressed: () async {
+                if (line.site.value == null) {
+                  showToast('Please select a site before confirming damage.', isError: true);
+                  if (line.siteChoices.isNotEmpty) {
+                    _chooseSite(ctrl, line);
+                  }
+                  return;
+                }
+                if (line.damageDescription.value.trim().isEmpty) {
+                  showToast('Please enter a damage description', isError: true);
+                  return;
+                }
+                await showMixedWarehouseItemConfirmDialog(
+                  context: context,
+                  ctrl: ctrl,
+                  line: line,
+                  verdict: VerdictResult.damaged,
+                  quantity: line.countable ? line.damagedQty.value : 1,
+                  damageDescription: line.damageDescription.value,
+                  photoPaths: line.photoLocalPaths,
+                );
+              },
+              icon: const Icon(
+                Icons.warning_amber_rounded,
+                size: 16,
+                color: Colors.white,
+              ),
+              label: Text(
+                'Confirm & Save Damaged',
+                style: TextStyle(
+                  fontSize: 13.sp,
+                  fontFamily: context.fontBold,
+                  color: Colors.white,
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFD97706),
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8.r),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -2436,7 +2611,8 @@ class _DamageForm extends StatelessWidget {
 
 class _BoxContents extends StatelessWidget {
   final ReceiveLine line;
-  const _BoxContents({required this.line});
+  final MixedWarehouseController ctrl;
+  const _BoxContents({required this.line, required this.ctrl});
 
   @override
   Widget build(BuildContext context) {
@@ -2491,6 +2667,49 @@ class _BoxContents extends StatelessWidget {
             child: Column(
               children: [
                 for (final cv in line.contentVerdicts) _BoxContentRow(cv: cv),
+                10.hBox,
+                SizedBox(
+                  width: double.infinity,
+                  height: 38.h,
+                  child: ElevatedButton.icon(
+                    onPressed: () async {
+                      if (line.site.value == null) {
+                        showToast('Please select a site before confirming receipt.', isError: true);
+                        if (line.siteChoices.isNotEmpty) {
+                          _chooseSite(ctrl, line);
+                        }
+                        return;
+                      }
+                      await showMixedWarehouseItemConfirmDialog(
+                        context: context,
+                        ctrl: ctrl,
+                        line: line,
+                        verdict: line.verdict.value,
+                        quantity: 1,
+                      );
+                    },
+                    icon: const Icon(
+                      Icons.inventory_2_outlined,
+                      size: 16,
+                      color: Colors.white,
+                    ),
+                    label: Text(
+                      'Confirm & Save Box Receipt',
+                      style: TextStyle(
+                        fontSize: 13.sp,
+                        fontFamily: context.fontBold,
+                        color: Colors.white,
+                      ),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _purple,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8.r),
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -2679,6 +2898,7 @@ class _ReceivedSection extends StatelessWidget {
 }
 
 // ── Bottom Action Bar ────────────────────────────────────────────────────────
+// ignore: unused_element
 class _BottomBar extends StatelessWidget {
   final MixedWarehouseController ctrl;
   const _BottomBar({required this.ctrl});
@@ -2940,7 +3160,7 @@ class _Counter extends StatelessWidget {
             icon: Icons.add_rounded,
             small: true,
             onTap: () {
-              if (value.value < max) value.value++;
+              if (max == 0 || value.value < max) value.value++;
             },
           ),
         ],

@@ -808,6 +808,110 @@ class MixedWarehouseController extends GetxController {
     }
   }
 
+  /// Receives a single open line into the warehouse and commits it to the server immediately.
+  Future<bool> receiveSingleLine({
+    required ReceiveLine line,
+    required VerdictResult verdict,
+    int? quantity,
+    int? damagedQuantity,
+    String? damageDescription,
+    List<String>? photoPaths,
+  }) async {
+    if (isSubmitting.value) return false;
+
+    if (line.site.value == null) {
+      showToast('Please select a site before receiving this item.', isError: true);
+      return false;
+    }
+
+    line.verdict.value = verdict;
+    if (verdict == VerdictResult.damaged) {
+      if (damagedQuantity != null && damagedQuantity > 0) {
+        line.damagedQty.value = damagedQuantity;
+      } else if (line.damagedQty.value <= 0) {
+        line.damagedQty.value = line.countable ? line.quantity.value : 1;
+      }
+      if (damageDescription != null) {
+        line.damageDescription.value = damageDescription.trim();
+      }
+      if (photoPaths != null && photoPaths.isNotEmpty) {
+        line.photoLocalPaths.assignAll(photoPaths);
+      }
+    } else {
+      if (quantity != null && quantity > 0) {
+        line.quantity.value = quantity;
+      }
+      line.damagedQty.value = 0;
+    }
+
+    final linesPayload = _buildLines([line]);
+    if (linesPayload.isEmpty) {
+      showToast('Could not build receipt line.', isError: true);
+      return false;
+    }
+
+    final body = {
+      'idempotencyKey': const Uuid().v4(),
+      'lines': linesPayload,
+    };
+
+    isSubmitting.value = true;
+    try {
+      log('📤 Submitting immediate mixed warehouse line: $body');
+      final response = await _api.call(
+        endPoint: mixedWarehouseVerificationUrl,
+        method: Method.post,
+        body: body,
+        isShowToast: false,
+      );
+
+      if (response.isNetworkError) {
+        showToast('Cannot reach the server. Try sending again.', isError: true);
+        return false;
+      }
+
+      final data = response.data is Map
+          ? Map<String, dynamic>.from(response.data)
+          : <String, dynamic>{};
+      final code = data['code']?.toString();
+
+      if (response.success ||
+          code == 'MixedWarehouseAllLinesRejected' ||
+          data['results'] is List) {
+        final parsed = MixedWarehouseResponse.fromJson(data);
+        await _applyResults([line], parsed);
+        if (parsed.sites.isNotEmpty) _refreshLists();
+
+        if (line.status.value == ReceiveLineStatus.received) {
+          final statusStr = verdict == VerdictResult.ok ? 'OK' : 'Damaged';
+          showToast('Received ${line.name} as $statusStr into warehouse!');
+          vibrateFnSound();
+          return true;
+        } else {
+          final err = line.errorMessage.value.isNotEmpty
+              ? line.errorMessage.value
+              : 'Failed to receive ${line.name} into warehouse.';
+          showToast(err, isError: true);
+          return false;
+        }
+      }
+
+      showToast(
+        response.message.isNotEmpty
+            ? response.message
+            : 'Item could not be received. Try again.',
+        isError: true,
+      );
+      return false;
+    } catch (e) {
+      log('Error receiving single mixed warehouse line: $e');
+      showToast('Error: $e', isError: true);
+      return false;
+    } finally {
+      isSubmitting.value = false;
+    }
+  }
+
   Future<void> _applyResults(
     List<ReceiveLine> sent,
     MixedWarehouseResponse response,

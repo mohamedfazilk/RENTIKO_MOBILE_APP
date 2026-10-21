@@ -109,18 +109,9 @@ class NewRentalController extends GetxController {
   bool get hasRemovedWorkspaceItems => removedWorkspaceItems.isNotEmpty;
 
   /// Returns true if there are uncommitted/unsaved changes.
-  /// - In New Load-Out mode: any scanned item counts as unsaved work.
-  /// - In Edit / View mode: ONLY if new items were scanned, existing items were
-  ///   removed, or quantities were modified from the original workspace.
-  bool get hasUnsavedChanges {
-    if (isReadOnly.value) return false;
-
-    if (!isEditMode.value) {
-      return scannedItems.isNotEmpty;
-    } else {
-      return hasNewItems || hasQuantityChanges || hasRemovedWorkspaceItems;
-    }
-  }
+  /// In immediate mode, all item additions, quantity changes, and removals
+  /// are sent to the server API immediately.
+  bool get hasUnsavedChanges => false;
 
   /// Returns count of newly added items in edit mode, or total in new mode
   int get uncommittedNewItemsCount {

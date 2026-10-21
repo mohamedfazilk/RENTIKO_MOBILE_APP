@@ -399,21 +399,14 @@ class NewRentalPage extends StatelessWidget {
     BuildContext context,
     NewRentalController ctrl,
   ) async {
-    if (ctrl.isSubmitting.value) return;
+    if (ctrl.isSubmitting.value || ctrl.isScanning.value) return;
 
-    if (!ctrl.hasUnsavedChanges) {
-      if (context.mounted) {
-        Navigator.of(context).pop();
-      }
-      return;
-    }
-
-    final shouldLeave = await _showDiscardConfirmDialog(context, ctrl);
-    if (shouldLeave == true && context.mounted) {
+    if (context.mounted) {
       Navigator.of(context).pop();
     }
   }
 
+  // ignore: unused_element
   Future<bool?> _showDiscardConfirmDialog(
     BuildContext context,
     NewRentalController ctrl,
