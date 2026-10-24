@@ -944,6 +944,7 @@ class MixedWarehouseController extends GetxController {
       if (rejected.isEmpty) {
         line.status.value = ReceiveLineStatus.received;
         line.errorMessage.value = '';
+        lines.remove(line);
         continue;
       }
 

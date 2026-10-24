@@ -207,9 +207,6 @@ class MixedWarehousePage extends StatelessWidget {
                           ],
                         );
                       }),
-
-                      // ── Saved / Received Section ───────────────────────────
-                      _ReceivedSection(ctrl: ctrl),
                     ],
                   ),
                 ),
@@ -1653,17 +1650,6 @@ class _SummaryRow extends StatelessWidget {
               ),
             ),
           ],
-          6.wBox,
-          Expanded(
-            child: _SummaryBadgeCard(
-              label: 'Saved',
-              count: ctrl.receivedCount,
-              icon: Icons.check_circle_outline_rounded,
-              bgColor: const Color(0xFFDCFCE7),
-              textColor: const Color(0xFF15803D),
-              borderColor: const Color(0xFFBBF7D0),
-            ),
-          ),
         ],
       );
     });
@@ -1882,9 +1868,7 @@ class _EmptyState extends StatelessWidget {
             ),
             14.hBox,
             Text(
-              ctrl.receivedCount > 0
-                  ? 'All scanned items are saved!'
-                  : 'Ready to receive items',
+              'Ready to receive items',
               style: TextStyle(
                 fontSize: 15.sp,
                 fontWeight: FontWeight.w700,
@@ -2837,65 +2821,6 @@ class _BoxContentRow extends StatelessWidget {
   }
 }
 
-// ── Saved / Received Section ─────────────────────────────────────────────────
-class _ReceivedSection extends StatelessWidget {
-  final MixedWarehouseController ctrl;
-  const _ReceivedSection({required this.ctrl});
-
-  @override
-  Widget build(BuildContext context) {
-    return Obx(() {
-      final received = ctrl.receivedLines;
-      if (received.isEmpty) return const SizedBox.shrink();
-      return Padding(
-        padding: EdgeInsets.only(top: 14.h),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _SectionLabel(
-              label: 'SAVED',
-              count: received.length,
-              color: const Color(0xFF16A34A),
-            ),
-            10.hBox,
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16.r),
-                border: Border.all(color: AppColors.divider),
-              ),
-              child: Column(
-                children: [
-                  for (final line in received)
-                    ListTile(
-                      dense: true,
-                      leading: const Icon(
-                        Icons.check_circle_rounded,
-                        color: Color(0xFF16A34A),
-                      ),
-                      title: Text(
-                        line.countable
-                            ? '${line.name} ×${line.receivedQty.value}'
-                            : '${line.name}${(line.unitCode ?? '').isNotEmpty ? ' · ${line.unitCode}' : ''}',
-                        style: TextStyle(
-                          fontSize: 12.5.sp,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      subtitle: Text(
-                        line.site.value?.siteName ?? '',
-                        style: TextStyle(fontSize: 11.sp),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    });
-  }
-}
 
 // ── Bottom Action Bar ────────────────────────────────────────────────────────
 // ignore: unused_element
