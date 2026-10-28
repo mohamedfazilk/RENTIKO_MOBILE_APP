@@ -41,8 +41,16 @@ Future<bool?> showLoadOutItemConfirmDialog({
   final productName = effectiveProduct?.name ?? 'Product';
   final productCode = effectiveProduct?.productCode ?? '';
   final unitCode = unit?.unitCode ?? (item != null && item.units.isNotEmpty ? item.units.first.unitCode : '');
-  final kind = scanKind ?? item?.kind ?? (unit != null ? 'unit' : (isBoxScan ? 'box' : 'product'));
-  final isBulkProduct = (kind == 'product' || kind == 'bulk') && unit == null && !isBoxScan;
+  final isBox = isBoxScan ||
+      scanKind == 'box' ||
+      scanKind == 'box_unit' ||
+      scanKind == 'boxUnit' ||
+      item?.kind == 'box' ||
+      (effectiveProduct?.isBox ?? false);
+  final kind = isBox
+      ? 'box'
+      : (scanKind ?? item?.kind ?? (unit != null ? 'unit' : 'product'));
+  final isBulkProduct = (kind == 'product' || kind == 'bulk') && unit == null && !isBox;
   final maxStock = effectiveProduct?.maxAvailableStock ?? 999999;
 
   final initialQty = action == LoadOutActionType.updateQuantity

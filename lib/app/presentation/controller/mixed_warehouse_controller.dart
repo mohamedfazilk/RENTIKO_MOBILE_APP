@@ -284,7 +284,7 @@ class MixedWarehouseController extends GetxController {
     final unit = scan.unit;
     final product = scan.product;
 
-    if (scan.kind == 'box' && unit != null) {
+    if ((scan.kind == 'box' || scan.isBox) && unit != null) {
       final existing = _openLine((l) => l.isBox && l.boxUnitId == unit.id);
       if (existing != null) return _already(existing);
       final rows = await _lookup(unit.unitCode);

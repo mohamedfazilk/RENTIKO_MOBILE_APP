@@ -332,13 +332,28 @@ class VerificationController extends GetxController {
     final pName = product?.name.trim().toLowerCase() ?? '';
 
     final isBoxScan = scanResult.isBox;
-    final isUnitScan = scanResult.isUnit || unit != null;
+    final isUnitScan = !isBoxScan && (scanResult.isUnit || unit != null);
 
     bool matchesVerdict(ItemVerdict v) {
       final item = v.item;
       final issue = v.issue;
 
-      // 1. Unit match
+      // 1. Box match
+      if (isBoxScan) {
+        if (uId.isNotEmpty && item.boxUnitId?.toLowerCase() == uId) return true;
+        if (item.boxes.any(
+          (b) =>
+              (uId.isNotEmpty && b.id.toLowerCase() == uId) ||
+              (uCode.isNotEmpty && b.code.toLowerCase() == uCode),
+        )) {
+          return true;
+        }
+        if (pId.isNotEmpty && item.productId.toLowerCase() == pId) return true;
+        if (pCode.isNotEmpty && item.code.toLowerCase() == pCode) return true;
+        return false;
+      }
+
+      // 2. Unit match
       if (isUnitScan) {
         if (uId.isNotEmpty) {
           if (item.unitId?.toLowerCase() == uId) return true;
@@ -365,21 +380,6 @@ class VerificationController extends GetxController {
           }
         }
         // Unit scan should NOT fall through to general product matching!
-        return false;
-      }
-
-      // 2. Box match
-      if (isBoxScan) {
-        if (uId.isNotEmpty && item.boxUnitId?.toLowerCase() == uId) return true;
-        if (item.boxes.any(
-          (b) =>
-              (uId.isNotEmpty && b.id.toLowerCase() == uId) ||
-              (uCode.isNotEmpty && b.code.toLowerCase() == uCode),
-        )) {
-          return true;
-        }
-        if (pId.isNotEmpty && item.productId.toLowerCase() == pId) return true;
-        if (pCode.isNotEmpty && item.code.toLowerCase() == pCode) return true;
         return false;
       }
 

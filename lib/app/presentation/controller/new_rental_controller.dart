@@ -589,26 +589,32 @@ class NewRentalController extends GetxController {
           product.isBox;
 
       final Map<String, dynamic> line;
-      if (unit != null) {
-        final unitCodeOrId = unit.unitCode.isNotEmpty ? unit.unitCode : unit.id;
-        final lineId = generateClientLineId(unitCodeOrId);
-        line = {
-          "kind": "unit",
-          "clientLineId": lineId,
-          "unitId": unit.id,
-          "quantity": 1,
-        };
-      } else if (isBox) {
-        final boxUnitId = product.id;
-        final lineId = generateClientLineId(codeOrId);
+      final String lineId;
+      if (isBox) {
+        final boxUnitId = (unit != null && unit.id.isNotEmpty)
+            ? unit.id
+            : product.id;
+        final boxCodeOrId = (unit != null && unit.unitCode.isNotEmpty)
+            ? unit.unitCode
+            : codeOrId;
+        lineId = generateClientLineId(boxCodeOrId);
         line = {
           "kind": "box",
           "clientLineId": lineId,
           "boxUnitId": boxUnitId,
           "quantity": quantity,
         };
+      } else if (unit != null) {
+        final unitCodeOrId = unit.unitCode.isNotEmpty ? unit.unitCode : unit.id;
+        lineId = generateClientLineId(unitCodeOrId);
+        line = {
+          "kind": "unit",
+          "clientLineId": lineId,
+          "unitId": unit.id,
+          "quantity": 1,
+        };
       } else {
-        final lineId = generateClientLineId(codeOrId);
+        lineId = generateClientLineId(codeOrId);
         line = {
           "kind": "product",
           "clientLineId": lineId,
@@ -649,6 +655,7 @@ class NewRentalController extends GetxController {
           isBoxScan: isBoxScan,
           contents: contents,
           quantity: quantity,
+          clientLineId: lineId,
         );
         lastActionError.value = null;
         showToast('${product.name} loaded out successfully!', isError: false);
@@ -694,13 +701,16 @@ class NewRentalController extends GetxController {
       final codeOrId = item.product.productCode.isNotEmpty
           ? item.product.productCode
           : item.product.id;
-      final lineId = item.clientLineId ?? generateClientLineId(codeOrId);
 
       final Map<String, dynamic> line;
       if (item.kind == 'box') {
         final boxUnitId = (item.units.isNotEmpty && item.units.first.id.isNotEmpty)
             ? item.units.first.id
             : item.product.id;
+        final boxCodeOrId = (item.units.isNotEmpty && item.units.first.unitCode.isNotEmpty)
+            ? item.units.first.unitCode
+            : codeOrId;
+        final lineId = item.clientLineId ?? generateClientLineId(boxCodeOrId);
         line = {
           "kind": "box",
           "clientLineId": lineId,
@@ -708,13 +718,18 @@ class NewRentalController extends GetxController {
           "quantity": newQuantity,
         };
       } else if (item.kind == 'unit') {
+        final unitCodeOrId = (item.units.isNotEmpty && item.units.first.unitCode.isNotEmpty)
+            ? item.units.first.unitCode
+            : codeOrId;
+        final lineId = item.clientLineId ?? generateClientLineId(unitCodeOrId);
         line = {
           "kind": "unit",
           "clientLineId": lineId,
-          "unitId": item.units.first.id,
+          "unitId": item.units.isNotEmpty ? item.units.first.id : item.product.id,
           "quantity": newQuantity,
         };
       } else {
+        final lineId = item.clientLineId ?? generateClientLineId(codeOrId);
         line = {
           "kind": "product",
           "clientLineId": lineId,
@@ -793,27 +808,35 @@ class NewRentalController extends GetxController {
       final codeOrId = item.product.productCode.isNotEmpty
           ? item.product.productCode
           : item.product.id;
-      final lineId = item.clientLineId ?? generateClientLineId(codeOrId);
 
       final Map<String, dynamic> line;
-      if (item.kind == 'unit' && item.units.isNotEmpty) {
-        line = {
-          "kind": "unit",
-          "clientLineId": lineId,
-          "unitId": item.units.first.id,
-          "quantity": 0,
-        };
-      } else if (item.kind == 'box') {
+      if (item.kind == 'box') {
         final boxUnitId = (item.units.isNotEmpty && item.units.first.id.isNotEmpty)
             ? item.units.first.id
             : item.product.id;
+        final boxCodeOrId = (item.units.isNotEmpty && item.units.first.unitCode.isNotEmpty)
+            ? item.units.first.unitCode
+            : codeOrId;
+        final lineId = item.clientLineId ?? generateClientLineId(boxCodeOrId);
         line = {
           "kind": "box",
           "clientLineId": lineId,
           "boxUnitId": boxUnitId,
           "quantity": 0,
         };
+      } else if (item.kind == 'unit' && item.units.isNotEmpty) {
+        final unitCodeOrId = item.units.first.unitCode.isNotEmpty
+            ? item.units.first.unitCode
+            : item.units.first.id;
+        final lineId = item.clientLineId ?? generateClientLineId(unitCodeOrId);
+        line = {
+          "kind": "unit",
+          "clientLineId": lineId,
+          "unitId": item.units.first.id,
+          "quantity": 0,
+        };
       } else {
+        final lineId = item.clientLineId ?? generateClientLineId(codeOrId);
         line = {
           "kind": "product",
           "clientLineId": lineId,
@@ -881,6 +904,7 @@ class NewRentalController extends GetxController {
     bool isBoxScan = false,
     List<RentalBoxContent>? contents,
     int quantity = 1,
+    String? clientLineId,
   }) {
     final isBox = isBoxScan ||
         scanKind == 'box' ||
@@ -889,21 +913,26 @@ class NewRentalController extends GetxController {
         product.isBox;
 
     if (isBox) {
-      removedWorkspaceItems.removeWhere(
-        (item) => item.product.id == product.id && item.kind == 'box',
+      removedWorkspaceItems.removeWhere((item) {
+        if (item.kind != 'box') return false;
+        if (unit != null && item.units.isNotEmpty) {
+          return item.units.any((u) =>
+              (u.id.isNotEmpty && u.id == unit.id) ||
+              (u.unitCode.isNotEmpty && u.unitCode == unit.unitCode));
+        }
+        return item.product.id == product.id;
+      });
+      final newItem = ScannedItem(
+        product: product,
+        initialQuantity: quantity,
+        initialUnits: unit != null ? [unit] : [],
+        kind: 'box',
+        isFromExistingWorkspace: true,
+        originalQuantity: quantity,
+        contents: contents ?? const [],
       );
-      scannedItems.insert(
-        0,
-        ScannedItem(
-          product: product,
-          initialQuantity: quantity,
-          initialUnits: unit != null ? [unit] : [],
-          kind: 'box',
-          isFromExistingWorkspace: true,
-          originalQuantity: quantity,
-          contents: contents ?? const [],
-        ),
-      );
+      if (clientLineId != null) newItem.clientLineId = clientLineId;
+      scannedItems.insert(0, newItem);
       return;
     }
 
@@ -915,17 +944,16 @@ class NewRentalController extends GetxController {
               (u.unitCode.isNotEmpty && u.unitCode == unit.unitCode),
         ),
       );
-      scannedItems.insert(
-        0,
-        ScannedItem(
-          product: product,
-          initialQuantity: 1,
-          initialUnits: [unit],
-          kind: 'unit',
-          isFromExistingWorkspace: true,
-          originalQuantity: 1,
-        ),
+      final newItem = ScannedItem(
+        product: product,
+        initialQuantity: 1,
+        initialUnits: [unit],
+        kind: 'unit',
+        isFromExistingWorkspace: true,
+        originalQuantity: 1,
       );
+      if (clientLineId != null) newItem.clientLineId = clientLineId;
+      scannedItems.insert(0, newItem);
       return;
     }
 
@@ -943,21 +971,21 @@ class NewRentalController extends GetxController {
       item.quantity.value += quantity;
       item.originalQuantity = item.quantity.value;
       item.isFromExistingWorkspace = true;
+      if (clientLineId != null) item.clientLineId = clientLineId;
       if (existingIndex > 0) {
         scannedItems.removeAt(existingIndex);
         scannedItems.insert(0, item);
       }
     } else {
-      scannedItems.insert(
-        0,
-        ScannedItem(
-          product: product,
-          initialQuantity: quantity,
-          kind: 'product',
-          isFromExistingWorkspace: true,
-          originalQuantity: quantity,
-        ),
+      final newItem = ScannedItem(
+        product: product,
+        initialQuantity: quantity,
+        kind: 'product',
+        isFromExistingWorkspace: true,
+        originalQuantity: quantity,
       );
+      if (clientLineId != null) newItem.clientLineId = clientLineId;
+      scannedItems.insert(0, newItem);
     }
   }
 
@@ -989,9 +1017,15 @@ class NewRentalController extends GetxController {
 
           // Check if box already scanned
           if (isBox) {
-            final alreadyScanned = scannedItems.any(
-              (item) => item.product.id == result.product!.id && item.kind == 'box',
-            );
+            final alreadyScanned = scannedItems.any((item) {
+              if (item.kind != 'box') return false;
+              if (result.unit != null && item.units.isNotEmpty) {
+                return item.units.any((u) =>
+                    (u.id.isNotEmpty && u.id == result.unit!.id) ||
+                    (u.unitCode.isNotEmpty && u.unitCode == result.unit!.unitCode));
+              }
+              return item.product.id == result.product!.id;
+            });
             if (alreadyScanned) {
               if (!Get.isSnackbarOpen) {
                 showToast('Box is already added.', isError: true);
@@ -1000,8 +1034,8 @@ class NewRentalController extends GetxController {
             }
           }
 
-          // Check if unit already scanned
-          if (result.unit != null) {
+          // Check if unit already scanned (only for non-box unit scans)
+          if (!isBox && result.unit != null) {
             final alreadyScanned = scannedItems.any(
               (item) => item.units.any(
                 (u) =>
@@ -1092,9 +1126,15 @@ class NewRentalController extends GetxController {
 
     // If Box is scanned
     if (isBox) {
-      final alreadyScanned = scannedItems.any(
-        (item) => item.product.id == newProduct.id && item.kind == 'box',
-      );
+      final alreadyScanned = scannedItems.any((item) {
+        if (item.kind != 'box') return false;
+        if (unit != null && item.units.isNotEmpty) {
+          return item.units.any((u) =>
+              (u.id.isNotEmpty && u.id == unit.id) ||
+              (u.unitCode.isNotEmpty && u.unitCode == unit.unitCode));
+        }
+        return item.product.id == newProduct.id;
+      });
 
       if (alreadyScanned) {
         if (!Get.isSnackbarOpen) {
@@ -1103,9 +1143,15 @@ class NewRentalController extends GetxController {
         return;
       }
 
-      removedWorkspaceItems.removeWhere(
-        (item) => item.product.id == newProduct.id && item.kind == 'box',
-      );
+      removedWorkspaceItems.removeWhere((item) {
+        if (item.kind != 'box') return false;
+        if (unit != null && item.units.isNotEmpty) {
+          return item.units.any((u) =>
+              (u.id.isNotEmpty && u.id == unit.id) ||
+              (u.unitCode.isNotEmpty && u.unitCode == unit.unitCode));
+        }
+        return item.product.id == newProduct.id;
+      });
 
       scannedItems.insert(
         0,
