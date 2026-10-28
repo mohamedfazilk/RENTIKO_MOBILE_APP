@@ -242,100 +242,99 @@ class _ScannedProductCardState extends State<ScannedProductCard> {
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(8.r),
                     ),
-                    child: Row(
-                      children: [
-                        _buildActionBtn(
-                          icon: Icons.remove,
-                          color: AppColors.primary,
-                          onTap: () async {
-                            if (item.quantity.value > 1) {
-                              showLoadOutItemConfirmDialog(
-                                context: context,
-                                ctrl: ctrl,
-                                action: LoadOutActionType.updateQuantity,
-                                item: item,
-                                newQuantity: item.quantity.value - 1,
-                              );
-                            } else {
-                              showLoadOutItemConfirmDialog(
-                                context: context,
-                                ctrl: ctrl,
-                                action: LoadOutActionType.remove,
-                                item: item,
-                              );
-                            }
-                          },
-                        ),
-                        4.wBox,
-                        SizedBox(
-                          width: 32.w,
-                          child: Obx(() {
-                            final currentQty = item.quantity.value;
-                            if (int.tryParse(_txtCtrl.text) != currentQty &&
-                                _txtCtrl.text.isNotEmpty) {
-                              _txtCtrl.text = currentQty.toString();
-                            }
+                    child: Obx(() {
+                      final isUpdating = item.isUpdating.value;
+                      return Row(
+                        children: [
+                          _buildActionBtn(
+                            icon: Icons.remove,
+                            color: AppColors.primary,
+                            isLoading: isUpdating,
+                            onTap: () async {
+                              if (isUpdating) return;
+                              if (item.quantity.value > 1) {
+                                await ctrl.updateItemQuantity(
+                                  item,
+                                  item.quantity.value - 1,
+                                );
+                              } else {
+                                showLoadOutItemConfirmDialog(
+                                  context: context,
+                                  ctrl: ctrl,
+                                  action: LoadOutActionType.remove,
+                                  item: item,
+                                );
+                              }
+                            },
+                          ),
+                          4.wBox,
+                          SizedBox(
+                            width: 32.w,
+                            child: Obx(() {
+                              final currentQty = item.quantity.value;
+                              if (int.tryParse(_txtCtrl.text) != currentQty &&
+                                  _txtCtrl.text.isNotEmpty) {
+                                _txtCtrl.text = currentQty.toString();
+                              }
 
-                            return TextField(
-                              controller: _txtCtrl,
-                              keyboardType: TextInputType.number,
-                              textAlign: TextAlign.center,
-                              onTapOutside: (_) =>
-                                  FocusManager.instance.primaryFocus?.unfocus(),
-                              inputFormatters: [
-                                FilteringTextInputFormatter.digitsOnly,
-                              ],
-                              style: TextStyle(
-                                fontSize: 14.sp,
-                                fontFamily: context.fontBold,
-                                color: AppColors.textH1,
-                                fontWeight: FontWeight.w700,
-                              ),
-                              decoration: const InputDecoration(
-                                border: InputBorder.none,
-                                isDense: true,
-                                contentPadding: EdgeInsets.zero,
-                              ),
-                              onSubmitted: (val) {
-                                final parsed = int.tryParse(val);
-                                if (parsed != null && parsed != item.quantity.value && parsed >= 1) {
-                                  final maxAvailable = item.product.maxAvailableStock;
-                                  final targetQty = parsed > maxAvailable ? maxAvailable : parsed;
-                                  showLoadOutItemConfirmDialog(
-                                    context: context,
-                                    ctrl: ctrl,
-                                    action: LoadOutActionType.updateQuantity,
-                                    item: item,
-                                    newQuantity: targetQty,
-                                  );
-                                } else {
-                                  _txtCtrl.text = item.quantity.value.toString();
-                                }
-                              },
-                            );
-                          }),
-                        ),
-                        4.wBox,
-                        _buildActionBtn(
-                          icon: Icons.add,
-                          color: AppColors.primary,
-                          onTap: () {
-                            final maxAvailable = item.product.maxAvailableStock;
-                            if (item.quantity.value < maxAvailable) {
-                              showLoadOutItemConfirmDialog(
-                                context: context,
-                                ctrl: ctrl,
-                                action: LoadOutActionType.updateQuantity,
-                                item: item,
-                                newQuantity: item.quantity.value + 1,
+                              return TextField(
+                                controller: _txtCtrl,
+                                keyboardType: TextInputType.number,
+                                textAlign: TextAlign.center,
+                                enabled: !isUpdating,
+                                onTapOutside: (_) =>
+                                    FocusManager.instance.primaryFocus?.unfocus(),
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.digitsOnly,
+                                ],
+                                style: TextStyle(
+                                  fontSize: 14.sp,
+                                  fontFamily: context.fontBold,
+                                  color: AppColors.textH1,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                                decoration: const InputDecoration(
+                                  border: InputBorder.none,
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                ),
+                                onSubmitted: (val) async {
+                                  final parsed = int.tryParse(val);
+                                  if (parsed != null && parsed != item.quantity.value && parsed >= 1) {
+                                    final maxAvailable = item.product.maxAvailableStock;
+                                    final targetQty = parsed > maxAvailable ? maxAvailable : parsed;
+                                    await ctrl.updateItemQuantity(
+                                      item,
+                                      targetQty,
+                                    );
+                                  } else {
+                                    _txtCtrl.text = item.quantity.value.toString();
+                                  }
+                                },
                               );
-                            } else {
-                              showToast('Max Stock: Only $maxAvailable available.', isError: true);
-                            }
-                          },
-                        ),
-                      ],
-                    ),
+                            }),
+                          ),
+                          4.wBox,
+                          _buildActionBtn(
+                            icon: Icons.add,
+                            color: AppColors.primary,
+                            isLoading: isUpdating,
+                            onTap: () async {
+                              if (isUpdating) return;
+                              final maxAvailable = item.product.maxAvailableStock;
+                              if (item.quantity.value < maxAvailable) {
+                                await ctrl.updateItemQuantity(
+                                  item,
+                                  item.quantity.value + 1,
+                                );
+                              } else {
+                                showToast('Max Stock: Only $maxAvailable available.', isError: true);
+                              }
+                            },
+                          ),
+                        ],
+                      );
+                    }),
                   )
                 else
                   Container(
@@ -819,9 +818,10 @@ class _ScannedProductCardState extends State<ScannedProductCard> {
     required IconData icon,
     required Color color,
     required VoidCallback onTap,
+    bool isLoading = false,
   }) {
     return GestureDetector(
-      onTap: onTap,
+      onTap: isLoading ? null : onTap,
       child: Container(
         width: 28.w,
         height: 28.w,
@@ -829,7 +829,18 @@ class _ScannedProductCardState extends State<ScannedProductCard> {
           color: color.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(6.r),
         ),
-        child: Icon(icon, size: 16.w, color: color),
+        child: isLoading
+            ? Center(
+                child: SizedBox(
+                  width: 12.w,
+                  height: 12.w,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 1.5,
+                    color: color,
+                  ),
+                ),
+              )
+            : Icon(icon, size: 16.w, color: color),
       ),
     );
   }

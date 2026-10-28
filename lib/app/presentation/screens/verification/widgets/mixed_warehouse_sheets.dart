@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:rentiko/core/dialog/app_snackbar.dart';
 import 'package:rentiko/core/extensions/localization_extension.dart';
 import 'package:rentiko/core/extensions/margin_ext.dart';
 import 'package:rentiko/core/theme/colors.dart';
@@ -12,6 +15,7 @@ import '../../../../data/models/mixed_warehouse_model.dart';
 import '../../../../data/models/rental_workspace_model.dart';
 import 'package:rentiko/shared/utils/fan.dart';
 import '../../../controller/mixed_warehouse_controller.dart';
+import '../../../controller/verification_controller.dart' show VerdictResult;
 
 const _purple = Color(0xFF6B21A8);
 
@@ -651,9 +655,7 @@ Future<void> showSearchPickSheet(
                       onTap: () async {
                         final line = ctrl.addOrMergeRow(row);
                         lastPicked = line;
-                        if (line.isProduct) {
-                          Get.back();
-                        }
+                        Get.back();
                       },
                     );
                   });
@@ -669,7 +671,7 @@ Future<void> showSearchPickSheet(
   debounce?.cancel();
   scroll.dispose();
   final picked = lastPicked;
-  if (picked != null && picked.isProduct) await onPicked(picked);
+  if (picked != null) await onPicked(picked);
 }
 
 class _PickRowTile extends StatelessWidget {
@@ -930,6 +932,814 @@ Future<void> showMixedResultSheet(
               ),
             ),
           ],
+        ),
+      ),
+    ),
+    isScrollControlled: true,
+  );
+}
+
+// ── Quantity Counter for Bottom Sheet ─────────────────────────────────────────
+class _QtyCounterSheet extends StatelessWidget {
+  final RxInt value;
+  final int maxVal;
+
+  const _QtyCounterSheet({required this.value, required this.maxVal});
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(
+      () => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InkWell(
+            onTap: () {
+              if (value.value > 1) value.value--;
+            },
+            borderRadius: BorderRadius.circular(8.r),
+            child: Container(
+              padding: EdgeInsets.all(6.w),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(8.r),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Icon(
+                Icons.remove_rounded,
+                size: 16.w,
+                color: AppColors.textH2,
+              ),
+            ),
+          ),
+          Container(
+            width: 38.w,
+            alignment: Alignment.center,
+            child: Text(
+              '${value.value}',
+              style: TextStyle(
+                fontSize: 14.sp,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textH1,
+              ),
+            ),
+          ),
+          InkWell(
+            onTap: () {
+              if (value.value < maxVal) value.value++;
+            },
+            borderRadius: BorderRadius.circular(8.r),
+            child: Container(
+              padding: EdgeInsets.all(6.w),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(8.r),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Icon(
+                Icons.add_rounded,
+                size: 16.w,
+                color: AppColors.textH2,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+Future<void> _pickDamagePhoto(RxList<String> photos) async {
+  final picker = ImagePicker();
+  final source = await Get.bottomSheet<ImageSource>(
+    Container(
+      padding: EdgeInsets.all(16.w),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.camera_alt_outlined, color: _purple),
+              title: const Text('Take photo'),
+              onTap: () => Get.back(result: ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(
+                Icons.photo_library_outlined,
+                color: AppColors.primary,
+              ),
+              title: const Text('Choose from gallery'),
+              onTap: () => Get.back(result: ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (source == null) return;
+  try {
+    final image = await picker.pickImage(
+      source: source,
+      imageQuality: 80,
+    );
+    if (image != null) {
+      if (photos.length < 5) {
+        photos.add(image.path);
+      } else {
+        showToast('Maximum 5 photos allowed', isError: true);
+      }
+    }
+  } catch (e) {
+    showToast('Failed to capture photo: $e', isError: true);
+  }
+}
+
+// ── Warehouse Quick Verdict Action Bottom Sheet ─────────────────────────────
+Future<void> showWarehouseQuickVerdictSheet(
+  BuildContext context,
+  MixedWarehouseController ctrl,
+  ReceiveLine line, {
+  VerdictResult? initialVerdict,
+}) async {
+  final isDamagedMode = (initialVerdict == VerdictResult.damaged || line.verdict.value == VerdictResult.damaged).obs;
+  final selectedQty = (line.quantity.value > 0 ? line.quantity.value : 1).obs;
+  final maxQty = line.maxQuantity.value > 0 ? line.maxQuantity.value : 999999;
+  final damagedQty = (line.damagedQty.value > 0
+          ? line.damagedQty.value
+          : (line.countable ? selectedQty.value : 1))
+      .obs;
+  final descCtrl = TextEditingController(text: line.damageDescription.value);
+  final isSubmitting = false.obs;
+
+  final (icon, iconColor, iconBg, kindLabel) = switch (line.kind) {
+    'box' => (
+      Icons.inventory_2_outlined,
+      const Color(0xFF7C3AED),
+      const Color(0xFFF5F3FF),
+      'BOX',
+    ),
+    'unit' => (
+      Icons.sell_outlined,
+      const Color(0xFF2563EB),
+      const Color(0xFFEFF6FF),
+      'UNIT',
+    ),
+    'box_content' => (
+      Icons.inventory_outlined,
+      const Color(0xFF7C3AED),
+      const Color(0xFFF5F3FF),
+      'BOX ITEM',
+    ),
+    _ => (
+      Icons.category_outlined,
+      const Color(0xFF475569),
+      const Color(0xFFF1F5F9),
+      'COUNTED',
+    ),
+  };
+
+  final displayCode = (line.unitCode != null && line.unitCode!.isNotEmpty)
+      ? line.unitCode!
+      : line.code;
+
+  await Get.bottomSheet(
+    Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
+      ),
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.88,
+      ),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            20.w,
+            12.h,
+            20.w,
+            MediaQuery.of(context).viewInsets.bottom + 20.h,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              sheetHandle(),
+              10.hBox,
+
+              // Item Information Card
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 44.w,
+                    height: 44.w,
+                    decoration: BoxDecoration(
+                      color: iconBg,
+                      borderRadius: BorderRadius.circular(12.r),
+                    ),
+                    child: Center(
+                      child: Icon(
+                        icon,
+                        color: iconColor,
+                        size: 22.w,
+                      ),
+                    ),
+                  ),
+                  12.wBox,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          line.name,
+                          style: TextStyle(
+                            fontSize: 15.sp,
+                            fontFamily: context.fontBold,
+                            color: AppColors.textH1,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        4.hBox,
+                        Wrap(
+                          spacing: 6.w,
+                          runSpacing: 4.h,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            if (displayCode.isNotEmpty)
+                              Text(
+                                displayCode,
+                                style: TextStyle(
+                                  fontSize: 11.sp,
+                                  color: AppColors.primary,
+                                  fontFamily: context.fontBold,
+                                ),
+                              ),
+                            Container(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 6.w,
+                                vertical: 1.5.h,
+                              ),
+                              decoration: BoxDecoration(
+                                color: iconBg,
+                                borderRadius: BorderRadius.circular(4.r),
+                              ),
+                              child: Text(
+                                kindLabel,
+                                style: TextStyle(
+                                  fontSize: 10.sp,
+                                  fontWeight: FontWeight.w700,
+                                  color: iconColor,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              12.hBox,
+
+              // Site Information / Selector
+              Obx(() {
+                final currentSite = line.site.value;
+                if (currentSite == null) {
+                  return InkWell(
+                    onTap: () async {
+                      final choice = await showSiteChoiceSheet(
+                        productName: line.name,
+                        productCode: displayCode,
+                        choices: line.siteChoices,
+                      );
+                      if (choice != null) {
+                        ctrl.assignSite(line, choice);
+                      }
+                    },
+                    borderRadius: BorderRadius.circular(12.r),
+                    child: Container(
+                      width: double.infinity,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 12.w,
+                        vertical: 10.h,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFF7ED),
+                        borderRadius: BorderRadius.circular(12.r),
+                        border: Border.all(color: const Color(0xFFFDBA74)),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.add_location_alt_rounded,
+                            size: 18.w,
+                            color: const Color(0xFFC2410C),
+                          ),
+                          8.wBox,
+                          Expanded(
+                            child: Text(
+                              line.siteChoices.isNotEmpty
+                                  ? 'Out on ${line.siteChoices.length} Sites — Tap to choose Site'
+                                  : 'No Site assigned. Tap to select.',
+                              style: TextStyle(
+                                fontSize: 12.sp,
+                                fontWeight: FontWeight.w700,
+                                color: const Color(0xFFC2410C),
+                              ),
+                            ),
+                          ),
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            color: Color(0xFFC2410C),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+
+                return Container(
+                  padding: EdgeInsets.all(10.w),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(12.r),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: SiteLabel(
+                          site: currentSite,
+                          customer: line.customer.value,
+                          dense: true,
+                        ),
+                      ),
+                      8.wBox,
+                      if (line.sourceCustody == 'at_site' ||
+                          line.sourceCustody == 'missing')
+                        CustodyBadge(sourceCustody: line.sourceCustody),
+                      if (line.siteChoices.length > 1) ...[
+                        4.wBox,
+                        InkWell(
+                          onTap: () async {
+                            final choice = await showSiteChoiceSheet(
+                              productName: line.name,
+                              productCode: displayCode,
+                              choices: line.siteChoices,
+                            );
+                            if (choice != null) {
+                              ctrl.assignSite(line, choice);
+                            }
+                          },
+                          borderRadius: BorderRadius.circular(6.r),
+                          child: Padding(
+                            padding: EdgeInsets.all(4.w),
+                            child: Icon(
+                              Icons.swap_horiz_rounded,
+                              size: 18.w,
+                              color: _purple,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+              }),
+              16.hBox,
+
+              // Quantity Selector (if countable)
+              if (line.countable) ...[
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Quantity to Receive:',
+                      style: TextStyle(
+                        fontSize: 13.sp,
+                        fontFamily: context.fontBold,
+                        color: AppColors.textH1,
+                      ),
+                    ),
+                    _QtyCounterSheet(
+                      value: selectedQty,
+                      maxVal: maxQty,
+                    ),
+                  ],
+                ),
+                16.hBox,
+              ],
+
+              // Verdict Selection Section
+              Text(
+                'SET VERDICT',
+                style: TextStyle(
+                  fontSize: 11.sp,
+                  fontFamily: context.fontBold,
+                  color: AppColors.textCaption,
+                  letterSpacing: 0.8,
+                ),
+              ),
+              10.hBox,
+
+              // Two Big Verdict Buttons: OK & Damaged
+              Obx(() {
+                final damagedActive = isDamagedMode.value;
+                final submitting = isSubmitting.value;
+
+                return Row(
+                  children: [
+                    // OK Button
+                    Expanded(
+                      child: SizedBox(
+                        height: 48.h,
+                        child: ElevatedButton.icon(
+                          onPressed: submitting
+                              ? null
+                              : () async {
+                                  if (line.site.value == null) {
+                                    showToast(
+                                      'Please select a site before confirming receipt.',
+                                      isError: true,
+                                    );
+                                    if (line.siteChoices.isNotEmpty) {
+                                      final choice = await showSiteChoiceSheet(
+                                        productName: line.name,
+                                        productCode: displayCode,
+                                        choices: line.siteChoices,
+                                      );
+                                      if (choice != null) {
+                                        ctrl.assignSite(line, choice);
+                                      }
+                                    }
+                                    return;
+                                  }
+
+                                  isSubmitting.value = true;
+                                  final success = await ctrl.receiveSingleLine(
+                                    line: line,
+                                    verdict: VerdictResult.ok,
+                                    quantity: line.countable ? selectedQty.value : 1,
+                                  );
+                                  isSubmitting.value = false;
+                                  if (success && Get.isBottomSheetOpen == true) {
+                                    Get.back();
+                                  }
+                                },
+                          icon: submitting && !damagedActive
+                              ? SizedBox(
+                                  width: 16.w,
+                                  height: 16.w,
+                                  child: const CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.check_circle_outline_rounded,
+                                  color: Colors.white,
+                                  size: 18,
+                                ),
+                          label: Text(
+                            'OK',
+                            style: TextStyle(
+                              fontSize: 14.sp,
+                              fontWeight: FontWeight.w700,
+                              fontFamily: context.fontBold,
+                              color: Colors.white,
+                            ),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF16A34A),
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12.r),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    12.wBox,
+
+                    // Damaged Button
+                    Expanded(
+                      child: SizedBox(
+                        height: 48.h,
+                        child: OutlinedButton.icon(
+                          onPressed: submitting
+                              ? null
+                              : () {
+                                  isDamagedMode.value = true;
+                                  if (line.countable &&
+                                      damagedQty.value > selectedQty.value) {
+                                    damagedQty.value = selectedQty.value;
+                                  }
+                                },
+                          icon: Icon(
+                            Icons.warning_amber_rounded,
+                            color: damagedActive
+                                ? const Color(0xFFB45309)
+                                : const Color(0xFFD97706),
+                            size: 18,
+                          ),
+                          label: Text(
+                            'Damaged',
+                            style: TextStyle(
+                              fontSize: 14.sp,
+                              fontWeight: FontWeight.w700,
+                              fontFamily: context.fontBold,
+                              color: damagedActive
+                                  ? const Color(0xFFB45309)
+                                  : const Color(0xFFD97706),
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: damagedActive
+                                ? const Color(0xFFFEF3C7)
+                                : const Color(0xFFFFFBEB),
+                            side: BorderSide(
+                              color: damagedActive
+                                  ? const Color(0xFFF59E0B)
+                                  : const Color(0xFFFDE68A),
+                              width: damagedActive ? 2 : 1,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12.r),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              }),
+
+              // Damaged Form (Expanded if Damaged is active)
+              Obx(() {
+                if (!isDamagedMode.value) return const SizedBox.shrink();
+                final submitting = isSubmitting.value;
+
+                return Container(
+                  margin: EdgeInsets.only(top: 16.h),
+                  padding: EdgeInsets.all(14.w),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFFBEB),
+                    borderRadius: BorderRadius.circular(16.r),
+                    border: Border.all(color: const Color(0xFFFDE68A)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.build_circle_outlined,
+                            size: 18.w,
+                            color: const Color(0xFFB45309),
+                          ),
+                          6.wBox,
+                          Text(
+                            'Damage Details',
+                            style: TextStyle(
+                              fontSize: 13.sp,
+                              fontWeight: FontWeight.w700,
+                              fontFamily: context.fontBold,
+                              color: const Color(0xFF92400E),
+                            ),
+                          ),
+                        ],
+                      ),
+                      12.hBox,
+
+                      // Damaged quantity counter (if countable)
+                      if (line.countable) ...[
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Damaged Quantity:',
+                              style: TextStyle(
+                                fontSize: 12.sp,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textH2,
+                              ),
+                            ),
+                            _QtyCounterSheet(
+                              value: damagedQty,
+                              maxVal: selectedQty.value,
+                            ),
+                          ],
+                        ),
+                        10.hBox,
+                      ],
+
+                      // Description
+                      Text(
+                        'What is damaged? *',
+                        style: TextStyle(
+                          fontSize: 12.sp,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textH2,
+                        ),
+                      ),
+                      6.hBox,
+                      TextField(
+                        controller: descCtrl,
+                        maxLines: 2,
+                        style: TextStyle(fontSize: 13.sp),
+                        decoration: InputDecoration(
+                          hintText: 'e.g. Broken casing, cracked lens...',
+                          hintStyle: TextStyle(
+                            fontSize: 12.sp,
+                            color: AppColors.textCaption,
+                          ),
+                          filled: true,
+                          fillColor: Colors.white,
+                          contentPadding: EdgeInsets.all(10.w),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10.r),
+                            borderSide:
+                                const BorderSide(color: Color(0xFFFDE68A)),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10.r),
+                            borderSide:
+                                const BorderSide(color: Color(0xFFFDE68A)),
+                          ),
+                        ),
+                      ),
+                      12.hBox,
+
+                      // Photos
+                      Text(
+                        'Damage Photos',
+                        style: TextStyle(
+                          fontSize: 12.sp,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textH2,
+                        ),
+                      ),
+                      6.hBox,
+                      Obx(() {
+                        final photos = line.photoLocalPaths;
+                        return Wrap(
+                          spacing: 8.w,
+                          runSpacing: 8.h,
+                          children: [
+                            for (final p in photos)
+                              Stack(
+                                children: [
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(8.r),
+                                    child: Image.file(
+                                      File(p),
+                                      width: 52.w,
+                                      height: 52.w,
+                                      fit: BoxFit.cover,
+                                    ),
+                                  ),
+                                  Positioned(
+                                    top: 2,
+                                    right: 2,
+                                    child: GestureDetector(
+                                      onTap: () => photos.remove(p),
+                                      child: Container(
+                                        padding: const EdgeInsets.all(2),
+                                        decoration: const BoxDecoration(
+                                          color: Colors.black54,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: const Icon(
+                                          Icons.close,
+                                          size: 12,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            if (photos.length < 5)
+                              InkWell(
+                                onTap: () => _pickDamagePhoto(photos),
+                                borderRadius: BorderRadius.circular(8.r),
+                                child: Container(
+                                  width: 52.w,
+                                  height: 52.w,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(8.r),
+                                    border: Border.all(
+                                      color: const Color(0xFFFDE68A),
+                                      style: BorderStyle.solid,
+                                    ),
+                                  ),
+                                  child: const Center(
+                                    child: Icon(
+                                      Icons.camera_alt_outlined,
+                                      color: Color(0xFFD97706),
+                                      size: 20,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        );
+                      }),
+                      16.hBox,
+
+                      // Confirm & Save Damaged button
+                      SizedBox(
+                        width: double.infinity,
+                        height: 44.h,
+                        child: ElevatedButton.icon(
+                          onPressed: submitting
+                              ? null
+                              : () async {
+                                  if (line.site.value == null) {
+                                    showToast(
+                                      'Please select a site before confirming damage.',
+                                      isError: true,
+                                    );
+                                    if (line.siteChoices.isNotEmpty) {
+                                      final choice = await showSiteChoiceSheet(
+                                        productName: line.name,
+                                        productCode: displayCode,
+                                        choices: line.siteChoices,
+                                      );
+                                      if (choice != null) {
+                                        ctrl.assignSite(line, choice);
+                                      }
+                                    }
+                                    return;
+                                  }
+
+                                  if (descCtrl.text.trim().isEmpty) {
+                                    showToast(
+                                      'Please enter a damage description',
+                                      isError: true,
+                                    );
+                                    return;
+                                  }
+
+                                  isSubmitting.value = true;
+                                  final success = await ctrl.receiveSingleLine(
+                                    line: line,
+                                    verdict: VerdictResult.damaged,
+                                    damagedQuantity:
+                                        line.countable ? damagedQty.value : 1,
+                                    damageDescription: descCtrl.text.trim(),
+                                    photoPaths: line.photoLocalPaths.toList(),
+                                  );
+                                  isSubmitting.value = false;
+                                  if (success && Get.isBottomSheetOpen == true) {
+                                    Get.back();
+                                  }
+                                },
+                          icon: submitting
+                              ? SizedBox(
+                                  width: 16.w,
+                                  height: 16.w,
+                                  child: const CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.warning_amber_rounded,
+                                  color: Colors.white,
+                                  size: 18,
+                                ),
+                          label: Text(
+                            'Confirm & Save Damaged',
+                            style: TextStyle(
+                              fontSize: 13.sp,
+                              fontWeight: FontWeight.w700,
+                              fontFamily: context.fontBold,
+                              color: Colors.white,
+                            ),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFFD97706),
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10.r),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+            ],
+          ),
         ),
       ),
     ),

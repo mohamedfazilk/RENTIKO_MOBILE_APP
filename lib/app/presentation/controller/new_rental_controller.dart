@@ -14,7 +14,6 @@ import '../../data/services/urls.dart';
 import 'home_controller.dart';
 import 'rentals_controller.dart';
 import 'sites_controller.dart';
-import '../screens/new_rental/widgets/load_out_confirm_dialog.dart';
 
 class ScannedItem {
   final String uniqueId;
@@ -30,6 +29,7 @@ class ScannedItem {
   final Rx<String?> errorSiteName = Rx<String?>(null);
   final List<RentalBoxContent> contents;
   final RxBool showContents = false.obs;
+  final RxBool isUpdating = false.obs;
 
   ScannedItem({
     String? uniqueId,
@@ -684,9 +684,15 @@ class NewRentalController extends GetxController {
 
   // ── Immediate Quantity Update to API ──────────────────────────────────────
   Future<bool> updateItemQuantity(ScannedItem item, int newQuantity) async {
+    if (item.isUpdating.value) return false;
+    item.isUpdating.value = true;
     lastActionError.value = null;
     if (newQuantity <= 0) {
-      return removeSingleItem(item);
+      try {
+        return await removeSingleItem(item);
+      } finally {
+        item.isUpdating.value = false;
+      }
     }
 
     final site = selectedSite.value;
@@ -790,6 +796,8 @@ class NewRentalController extends GetxController {
       item.errorMessage.value = 'Error: $e';
       showToast('Error: $e', isError: true);
       return false;
+    } finally {
+      item.isUpdating.value = false;
     }
   }
 
@@ -1058,39 +1066,19 @@ class NewRentalController extends GetxController {
                 )
               : null;
 
-          final ctx = (context != null && context.mounted) ? context : Get.context;
-          if (ctx != null && ctx.mounted) {
-            if (existingItem != null) {
-              existingItem.product = result.product!;
-              final maxAvailable = result.product!.maxAvailableStock;
-              if (existingItem.quantity.value >= maxAvailable) {
-                showToast('Max Stock: Only $maxAvailable available.', isError: true);
-                return;
-              }
-              showLoadOutItemConfirmDialog(
-                context: ctx,
-                ctrl: this,
-                action: LoadOutActionType.updateQuantity,
-                product: result.product,
-                item: existingItem,
-                newQuantity: existingItem.quantity.value + 1,
-              );
-            } else {
-              showLoadOutItemConfirmDialog(
-                context: ctx,
-                ctrl: this,
-                action: LoadOutActionType.add,
-                product: result.product,
-                unit: result.unit,
-                scanKind: result.kind,
-                isBoxScan: result.isBox,
-                contents: result.contents,
-                quantity: 1,
-              );
+          if (existingItem != null) {
+            existingItem.product = result.product!;
+            final maxAvailable = result.product!.maxAvailableStock;
+            if (existingItem.quantity.value >= maxAvailable) {
+              showToast('Max Stock: Only $maxAvailable available.', isError: true);
+              return;
             }
+            await updateItemQuantity(
+              existingItem,
+              existingItem.quantity.value + 1,
+            );
           } else {
-            // Fallback if context is somehow unavailable
-            loadOutSingleItem(
+            await loadOutSingleItem(
               product: result.product!,
               unit: result.unit,
               scanKind: result.kind,

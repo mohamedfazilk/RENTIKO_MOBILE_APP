@@ -16,7 +16,6 @@ import '../../../data/models/mixed_warehouse_model.dart';
 import '../../controller/mixed_warehouse_controller.dart';
 import '../../controller/verification_controller.dart'
     show BoxContentVerdict, VerdictResult;
-import 'widgets/mixed_warehouse_item_confirm_dialog.dart';
 import 'widgets/mixed_warehouse_sheets.dart';
 
 const _purple = Color(0xFF6B21A8);
@@ -71,7 +70,8 @@ class MixedWarehousePage extends StatelessWidget {
               onPressed: () => showSearchPickSheet(
                 context,
                 ctrl,
-                onPicked: (line) => _editQuantity(line),
+                onPicked: (line) =>
+                    showWarehouseQuickVerdictSheet(context, ctrl, line),
               ),
             ),
             IconButton(
@@ -759,7 +759,9 @@ Future<void> _handleOutcome(
       final line = rowIndex >= 0
           ? ctrl.addOrMergeRow(rows[rowIndex])
           : ctrl.addIssue(issues[issueChoices.indexOf(choice)]);
-      await _editQuantity(line);
+      if (Get.context != null) {
+        await showWarehouseQuickVerdictSheet(Get.context!, ctrl, line);
+      }
     case ScanAdded(:final line, :final alreadyScanned, :final focusContent):
       final where = line.site.value?.siteName ?? '';
       final code = (line.unitCode != null && line.unitCode!.isNotEmpty)
@@ -777,9 +779,7 @@ Future<void> _handleOutcome(
         showToast('Added $nameWithCode$locationStr', isError: false);
       }
 
-      if (line.hasCount) {
-        await _editQuantity(line);
-      } else if (line.isBox) {
+      if (line.isBox) {
         line.showContents.value = true;
         if (focusContent != null) {
           final cCode = (focusContent.content.unitCode != null &&
@@ -801,6 +801,10 @@ Future<void> _handleOutcome(
         } else if (!alreadyScanned) {
           showToast('Added $nameWithCode$locationStr', isError: false);
         }
+      }
+
+      if (Get.context != null) {
+        await showWarehouseQuickVerdictSheet(Get.context!, ctrl, line);
       }
   }
 }
@@ -1316,7 +1320,8 @@ void _showScanOptionsSheet(
                   showSearchPickSheet(
                     context,
                     ctrl,
-                    onPicked: (line) => _editQuantity(line),
+                    onPicked: (line) =>
+                        showWarehouseQuickVerdictSheet(context, ctrl, line),
                   );
                 },
                 borderRadius: BorderRadius.circular(16.r),
@@ -2227,17 +2232,11 @@ class _ReceiveLineCard extends StatelessWidget {
                         }
                         return;
                       }
-                      if (!line.countable || line.quantity.value <= 1) {
-                        await showMixedWarehouseItemConfirmDialog(
-                          context: context,
-                          ctrl: ctrl,
-                          line: line,
-                          verdict: VerdictResult.ok,
-                          quantity: line.quantity.value,
-                        );
-                      } else {
-                        ctrl.setVerdict(line, VerdictResult.ok);
-                      }
+                      await ctrl.receiveSingleLine(
+                        line: line,
+                        verdict: VerdictResult.ok,
+                        quantity: line.quantity.value,
+                      );
                     },
                   ),
                   8.wBox,
@@ -2255,7 +2254,12 @@ class _ReceiveLineCard extends StatelessWidget {
                         }
                         return;
                       }
-                      ctrl.setVerdict(line, VerdictResult.damaged);
+                      showWarehouseQuickVerdictSheet(
+                        context,
+                        ctrl,
+                        line,
+                        initialVerdict: VerdictResult.damaged,
+                      );
                     },
                   ),
                 ],
@@ -2300,9 +2304,7 @@ class _ReceiveLineCard extends StatelessWidget {
                             }
                             return;
                           }
-                          await showMixedWarehouseItemConfirmDialog(
-                            context: context,
-                            ctrl: ctrl,
+                          await ctrl.receiveSingleLine(
                             line: line,
                             verdict: VerdictResult.ok,
                             quantity: line.quantity.value,
@@ -2555,9 +2557,7 @@ class _DamageForm extends StatelessWidget {
                   showToast('Please enter a damage description', isError: true);
                   return;
                 }
-                await showMixedWarehouseItemConfirmDialog(
-                  context: context,
-                  ctrl: ctrl,
+                await ctrl.receiveSingleLine(
                   line: line,
                   verdict: VerdictResult.damaged,
                   quantity: line.countable ? line.damagedQty.value : 1,
@@ -2664,9 +2664,7 @@ class _BoxContents extends StatelessWidget {
                         }
                         return;
                       }
-                      await showMixedWarehouseItemConfirmDialog(
-                        context: context,
-                        ctrl: ctrl,
+                      await ctrl.receiveSingleLine(
                         line: line,
                         verdict: line.verdict.value,
                         quantity: 1,
