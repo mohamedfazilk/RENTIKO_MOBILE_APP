@@ -5,31 +5,89 @@ class SalaryTotalsModel {
   final int earnedPaise;
   final int paidPaise;
   final int unpaidPaise;
+  final int trackedEarningsPaise;
+  final int startingBalancePaise;
+  final int paidThroughRentikoPaise;
+  final int outstandingPaise;
 
   SalaryTotalsModel({
     this.earnedPaise = 0,
     this.paidPaise = 0,
     this.unpaidPaise = 0,
+    this.trackedEarningsPaise = 0,
+    this.startingBalancePaise = 0,
+    this.paidThroughRentikoPaise = 0,
+    this.outstandingPaise = 0,
   });
 
   factory SalaryTotalsModel.fromJson(dynamic json) {
-    if (json == null || json is! Map<String, dynamic>) {
+    if (json == null) {
       return SalaryTotalsModel();
     }
+
+    final Map<dynamic, dynamic> map = json is Map<dynamic, dynamic>
+        ? (json['data'] is Map ? json['data'] : json)
+        : {};
+
+    final trackedEarnings = _toInt(
+      map['trackedEarningsPaise'] ?? map['trackedEarnings'],
+    );
+    final startingBalance = _toInt(
+      map['startingBalancePaise'] ?? map['startingBalance'],
+    );
+    final paidThroughRentiko = _toInt(
+      map['paidThroughRentikoPaise'] ?? map['paidThroughRentiko'],
+    );
+    final outstanding = _toInt(map['outstandingPaise'] ?? map['outstanding']);
+
+    // Total Earned: includes tracked salary + starting balance (matches web),
+    // or explicit earnedPaise/totalEarnedPaise if backend provides it.
+    final earned = map['earnedPaise'] != null
+        ? _toInt(map['earnedPaise'])
+        : map['totalEarnedPaise'] != null
+        ? _toInt(map['totalEarnedPaise'])
+        : (trackedEarnings + startingBalance);
+
+    // Total Paid: paid through Rentiko or explicit paidPaise/totalPaidPaise
+    final paid = map['paidPaise'] != null
+        ? _toInt(map['paidPaise'])
+        : map['totalPaidPaise'] != null
+        ? _toInt(map['totalPaidPaise'])
+        : paidThroughRentiko;
+
+    // Unpaid / Outstanding balance
+    final unpaid = map['unpaidPaise'] != null
+        ? _toInt(map['unpaidPaise'])
+        : map['outstandingPaise'] != null
+        ? outstanding
+        : map['unpaidSalaryPaise'] != null
+        ? _toInt(map['unpaidSalaryPaise'])
+        : (earned - paid);
+
     return SalaryTotalsModel(
-      earnedPaise: _toInt(json['earnedPaise']),
-      paidPaise: _toInt(json['paidPaise']),
-      unpaidPaise: _toInt(json['unpaidPaise']),
+      earnedPaise: earned,
+      paidPaise: paid,
+      unpaidPaise: unpaid,
+      trackedEarningsPaise: trackedEarnings,
+      startingBalancePaise: startingBalance,
+      paidThroughRentikoPaise: paidThroughRentiko,
+      outstandingPaise: outstanding != 0 ? outstanding : unpaid,
     );
   }
 
   double get earnedRupees => earnedPaise / 100.0;
   double get paidRupees => paidPaise / 100.0;
   double get unpaidRupees => unpaidPaise / 100.0;
+  double get trackedEarningsRupees => trackedEarningsPaise / 100.0;
+  double get startingBalanceRupees => startingBalancePaise / 100.0;
+  double get outstandingRupees => outstandingPaise / 100.0;
 
   String get formattedEarned => _formatCurrency(earnedRupees);
   String get formattedPaid => _formatCurrency(paidRupees);
   String get formattedUnpaid => _formatCurrency(unpaidRupees);
+  String get formattedTrackedEarnings => _formatCurrency(trackedEarningsRupees);
+  String get formattedStartingBalance => _formatCurrency(startingBalanceRupees);
+  String get formattedOutstanding => _formatCurrency(outstandingRupees);
 
   static int _toInt(dynamic val) {
     if (val == null) return 0;
@@ -89,7 +147,7 @@ class SalaryRequestModel {
     }
     return SalaryRequestModel(
       id: json['id']?.toString() ?? '',
-      amountPaise: _toInt(json['amountPaise']),
+      amountPaise: _toInt(json['amountPaise'] ?? json['amount']),
       note: json['note']?.toString(),
       createdAt: json['createdAt']?.toString(),
       status: json['status']?.toString().toLowerCase() ?? 'pending',

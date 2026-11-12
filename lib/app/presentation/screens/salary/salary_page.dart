@@ -403,6 +403,88 @@ class _SalarySummaryCards extends StatelessWidget {
               ),
             ],
           ),
+
+          // ── Starting balance breakdown (if applicable) ────────────
+          if (totals.startingBalancePaise > 0) ...[
+            12.hBox,
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.symmetric(
+                horizontal: 14.w,
+                vertical: 11.h,
+              ),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14.r),
+                border: Border.all(color: AppColors.divider),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.02),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    padding: EdgeInsets.all(6.w),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF59E0B).withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8.r),
+                    ),
+                    child: Icon(
+                      Icons.account_balance_outlined,
+                      color: const Color(0xFFD97706),
+                      size: 16.w,
+                    ),
+                  ),
+                  10.wBox,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AppText(
+                          'Starting Balance',
+                          size: 11,
+                          color: AppColors.textMuted,
+                          family: context.fontRegular,
+                        ),
+                        2.hBox,
+                        AppText(
+                          totals.formattedStartingBalance,
+                          size: 14,
+                          weight: FontWeight.w700,
+                          family: context.fontBold,
+                          color: AppColors.textH1,
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (totals.trackedEarningsPaise > 0)
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        AppText(
+                          'Tracked Salary',
+                          size: 11,
+                          color: AppColors.textMuted,
+                          family: context.fontRegular,
+                        ),
+                        2.hBox,
+                        AppText(
+                          totals.formattedTrackedEarnings,
+                          size: 14,
+                          weight: FontWeight.w700,
+                          family: context.fontBold,
+                          color: AppColors.textH1,
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ],
         ],
       );
     });
