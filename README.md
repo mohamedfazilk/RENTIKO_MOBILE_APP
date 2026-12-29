@@ -95,3 +95,7 @@ If you face any build or caching issues, run:
 flutter clean
 flutter pub get
 ```
+git checkout main
+git merge development
+git push origin main
+git checkout development
