@@ -310,3 +310,144 @@ class SalaryRequestsPageInfo {
     );
   }
 }
+
+class SalaryLedgerEntryModel {
+  final String id;
+  final String kind;
+  final String title;
+  final String? subtitle;
+  final String? siteName;
+  final String? date;
+  final int amountPaise;
+  final int? durationMinutes;
+  final int? ratePaise;
+  final bool isCredit;
+
+  SalaryLedgerEntryModel({
+    required this.id,
+    required this.kind,
+    required this.title,
+    this.subtitle,
+    this.siteName,
+    this.date,
+    required this.amountPaise,
+    this.durationMinutes,
+    this.ratePaise,
+    required this.isCredit,
+  });
+
+  factory SalaryLedgerEntryModel.fromJson(dynamic json) {
+    if (json == null || json is! Map) {
+      return SalaryLedgerEntryModel(
+        id: '',
+        kind: 'entry',
+        title: 'Salary Entry',
+        amountPaise: 0,
+        isCredit: true,
+      );
+    }
+
+    final map = Map<String, dynamic>.from(json);
+    final rawKind = (map['kind'] ?? map['type'] ?? '').toString().toLowerCase();
+
+    final rawAmount = _toInt(
+      map['amount'] ?? map['amountPaise'] ?? map['signedAmountPaise'] ?? 0,
+    );
+
+    final isPayment = rawKind == 'payment' ||
+        rawKind.contains('paid') ||
+        rawKind.contains('debit') ||
+        rawKind.contains('payout') ||
+        rawAmount < 0;
+
+    final rawLabel = map['label']?.toString() ?? map['expenseLabel']?.toString();
+    final rawSite = map['siteName']?.toString();
+    final rawDate = map['occurredOn']?.toString() ??
+        map['date']?.toString() ??
+        map['createdAt']?.toString();
+
+    final durationMins = map['durationMinutes'] != null
+        ? _toInt(map['durationMinutes'])
+        : null;
+    final rate = map['rate'] != null ? _toInt(map['rate']) : null;
+
+    final String title = isPayment ? 'Salary paid' : 'Salary earned';
+
+    final detailParts = <String>[];
+    if (isPayment) {
+      if (rawLabel != null && rawLabel.trim().isNotEmpty) {
+        detailParts.add('Applied to ${rawLabel.trim()}');
+      }
+    } else {
+      if (durationMins != null && durationMins > 0 && rate != null && rate > 0) {
+        final hours = durationMins / 60.0;
+        final hoursStr = hours % 1 == 0
+            ? '${hours.toInt()}h'
+            : '${hours.toStringAsFixed(1)}h';
+        final rateRupees = rate / 100.0;
+        final rateStr = rateRupees % 1 == 0
+            ? '₹${rateRupees.toInt()}'
+            : '₹${rateRupees.toStringAsFixed(2)}';
+        detailParts.add('$hoursStr × $rateStr/hour');
+      }
+      if (rawLabel != null && rawLabel.trim().isNotEmpty) {
+        detailParts.add(rawLabel.trim());
+      }
+    }
+
+    return SalaryLedgerEntryModel(
+      id: (map['paymentId'] ?? map['workEntryId'] ?? map['expenseId'] ?? map['id'] ?? '')
+          .toString(),
+      kind: rawKind,
+      title: title,
+      subtitle: detailParts.isEmpty ? null : detailParts.join(' · '),
+      siteName: rawSite,
+      date: rawDate,
+      amountPaise: rawAmount.abs(),
+      durationMinutes: durationMins,
+      ratePaise: rate,
+      isCredit: !isPayment,
+    );
+  }
+
+  double get amountRupees => amountPaise / 100.0;
+
+  String get formattedSignedAmount {
+    final formatter = NumberFormat.currency(
+      locale: 'en_IN',
+      symbol: '₹',
+      decimalDigits: amountRupees % 1 == 0 ? 0 : 2,
+    );
+    return '${isCredit ? '+' : '-'}${formatter.format(amountRupees)}';
+  }
+
+  String get displayDate {
+    if (date == null || date!.isEmpty) return '';
+    try {
+      final dt = DateTime.parse(date!).toLocal();
+      return DateFormat('dd MMM yyyy').format(dt);
+    } catch (_) {
+      return date!;
+    }
+  }
+
+  String get displaySubtitle {
+    final parts = <String>[];
+    if (siteName != null && siteName!.trim().isNotEmpty) {
+      parts.add(siteName!.trim());
+    }
+    if (subtitle != null &&
+        subtitle!.trim().isNotEmpty &&
+        subtitle!.trim() != siteName?.trim()) {
+      parts.add(subtitle!.trim());
+    }
+    return parts.join(' · ');
+  }
+
+  static int _toInt(dynamic val) {
+    if (val == null) return 0;
+    if (val is int) return val;
+    if (val is num) return val.toInt();
+    return int.tryParse(val.toString()) ?? 0;
+  }
+}

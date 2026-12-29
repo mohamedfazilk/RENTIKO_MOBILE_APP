@@ -14,9 +14,12 @@ class SalaryController extends GetxController {
 
   // ── Observables ────────────────────────────────────────────────────────────
   final Rx<SalaryTotalsModel?> salaryTotals = Rx<SalaryTotalsModel?>(null);
+  final RxList<SalaryLedgerEntryModel> ledgerEntries =
+      <SalaryLedgerEntryModel>[].obs;
   final RxList<SalaryRequestModel> requests = <SalaryRequestModel>[].obs;
 
   final RxBool isLoadingTotals = true.obs;
+  final RxBool isLoadingLedger = true.obs;
   final RxBool isLoadingRequests = true.obs;
   final RxBool isLoadingMore = false.obs;
   final RxBool hasMore = false.obs;
@@ -59,8 +62,53 @@ class SalaryController extends GetxController {
   Future<void> refreshAll() async {
     await Future.wait([
       fetchSalaryTotals(isRefresh: true),
+      fetchSalaryLedger(isRefresh: true),
       fetchSalaryRequests(isRefresh: true),
     ]);
+  }
+
+  // ── API: Fetch Salary Ledger ───────────────────────────────────────────────
+  Future<void> fetchSalaryLedger({bool isRefresh = false}) async {
+    if (isRefresh) {
+      isLoadingLedger.value = true;
+    }
+
+    try {
+      final response = await _api.call(
+        endPoint: mySalaryLedgerUrl,
+        method: Method.get,
+        queryParams: const {'limit': '50'},
+        isShowToast: false,
+      );
+
+      if (response.success && response.data != null) {
+        List itemsList = [];
+        final data = response.data;
+        if (data is List) {
+          itemsList = data;
+        } else if (data is Map) {
+          if (data['transactions'] is Map &&
+              data['transactions']['items'] is List) {
+            itemsList = data['transactions']['items'];
+          } else if (data['items'] is List) {
+            itemsList = data['items'];
+          } else if (data['entries'] is List) {
+            itemsList = data['entries'];
+          } else if (data['data'] is List) {
+            itemsList = data['data'];
+          }
+        }
+        ledgerEntries.assignAll(
+          itemsList.map((e) => SalaryLedgerEntryModel.fromJson(e)).toList(),
+        );
+      } else if (!isRefresh) {
+        ledgerEntries.clear();
+      }
+    } catch (e) {
+      log('Error fetching salary ledger: $e');
+    } finally {
+      isLoadingLedger.value = false;
+    }
   }
 
   // ── API: Fetch Salary Totals ───────────────────────────────────────────────

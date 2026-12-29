@@ -66,6 +66,7 @@ String expenseBillUrl(String expenseId) =>
 
 // ── Salary ────────────────────────────────────────────────────────────────────
 const String mySalaryTotalsUrl = 'api/tenant/me/salary';
+const String mySalaryLedgerUrl = 'api/tenant/me/salary/ledger';
 const String mySalaryRequestsUrl = 'api/tenant/me/salary-requests';
 String mySalaryRequestDetailUrl(String requestId) =>
     'api/tenant/me/salary-requests/$requestId';

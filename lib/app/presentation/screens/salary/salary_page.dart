@@ -43,6 +43,12 @@ class SalaryPage extends StatelessWidget {
                     _SalarySummaryCards(ctrl: ctrl),
                     20.hBox,
 
+                    // ── Salary Ledger Section ─────────────────────────
+                    _SalaryLedgerSectionHeader(ctrl: ctrl),
+                    12.hBox,
+                    _SalaryLedgerList(ctrl: ctrl),
+                    20.hBox,
+
                     // ── Requests Section Header ────────────────────────
                     _RequestsSectionHeader(ctrl: ctrl),
                     14.hBox,
@@ -486,6 +492,185 @@ class _SalarySummaryCards extends StatelessWidget {
             ),
           ],
         ],
+      );
+    });
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Salary Ledger Section (Earnings & Payments)
+// ─────────────────────────────────────────────────────────────────────────────
+class _SalaryLedgerSectionHeader extends StatelessWidget {
+  const _SalaryLedgerSectionHeader({required this.ctrl});
+  final SalaryController ctrl;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 4.w,
+          height: 16.h,
+          decoration: BoxDecoration(
+            color: const Color(0xFF10B981),
+            borderRadius: BorderRadius.circular(2.r),
+          ),
+        ),
+        8.wBox,
+        AppText(
+          'SALARY LEDGER',
+          size: 12,
+          weight: FontWeight.w700,
+          family: context.fontBold,
+          color: AppColors.textH2,
+          letterSpacing: 0.6,
+        ),
+        const Spacer(),
+        Obx(() {
+          final count = ctrl.ledgerEntries.length;
+          return Container(
+            padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 3.h),
+            decoration: BoxDecoration(
+              color: const Color(0xFF10B981).withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(10.r),
+            ),
+            child: Text(
+              '$count entries',
+              style: TextStyle(
+                fontSize: 11.sp,
+                color: const Color(0xFF059669),
+                fontFamily: context.fontSemiBold,
+              ),
+            ),
+          );
+        }),
+      ],
+    );
+  }
+}
+
+class _SalaryLedgerList extends StatelessWidget {
+  const _SalaryLedgerList({required this.ctrl});
+  final SalaryController ctrl;
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      if (ctrl.isLoadingLedger.value && ctrl.ledgerEntries.isEmpty) {
+        return _ListShimmer();
+      }
+
+      final items = ctrl.ledgerEntries;
+      if (items.isEmpty) {
+        return Container(
+          width: double.infinity,
+          padding: EdgeInsets.symmetric(vertical: 20.h, horizontal: 16.w),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16.r),
+            border: Border.all(color: AppColors.divider),
+          ),
+          child: Center(
+            child: AppText(
+              'No salary ledger entries yet',
+              size: 13,
+              color: AppColors.textMuted,
+              family: context.fontRegular,
+            ),
+          ),
+        );
+      }
+
+      return Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16.r),
+          border: Border.all(color: AppColors.divider),
+        ),
+        child: ListView.separated(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: items.length,
+          separatorBuilder: (_, __) => const Divider(
+            height: 1,
+            color: AppColors.divider,
+          ),
+          itemBuilder: (context, index) {
+            final entry = items[index];
+            final amountColor = entry.isCredit
+                ? const Color(0xFF059669)
+                : const Color(0xFFDC2626);
+            final iconBg = entry.isCredit
+                ? const Color(0xFF10B981).withValues(alpha: 0.12)
+                : const Color(0xFFEF4444).withValues(alpha: 0.12);
+
+            return Padding(
+              padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: EdgeInsets.all(8.w),
+                    decoration: BoxDecoration(
+                      color: iconBg,
+                      borderRadius: BorderRadius.circular(10.r),
+                    ),
+                    child: Icon(
+                      entry.isCredit
+                          ? Icons.arrow_downward_rounded
+                          : Icons.arrow_upward_rounded,
+                      color: amountColor,
+                      size: 16.w,
+                    ),
+                  ),
+                  12.wBox,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AppText(
+                          entry.title,
+                          size: 14,
+                          weight: FontWeight.w600,
+                          family: context.fontSemiBold,
+                          color: AppColors.textH1,
+                        ),
+                        if (entry.displaySubtitle.isNotEmpty) ...[
+                          3.hBox,
+                          AppText(
+                            entry.displaySubtitle,
+                            size: 12,
+                            color: AppColors.textMuted,
+                            family: context.fontRegular,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                        if (entry.displayDate.isNotEmpty) ...[
+                          3.hBox,
+                          AppText(
+                            entry.displayDate,
+                            size: 11,
+                            color: AppColors.textCaption,
+                            family: context.fontRegular,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  10.wBox,
+                  AppText(
+                    entry.formattedSignedAmount,
+                    size: 14,
+                    weight: FontWeight.w700,
+                    family: context.fontBold,
+                    color: amountColor,
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
       );
     });
   }

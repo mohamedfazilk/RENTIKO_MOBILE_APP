@@ -828,7 +828,7 @@ class _RentalCard extends StatelessWidget {
                                     8.wBox,
                                     Expanded(
                                       child: Text(
-                                        rental.siteName.upperFirst,
+                                        rental.displayLocation.upperFirst,
                                         style: TextStyle(
                                           fontSize: 12.5.sp,
                                           color: AppColors.textH2,

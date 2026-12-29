@@ -155,6 +155,7 @@ class RentalModel {
   final String siteId;
   final RentalCustomerModel? customer;
   final String siteName;
+  final String? eventLocation;
   final String? mobile;
   final String? date;
   final String? eventEndDate;
@@ -171,6 +172,7 @@ class RentalModel {
     required this.siteId,
     this.customer,
     required this.siteName,
+    this.eventLocation,
     this.mobile,
     this.date,
     this.eventEndDate,
@@ -217,6 +219,10 @@ class RentalModel {
         json['siteName']?.toString() ??
         json['name']?.toString() ??
         'Unnamed Event';
+
+    final String? extractedEventLocation =
+        siteMap['eventLocation']?.toString() ??
+        json['eventLocation']?.toString();
 
     final String? extractedDate =
         siteMap['eventDate']?.toString() ??
@@ -266,6 +272,7 @@ class RentalModel {
       siteId: extractedSiteId,
       customer: customerObj,
       siteName: extractedSiteName,
+      eventLocation: extractedEventLocation,
       mobile: extractedMobile,
       date: extractedDate,
       eventEndDate: extractedEndDate,
@@ -286,6 +293,7 @@ class RentalModel {
     'siteId': siteId,
     'customer': customer?.toJson(),
     'siteName': siteName,
+    'eventLocation': eventLocation,
     'mobile': mobile,
     'date': date,
     'eventEndDate': eventEndDate,
@@ -305,6 +313,13 @@ class RentalModel {
   String get customerName =>
       customer?.displayName.upperFirst ?? 'Unnamed Customer';
   String? get companyName => customer?.company.toString().upperFirst;
+
+  /// Returns `eventLocation` when available, otherwise falls back to `siteName`.
+  String get displayLocation {
+    final loc = eventLocation?.trim();
+    if (loc != null && loc.isNotEmpty) return loc;
+    return siteName;
+  }
 
   /// Returns month-year label like "JUL 2026" or "JUN 2026"
   String get monthGroupKey {
