@@ -8,10 +8,10 @@ Rentiko is an event and equipment rental management mobile application built wit
 
 The project supports two flavors: **Staging** and **Production**.
 
-| Environment | Flavor | Entry Point | Base URL | App Name | Application ID |
-|---|---|---|---|---|---|
-| **Staging** | `staging` | `lib/main_staging.dart` | `https://staging-api.myrentiko.com` | Rentiko Staging | `com.example.rentiko.staging` |
-| **Production** | `production` | `lib/main_production.dart` | `https://api.myrentiko.com` | Rentiko | `com.example.rentiko` |
+| Environment    | Flavor       | Entry Point                | Base URL                            | App Name        | Application ID                |
+| -------------- | ------------ | -------------------------- | ----------------------------------- | --------------- | ----------------------------- |
+| **Staging**    | `staging`    | `lib/main_staging.dart`    | `https://staging-api.myrentiko.com` | Rentiko Staging | `com.example.rentiko.staging` |
+| **Production** | `production` | `lib/main_production.dart` | `https://api.myrentiko.com`         | Rentiko         | `com.example.rentiko`         |
 
 ---
 
@@ -20,16 +20,19 @@ The project supports two flavors: **Staging** and **Production**.
 ### 1. Staging Builds
 
 #### Run in Debug Mode:
+
 ```bash
 flutter run -t lib/main_staging.dart --flavor staging
 ```
 
 #### Build Release APK:
+
 ```bash
 flutter build apk --release --flavor staging -t lib/main_staging.dart
 ```
 
 #### Build Release APK (Split per ABI - Smaller size):
+
 ```bash
 flutter build apk --release --flavor staging -t lib/main_staging.dart --split-per-abi
 
@@ -37,39 +40,44 @@ app-arm64-v8a-staging-release.apk
 ```
 
 #### Build Release App Bundle (AAB):
+
 ```bash
 flutter build appbundle --release --flavor staging -t lib/main_staging.dart
 ```
 
-*Output Location (APK):* `build/app/outputs/flutter-apk/app-staging-release.apk`  
-*Output Location (AAB):* `build/app/outputs/bundle/stagingRelease/app-staging-release.aab`
+_Output Location (APK):_ `build/app/outputs/flutter-apk/app-staging-release.apk`  
+_Output Location (AAB):_ `build/app/outputs/bundle/stagingRelease/app-staging-release.aab`
 
 ---
 
 ### 2. Production Builds
 
 #### Run in Debug Mode:
+
 ```bash
 flutter run -t lib/main_production.dart --flavor production
 ```
 
 #### Build Release APK:
+
 ```bash
 flutter build apk --release --flavor production -t lib/main_production.dart
 ```
 
 #### Build Release APK (Split per ABI - Smaller size):
+
 ```bash
 flutter build apk --release --flavor production -t lib/main_production.dart --split-per-abi
 ```
 
 #### Build Release App Bundle (AAB - Play Store Upload):
+
 ```bash
 flutter build appbundle --release --flavor production -t lib/main_production.dart
 ```
 
-*Output Location (APK):* `build/app/outputs/flutter-apk/app-production-release.apk`  
-*Output Location (AAB):* `build/app/outputs/bundle/productionRelease/app-production-release.aab`
+_Output Location (APK):_ `build/app/outputs/flutter-apk/app-production-release.apk`  
+_Output Location (AAB):_ `build/app/outputs/bundle/productionRelease/app-production-release.aab`
 
 ---
 
@@ -95,6 +103,7 @@ If you face any build or caching issues, run:
 flutter clean
 flutter pub get
 ```
+
 git checkout main
 git merge development
 git push origin main

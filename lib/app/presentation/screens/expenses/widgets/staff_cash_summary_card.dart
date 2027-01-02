@@ -57,143 +57,104 @@ class StaffCashSummaryCard extends StatelessWidget {
                   : AppColors.divider.withValues(alpha: 0.7));
 
         return Material(
-          color: cardBg,
+          color: Colors.white,
           borderRadius: BorderRadius.circular(14.r),
           child: InkWell(
             onTap: () => showStaffCashLedgerSheet(context, ctrl),
             borderRadius: BorderRadius.circular(14.r),
-            child: Container(
-              padding: EdgeInsets.all(14.r),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(14.r),
-                border: Border.all(color: cardBorder),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: EdgeInsets.all(7.r),
-                        decoration: BoxDecoration(
-                          color: accentColor.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(9.r),
-                        ),
-                        child: Icon(
-                          isOwed
-                              ? Icons.priority_high_rounded
-                              : Icons.account_balance_wallet_rounded,
-                          size: 16.w,
-                          color: accentColor,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.account_balance_wallet_rounded,
+                      size: 16.w,
+                      color: AppColors.primary,
+                    ),
+                    6.wBox,
+                    Expanded(
+                      child: AppText(
+                        'Staff Cash',
+                        size: 12,
+                        weight: FontWeight.w700,
+                        family: context.fontBold,
+                        color: AppColors.textH2,
+                      ),
+                    ),
+                    Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 10.w,
+                        vertical: 4.h,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(20.r),
+                        border: Border.all(
+                          color: AppColors.primary.withValues(alpha: 0.2),
                         ),
                       ),
-                      10.wBox,
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            AppText(
-                              isOwed ? 'Office owes you' : 'Cash with you',
-                              size: 11,
-                              weight: FontWeight.w600,
-                              family: context.fontMedium,
-                              color: AppColors.textMuted,
-                            ),
-                            1.hBox,
-                            AppText(
-                              isOwed
-                                  ? summary.formattedOfficeOwes
-                                  : summary.formattedWithStaff,
-                              size: 20,
-                              weight: FontWeight.w800,
-                              family: context.fontBold,
-                              color: accentColor,
-                              letterSpacing: -0.3,
-                            ),
-                          ],
-                        ),
-                      ),
-                      Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 10.w,
-                          vertical: 5.h,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(20.r),
-                          border: Border.all(
-                            color: cardBorder,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          AppText(
+                            'Ledger',
+                            size: 11,
+                            weight: FontWeight.w700,
+                            family: context.fontBold,
+                            color: AppColors.primary,
                           ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            AppText(
-                              'Ledger',
-                              size: 11,
-                              weight: FontWeight.w700,
-                              family: context.fontBold,
-                              color: accentColor,
-                            ),
-                            3.wBox,
-                            Icon(
-                              Icons.arrow_forward_ios_rounded,
-                              size: 10.w,
-                              color: accentColor,
-                            ),
-                          ],
-                        ),
+                          3.wBox,
+                          Icon(
+                            Icons.arrow_forward_ios_rounded,
+                            size: 10.w,
+                            color: AppColors.primary,
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                  12.hBox,
-                  Container(
-                    height: 1,
-                    color: cardBorder.withValues(alpha: 0.7),
-                  ),
-                  10.hBox,
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _metricColumn(
-                          context,
-                          label: 'Received',
-                          value: summary.formattedCollected,
-                          color: AppColors.textH1,
-                        ),
+                    ),
+                  ],
+                ),
+                8.hBox,
+                Row(
+                  children: [
+                    Expanded(
+                      child: _summaryStatCard(
+                        context,
+                        label: 'Total cash inhand',
+                        value: summary.formattedCollected,
+                        valueColor: AppColors.textH1,
+                        bgColor: AppColors.surface,
+                        borderColor: AppColors.divider.withValues(alpha: 0.7),
                       ),
-                      Container(
-                        width: 1,
-                        height: 26.h,
-                        color: cardBorder.withValues(alpha: 0.7),
+                    ),
+                    8.wBox,
+                    Expanded(
+                      child: _summaryStatCard(
+                        context,
+                        label: 'Expenses',
+                        value: summary.formattedSpent,
+                        valueColor: const Color(0xFFDC2626),
+                        bgColor: const Color(0xFFFEF2F2),
+                        borderColor: const Color(0xFFFECACA),
                       ),
-                      Expanded(
-                        child: _metricColumn(
-                          context,
-                          label: 'Spent',
-                          value: summary.formattedSpent,
-                          color: const Color(0xFFDC2626),
-                        ),
+                    ),
+                    8.wBox,
+                    Expanded(
+                      child: _summaryStatCard(
+                        context,
+                        label: isOwed ? 'Office owes' : 'Balance Cash',
+                        value: isOwed
+                            ? summary.formattedOfficeOwes
+                            : summary.formattedWithStaff,
+                        valueColor: accentColor,
+                        bgColor: cardBg,
+                        borderColor: cardBorder,
                       ),
-                      Container(
-                        width: 1,
-                        height: 26.h,
-                        color: cardBorder.withValues(alpha: 0.7),
-                      ),
-                      Expanded(
-                        child: _metricColumn(
-                          context,
-                          label: ctrl.selectedDate.value != null
-                              ? 'Day total'
-                              : 'Period total',
-                          value: ctrl.formattedTotalExpenses,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
         );
@@ -201,35 +162,45 @@ class StaffCashSummaryCard extends StatelessWidget {
     );
   }
 
-  Widget _metricColumn(
+  Widget _summaryStatCard(
     BuildContext context, {
     required String label,
     required String value,
-    required Color color,
+    required Color valueColor,
+    required Color bgColor,
+    required Color borderColor,
   }) {
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 6.w),
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 12.h),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(12.r),
+        border: Border.all(color: borderColor),
+      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           AppText(
             label,
             size: 10,
-            weight: FontWeight.w500,
+            weight: FontWeight.w600,
             family: context.fontMedium,
-            color: AppColors.textCaption,
+            color: AppColors.textMuted,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          2.hBox,
-          AppText(
-            value,
-            size: 13,
-            weight: FontWeight.w700,
-            family: context.fontBold,
-            color: color,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          6.hBox,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: AppText(
+              value,
+              size: 16,
+              weight: FontWeight.w800,
+              family: context.fontBold,
+              color: valueColor,
+              letterSpacing: -0.2,
+            ),
           ),
         ],
       ),
