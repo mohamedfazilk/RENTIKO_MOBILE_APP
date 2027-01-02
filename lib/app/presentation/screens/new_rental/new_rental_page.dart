@@ -10,6 +10,7 @@ import 'package:rentiko/core/extensions/localization_extension.dart';
 import 'package:rentiko/core/extensions/margin_ext.dart';
 import 'package:rentiko/core/theme/colors.dart';
 import 'package:rentiko/shared/widgets/app_text.dart';
+import 'package:rentiko/shared/widgets/app_text_field.dart';
 import '../../controller/new_rental_controller.dart';
 import 'widgets/scanned_product_card.dart';
 
@@ -1299,11 +1300,14 @@ class NewRentalPage extends StatelessWidget {
                 ),
                 20.hBox,
                 // Text field
-                TextField(
+                AppTextField(
                   controller: textController,
                   autofocus: true,
-                  onTapOutside: (_) =>
-                      FocusManager.instance.primaryFocus?.unfocus(),
+                  hint: 'e.g. RTK:P:LIGHT or RTK:U:CAM-01',
+                  margin: EdgeInsets.zero,
+                  bgColor: AppColors.surface,
+                  borderClr: AppColors.divider,
+                  borderRadius: 12.r,
                   textCapitalization: TextCapitalization.characters,
                   inputFormatters: [
                     TextInputFormatter.withFunction(
@@ -1316,41 +1320,21 @@ class NewRentalPage extends StatelessWidget {
                     fontFamily: context.fontSemiBold,
                     color: AppColors.textH1,
                   ),
-                  decoration: InputDecoration(
-                    hintText: 'e.g. RTK:P:LIGHT or RTK:U:CAM-01',
-                    hintStyle: TextStyle(
-                      fontSize: 14.sp,
-                      fontFamily: context.fontRegular,
-                      color: AppColors.textCaption,
-                    ),
-                    filled: true,
-                    fillColor: AppColors.surface,
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: 16.w,
-                      vertical: 14.h,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12.r),
-                      borderSide: BorderSide(color: AppColors.divider),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12.r),
-                      borderSide: BorderSide(color: AppColors.divider),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12.r),
-                      borderSide: BorderSide(
-                        color: AppColors.primary,
-                        width: 1.5,
-                      ),
-                    ),
-                    prefixIcon: Icon(
-                      Icons.tag_rounded,
-                      color: AppColors.textCaption,
-                      size: 20.w,
-                    ),
+                  hintStyle: TextStyle(
+                    fontSize: 14.sp,
+                    fontFamily: context.fontRegular,
+                    color: AppColors.textCaption,
                   ),
-                  onSubmitted: (val) {
+                  prefixIcon: Icon(
+                    Icons.tag_rounded,
+                    color: AppColors.textCaption,
+                    size: 20.w,
+                  ),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 16.w,
+                    vertical: 14.h,
+                  ),
+                  onFieldSubmitted: (val) {
                     final trimmed = val.trim();
                     if (trimmed.isNotEmpty) {
                       if (Get.isBottomSheetOpen == true) {

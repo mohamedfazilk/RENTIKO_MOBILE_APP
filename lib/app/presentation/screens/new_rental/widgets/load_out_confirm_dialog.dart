@@ -7,6 +7,7 @@ import '../../../../../core/extensions/localization_extension.dart';
 import '../../../../../core/extensions/margin_ext.dart';
 import '../../../../../core/theme/colors.dart';
 import '../../../../../shared/widgets/app_text.dart';
+import '../../../../../shared/widgets/app_text_field.dart';
 import 'package:rentiko/app/data/models/product_model.dart';
 import 'package:rentiko/app/data/models/rental_workspace_model.dart';
 import 'package:rentiko/app/presentation/controller/new_rental_controller.dart';
@@ -577,8 +578,12 @@ Widget _buildQuantityStepper({
         ),
         SizedBox(
           width: 38.w,
-          child: TextField(
+          child: AppTextField(
             controller: qtyTextCtrl,
+            showBorder: false,
+            isDense: true,
+            margin: EdgeInsets.zero,
+            contentPadding: EdgeInsets.zero,
             keyboardType: TextInputType.number,
             textAlign: TextAlign.center,
             inputFormatters: [
@@ -589,11 +594,6 @@ Widget _buildQuantityStepper({
               fontWeight: FontWeight.w800,
               color: themeColor,
             ),
-            decoration: const InputDecoration(
-              border: InputBorder.none,
-              isDense: true,
-              contentPadding: EdgeInsets.zero,
-            ),
             onChanged: (val) {
               final parsed = int.tryParse(val);
               if (parsed != null && parsed >= 1) {
@@ -602,7 +602,7 @@ Widget _buildQuantityStepper({
                 onQuantityChanged();
               }
             },
-            onSubmitted: (val) {
+            onFieldSubmitted: (val) {
               final parsed = int.tryParse(val);
               final valid = (parsed == null || parsed < 1) ? 1 : parsed.clamp(1, maxStock);
               selectedQuantity.value = valid;

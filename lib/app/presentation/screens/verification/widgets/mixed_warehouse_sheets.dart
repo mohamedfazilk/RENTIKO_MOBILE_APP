@@ -10,6 +10,7 @@ import 'package:rentiko/core/dialog/app_snackbar.dart';
 import 'package:rentiko/core/extensions/localization_extension.dart';
 import 'package:rentiko/core/extensions/margin_ext.dart';
 import 'package:rentiko/core/theme/colors.dart';
+import 'package:rentiko/shared/widgets/app_text_field.dart';
 
 import '../../../../data/models/mixed_warehouse_model.dart';
 import '../../../../data/models/rental_workspace_model.dart';
@@ -578,10 +579,17 @@ Future<void> showSearchPickSheet(
             ],
           ),
           12.hBox,
-          TextField(
+          AppTextField(
             controller: ctrl.pickSearchCtrl,
+            hint: 'Name, code, Site or customer',
             autofocus: true,
+            showBorder: false,
+            margin: EdgeInsets.zero,
+            bgColor: AppColors.surface,
+            borderRadius: 12.r,
             textInputAction: TextInputAction.search,
+            prefixIcon: const Icon(Icons.search_rounded),
+            contentPadding: EdgeInsets.symmetric(vertical: 10.h),
             onChanged: (value) {
               debounce?.cancel();
               debounce = Timer(
@@ -589,17 +597,6 @@ Future<void> showSearchPickSheet(
                 () => ctrl.searchPickRows(value),
               );
             },
-            decoration: InputDecoration(
-              hintText: 'Name, code, Site or customer',
-              prefixIcon: const Icon(Icons.search_rounded),
-              filled: true,
-              fillColor: AppColors.surface,
-              contentPadding: EdgeInsets.symmetric(vertical: 10.h),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12.r),
-                borderSide: BorderSide.none,
-              ),
-            ),
           ),
           8.hBox,
           Obx(
@@ -1549,30 +1546,20 @@ Future<void> showWarehouseQuickVerdictSheet(
                         ),
                       ),
                       6.hBox,
-                      TextField(
+                      AppTextField(
                         controller: descCtrl,
+                        hint: 'e.g. Broken casing, cracked lens...',
                         maxLines: 2,
+                        margin: EdgeInsets.zero,
+                        bgColor: Colors.white,
+                        borderClr: const Color(0xFFFDE68A),
+                        borderRadius: 10.r,
                         style: TextStyle(fontSize: 13.sp),
-                        decoration: InputDecoration(
-                          hintText: 'e.g. Broken casing, cracked lens...',
-                          hintStyle: TextStyle(
-                            fontSize: 12.sp,
-                            color: AppColors.textCaption,
-                          ),
-                          filled: true,
-                          fillColor: Colors.white,
-                          contentPadding: EdgeInsets.all(10.w),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10.r),
-                            borderSide:
-                                const BorderSide(color: Color(0xFFFDE68A)),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10.r),
-                            borderSide:
-                                const BorderSide(color: Color(0xFFFDE68A)),
-                          ),
+                        hintStyle: TextStyle(
+                          fontSize: 12.sp,
+                          color: AppColors.textCaption,
                         ),
+                        contentPadding: EdgeInsets.all(10.w),
                       ),
                       12.hBox,
 

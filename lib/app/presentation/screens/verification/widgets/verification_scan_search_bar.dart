@@ -10,6 +10,7 @@ import 'package:rentiko/core/extensions/localization_extension.dart';
 import 'package:rentiko/core/extensions/margin_ext.dart';
 import 'package:rentiko/core/theme/colors.dart';
 import 'package:rentiko/shared/utils/fan.dart';
+import 'package:rentiko/shared/widgets/app_text_field.dart';
 import 'verification_item_confirm_dialog.dart';
 
 // ── Search & Scan Bar for Verification Pages ──────────────────────────────────
@@ -44,15 +45,18 @@ class VerificationScanSearchBar extends StatelessWidget {
               Expanded(
                 child: SizedBox(
                   height: 42.h,
-                  child: TextField(
-                    onTapOutside: (_) =>
-                        FocusManager.instance.primaryFocus?.unfocus(),
+                  child: AppTextField(
                     controller: ctrl.searchCtrl,
+                    hint: 'Search or scan product / code...',
+                    margin: EdgeInsets.zero,
+                    bgColor: const Color(0xFFF8FAFC),
+                    borderClr: AppColors.divider,
+                    borderRadius: 10.r,
                     onChanged: (v) {
                       ctrl.searchQuery.value = v;
                       ctrl.highlightedItemId.value = '';
                     },
-                    onSubmitted: (v) {
+                    onFieldSubmitted: (v) {
                       if (v.trim().isNotEmpty) {
                         _handleScannedResult(context, ctrl, v.trim());
                       }
@@ -62,52 +66,32 @@ class VerificationScanSearchBar extends StatelessWidget {
                       color: AppColors.textH1,
                       fontFamily: context.fontMedium,
                     ),
-                    decoration: InputDecoration(
-                      hintText: 'Search or scan product / code...',
-                      hintStyle: TextStyle(
-                        fontSize: 12.sp,
-                        color: AppColors.textCaption,
-                        fontFamily: context.fontRegular,
-                      ),
-                      prefixIcon: Icon(
-                        Icons.search_rounded,
-                        size: 20.w,
-                        color: AppColors.textMuted,
-                      ),
-                      suffixIcon: Obx(() {
-                        if (ctrl.searchQuery.value.isEmpty) {
-                          return const SizedBox.shrink();
-                        }
-                        return IconButton(
-                          icon: Icon(
-                            Icons.close_rounded,
-                            size: 18.w,
-                            color: AppColors.textMuted,
-                          ),
-                          onPressed: () => ctrl.clearSearch(),
-                        );
-                      }),
-                      contentPadding: EdgeInsets.symmetric(
-                        horizontal: 10.w,
-                        vertical: 0,
-                      ),
-                      filled: true,
-                      fillColor: const Color(0xFFF8FAFC),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10.r),
-                        borderSide: const BorderSide(color: AppColors.divider),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10.r),
-                        borderSide: const BorderSide(color: AppColors.divider),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10.r),
-                        borderSide: const BorderSide(
-                          color: AppColors.primary,
-                          width: 1.5,
+                    hintStyle: TextStyle(
+                      fontSize: 12.sp,
+                      color: AppColors.textCaption,
+                      fontFamily: context.fontRegular,
+                    ),
+                    prefixIcon: Icon(
+                      Icons.search_rounded,
+                      size: 20.w,
+                      color: AppColors.textMuted,
+                    ),
+                    suffixIcon: Obx(() {
+                      if (ctrl.searchQuery.value.isEmpty) {
+                        return const SizedBox.shrink();
+                      }
+                      return IconButton(
+                        icon: Icon(
+                          Icons.close_rounded,
+                          size: 18.w,
+                          color: AppColors.textMuted,
                         ),
-                      ),
+                        onPressed: () => ctrl.clearSearch(),
+                      );
+                    }),
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 10.w,
+                      vertical: 0,
                     ),
                   ),
                 ),
@@ -1273,8 +1257,26 @@ void showQuickVerdictSheet(
                         ],
                       ),
                       6.hBox,
-                      TextField(
+                      AppTextField(
                         controller: descCtrl,
+                        hint: 'Describe the damage...',
+                        maxLines: 2,
+                        margin: EdgeInsets.zero,
+                        bgColor: Colors.white,
+                        borderClr: const Color(0xFFE2E8F0),
+                        borderRadius: 8.r,
+                        style: TextStyle(
+                          fontSize: 13.sp,
+                          color: AppColors.textH1,
+                        ),
+                        hintStyle: TextStyle(
+                          fontSize: 12.sp,
+                          color: AppColors.textCaption,
+                        ),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 10.w,
+                          vertical: 8.h,
+                        ),
                         onChanged: (val) {
                           if (isContentScan) {
                             matchedContent.damageDescription.value = val;
@@ -1282,44 +1284,6 @@ void showQuickVerdictSheet(
                             verdict.damageDescription.value = val;
                           }
                         },
-                        maxLines: 2,
-                        style: TextStyle(
-                          fontSize: 13.sp,
-                          color: AppColors.textH1,
-                        ),
-                        onTapOutside: (_) =>
-                            FocusManager.instance.primaryFocus?.unfocus(),
-                        decoration: InputDecoration(
-                          hintText: 'Describe the damage...',
-                          hintStyle: TextStyle(
-                            fontSize: 12.sp,
-                            color: AppColors.textCaption,
-                          ),
-                          filled: true,
-                          fillColor: Colors.white,
-                          contentPadding: EdgeInsets.symmetric(
-                            horizontal: 10.w,
-                            vertical: 8.h,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8.r),
-                            borderSide: const BorderSide(
-                              color: Color(0xFFE2E8F0),
-                            ),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8.r),
-                            borderSide: const BorderSide(
-                              color: Color(0xFFE2E8F0),
-                            ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8.r),
-                            borderSide: const BorderSide(
-                              color: Color(0xFFF59E0B),
-                            ),
-                          ),
-                        ),
                       ),
                       12.hBox,
 

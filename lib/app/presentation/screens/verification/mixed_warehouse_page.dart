@@ -10,6 +10,7 @@ import 'package:rentiko/core/extensions/localization_extension.dart';
 import 'package:rentiko/core/extensions/margin_ext.dart';
 import 'package:rentiko/core/theme/colors.dart';
 import 'package:rentiko/shared/widgets/app_text.dart';
+import 'package:rentiko/shared/widgets/app_text_field.dart';
 
 import '../../../../core/dialog/app_snackbar.dart';
 import '../../../data/models/mixed_warehouse_model.dart';
@@ -937,8 +938,11 @@ Future<void> _editQuantity(ReceiveLine line) async {
                 20.wBox,
                 SizedBox(
                   width: 90.w,
-                  child: TextField(
+                  child: AppTextField(
                     controller: input,
+                    isOutlineBorder: false,
+                    isDense: true,
+                    margin: EdgeInsets.zero,
                     textAlign: TextAlign.center,
                     keyboardType: TextInputType.number,
                     style: TextStyle(
@@ -964,10 +968,6 @@ Future<void> _editQuantity(ReceiveLine line) async {
                       }
                       draft.value = n;
                     },
-                    decoration: const InputDecoration(
-                      border: UnderlineInputBorder(),
-                      isDense: true,
-                    ),
                   ),
                 ),
                 20.wBox,
@@ -1494,12 +1494,15 @@ void _showManualEntrySheet(
                   family: context.fontRegular,
                 ),
                 20.hBox,
-                Obx(() => TextField(
+                Obx(() => AppTextField(
                   controller: textController,
                   autofocus: true,
                   enabled: !isSearching.value,
-                  onTapOutside: (_) =>
-                      FocusManager.instance.primaryFocus?.unfocus(),
+                  hint: 'e.g. RTK:P:LIGHT or RTK:U:CAM-01',
+                  margin: EdgeInsets.zero,
+                  bgColor: AppColors.surface,
+                  borderClr: AppColors.divider,
+                  borderRadius: 12.r,
                   textCapitalization: TextCapitalization.characters,
                   inputFormatters: [
                     TextInputFormatter.withFunction(
@@ -1512,41 +1515,21 @@ void _showManualEntrySheet(
                     fontFamily: context.fontSemiBold,
                     color: AppColors.textH1,
                   ),
-                  decoration: InputDecoration(
-                    hintText: 'e.g. RTK:P:LIGHT or RTK:U:CAM-01',
-                    hintStyle: TextStyle(
-                      fontSize: 14.sp,
-                      fontFamily: context.fontRegular,
-                      color: AppColors.textCaption,
-                    ),
-                    filled: true,
-                    fillColor: AppColors.surface,
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: 16.w,
-                      vertical: 14.h,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12.r),
-                      borderSide: const BorderSide(color: AppColors.divider),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12.r),
-                      borderSide: const BorderSide(color: AppColors.divider),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12.r),
-                      borderSide: const BorderSide(
-                        color: _purple,
-                        width: 1.5,
-                      ),
-                    ),
-                    prefixIcon: Icon(
-                      Icons.tag_rounded,
-                      color: AppColors.textCaption,
-                      size: 20.w,
-                    ),
+                  hintStyle: TextStyle(
+                    fontSize: 14.sp,
+                    fontFamily: context.fontRegular,
+                    color: AppColors.textCaption,
                   ),
-                  onSubmitted: (_) => submit(),
+                  prefixIcon: Icon(
+                    Icons.tag_rounded,
+                    color: AppColors.textCaption,
+                    size: 20.w,
+                  ),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 16.w,
+                    vertical: 14.h,
+                  ),
+                  onFieldSubmitted: (_) => submit(),
                 )),
                 16.hBox,
                 Obx(() {
@@ -3151,32 +3134,19 @@ class _RxTextFieldState extends State<_RxTextField> {
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
+    return AppTextField(
       controller: _controller,
+      hint: widget.hint,
       minLines: 1,
       maxLines: 3,
+      isDense: true,
+      margin: EdgeInsets.zero,
+      bgColor: Colors.white,
+      borderClr: AppColors.divider,
+      borderRadius: 10.r,
       onChanged: (v) => widget.value.value = v,
-      onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
       style: TextStyle(fontSize: 13.sp),
-      decoration: InputDecoration(
-        hintText: widget.hint,
-        isDense: true,
-        filled: true,
-        fillColor: Colors.white,
-        contentPadding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10.r),
-          borderSide: const BorderSide(color: AppColors.divider),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10.r),
-          borderSide: const BorderSide(color: AppColors.divider),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10.r),
-          borderSide: const BorderSide(color: _purple, width: 1.5),
-        ),
-      ),
+      contentPadding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
     );
   }
 }

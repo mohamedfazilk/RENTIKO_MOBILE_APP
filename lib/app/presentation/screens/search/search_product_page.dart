@@ -5,6 +5,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import '../../../../core/theme/colors.dart';
 import '../../../../core/extensions/localization_extension.dart';
 import '../../../../shared/widgets/app_text.dart';
+import '../../../../shared/widgets/app_text_field.dart';
 import '../../controller/search_product_controller.dart';
 
 class SearchProductPage extends StatelessWidget {
@@ -27,25 +28,24 @@ class SearchProductPage extends StatelessWidget {
           ),
           onPressed: () => Get.back(),
         ),
-        title: TextField(
+        title: AppTextField(
           controller: ctrl.searchController,
           focusNode: ctrl.searchFocusNode,
           autofocus: true,
-          onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-          decoration: InputDecoration(
-            hintText: 'Search by name or code...',
-            hintStyle: TextStyle(
-              fontSize: 16.sp,
-              fontFamily: context.fontRegular,
-              color: AppColors.textCaption,
-            ),
-            border: InputBorder.none,
+          showBorder: false,
+          margin: EdgeInsets.zero,
+          hint: 'Search by name or code...',
+          hintStyle: TextStyle(
+            fontSize: 16.sp,
+            fontFamily: context.fontRegular,
+            color: AppColors.textCaption,
           ),
           style: TextStyle(
             fontSize: 16.sp,
             fontFamily: context.fontSemiBold,
             color: AppColors.textH1,
           ),
+          contentPadding: EdgeInsets.zero,
           onChanged: ctrl.onSearchChanged,
         ),
         actions: [

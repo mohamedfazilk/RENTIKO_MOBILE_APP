@@ -8,6 +8,7 @@ import '../../../../../core/extensions/margin_ext.dart';
 import '../../../../../core/theme/colors.dart';
 import '../../../../../core/dialog/app_snackbar.dart';
 import '../../../../../shared/widgets/app_text.dart';
+import '../../../../../shared/widgets/app_text_field.dart';
 import '../../../controller/new_rental_controller.dart';
 import 'load_out_confirm_dialog.dart';
 
@@ -277,13 +278,15 @@ class _ScannedProductCardState extends State<ScannedProductCard> {
                                 _txtCtrl.text = currentQty.toString();
                               }
 
-                              return TextField(
+                              return AppTextField(
                                 controller: _txtCtrl,
+                                showBorder: false,
+                                isDense: true,
+                                margin: EdgeInsets.zero,
+                                contentPadding: EdgeInsets.zero,
                                 keyboardType: TextInputType.number,
                                 textAlign: TextAlign.center,
                                 enabled: !isUpdating,
-                                onTapOutside: (_) =>
-                                    FocusManager.instance.primaryFocus?.unfocus(),
                                 inputFormatters: [
                                   FilteringTextInputFormatter.digitsOnly,
                                 ],
@@ -293,12 +296,7 @@ class _ScannedProductCardState extends State<ScannedProductCard> {
                                   color: AppColors.textH1,
                                   fontWeight: FontWeight.w700,
                                 ),
-                                decoration: const InputDecoration(
-                                  border: InputBorder.none,
-                                  isDense: true,
-                                  contentPadding: EdgeInsets.zero,
-                                ),
-                                onSubmitted: (val) async {
+                                onFieldSubmitted: (val) async {
                                   final parsed = int.tryParse(val);
                                   if (parsed != null && parsed != item.quantity.value && parsed >= 1) {
                                     final maxAvailable = item.product.maxAvailableStock;

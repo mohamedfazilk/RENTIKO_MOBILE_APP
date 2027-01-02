@@ -7,6 +7,7 @@ import '../../../../../core/extensions/localization_extension.dart';
 import '../../../../../core/extensions/margin_ext.dart';
 import '../../../../../core/theme/colors.dart';
 import '../../../../../shared/widgets/app_text.dart';
+import '../../../../../shared/widgets/app_text_field.dart';
 import '../../../controller/salary_controller.dart';
 
 void showRequestPayoutSheet(BuildContext context, SalaryController ctrl) {
@@ -169,47 +170,47 @@ void showRequestPayoutSheet(BuildContext context, SalaryController ctrl) {
                   8.hBox,
 
                   // Amount Input
-                  Container(
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(14.r),
-                      border: Border.all(color: AppColors.divider),
+                  AppTextField(
+                    controller: ctrl.amountCtrl,
+                    hint: '0.00',
+                    margin: EdgeInsets.zero,
+                    bgColor: AppColors.surface,
+                    borderClr: AppColors.divider,
+                    borderRadius: 14.r,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(
+                        RegExp(r'^\d+\.?\d{0,2}'),
+                      ),
+                    ],
+                    style: TextStyle(
+                      fontSize: 20.sp,
+                      fontWeight: FontWeight.bold,
+                      fontFamily: context.fontBold,
+                      color: AppColors.textH1,
                     ),
-                    child: TextField(
-                      controller: ctrl.amountCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      inputFormatters: [
-                        FilteringTextInputFormatter.allow(RegExp(r'^\d+\.?\d{0,2}')),
-                      ],
-                      style: TextStyle(
-                        fontSize: 20.sp,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: context.fontBold,
-                        color: AppColors.textH1,
-                      ),
-                      decoration: InputDecoration(
-                        prefixIcon: Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 14.w),
-                          child: Text(
-                            '₹',
-                            style: TextStyle(
-                              fontSize: 22.sp,
-                              fontWeight: FontWeight.bold,
-                              fontFamily: context.fontBold,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                        ),
-                        prefixIconConstraints: BoxConstraints(minWidth: 40.w),
-                        hintText: '0.00',
-                        hintStyle: TextStyle(
-                          fontSize: 20.sp,
-                          color: AppColors.textCaption,
+                    hintStyle: TextStyle(
+                      fontSize: 20.sp,
+                      color: AppColors.textCaption,
+                      fontFamily: context.fontBold,
+                    ),
+                    prefixIcon: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 14.w),
+                      child: Text(
+                        '₹',
+                        style: TextStyle(
+                          fontSize: 22.sp,
+                          fontWeight: FontWeight.bold,
                           fontFamily: context.fontBold,
+                          color: AppColors.primary,
                         ),
-                        border: InputBorder.none,
-                        contentPadding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
                       ),
+                    ),
+                    prefixIconConstraints: BoxConstraints(minWidth: 40.w),
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 16.w,
+                      vertical: 14.h,
                     ),
                   ),
                   10.hBox,
@@ -243,30 +244,27 @@ void showRequestPayoutSheet(BuildContext context, SalaryController ctrl) {
                   8.hBox,
 
                   // Note Input
-                  Container(
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(14.r),
-                      border: Border.all(color: AppColors.divider),
+                  AppTextField(
+                    controller: ctrl.noteCtrl,
+                    hint: 'e.g. Advance for personal travel, emergency medical...',
+                    margin: EdgeInsets.zero,
+                    maxLines: 2,
+                    bgColor: AppColors.surface,
+                    borderClr: AppColors.divider,
+                    borderRadius: 14.r,
+                    style: TextStyle(
+                      fontSize: 14.sp,
+                      fontFamily: context.fontRegular,
+                      color: AppColors.textH1,
                     ),
-                    child: TextField(
-                      controller: ctrl.noteCtrl,
-                      maxLines: 2,
-                      style: TextStyle(
-                        fontSize: 14.sp,
-                        fontFamily: context.fontRegular,
-                        color: AppColors.textH1,
-                      ),
-                      decoration: InputDecoration(
-                        hintText: 'e.g. Advance for personal travel, emergency medical...',
-                        hintStyle: TextStyle(
-                          fontSize: 13.sp,
-                          color: AppColors.textCaption,
-                          fontFamily: context.fontRegular,
-                        ),
-                        border: InputBorder.none,
-                        contentPadding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
-                      ),
+                    hintStyle: TextStyle(
+                      fontSize: 13.sp,
+                      color: AppColors.textCaption,
+                      fontFamily: context.fontRegular,
+                    ),
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 16.w,
+                      vertical: 12.h,
                     ),
                   ),
                   24.hBox,

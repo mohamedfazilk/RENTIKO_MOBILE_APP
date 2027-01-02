@@ -7,6 +7,7 @@ import 'package:rentiko/core/extensions/localization_extension.dart';
 import 'package:rentiko/core/extensions/margin_ext.dart';
 import 'package:rentiko/core/theme/colors.dart';
 import 'package:rentiko/shared/widgets/app_text.dart';
+import 'package:rentiko/shared/widgets/app_text_field.dart';
 import 'package:rentiko/app/routes/app_routes.dart';
 import 'package:rentiko/core/dialog/app_snackbar.dart';
 
@@ -946,38 +947,22 @@ void _showSelectSiteForWorkLogSheet(BuildContext context) {
                 family: context.fontRegular,
               ),
               12.hBox,
-              Container(
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(12.r),
-                  border: Border.all(color: AppColors.divider),
+              AppTextField(
+                controller: searchCtrl,
+                hint: 'Search site, customer, location...',
+                onChanged: (val) => searchQuery.value = val,
+                bgColor: AppColors.surface,
+                borderClr: AppColors.divider,
+                borderRadius: 12.r,
+                textFieldHeight: 12,
+                prefixIcon: Icon(
+                  Icons.search_rounded,
+                  color: AppColors.textCaption,
+                  size: 20.w,
                 ),
-                child: TextField(
-                  controller: searchCtrl,
-                  onChanged: (val) => searchQuery.value = val,
-                  style: TextStyle(
-                    fontSize: 14.sp,
-                    color: AppColors.textH1,
-                    fontFamily: context.fontRegular,
-                  ),
-                  decoration: InputDecoration(
-                    hintText: 'Search site, customer, location...',
-                    hintStyle: TextStyle(
-                      fontSize: 13.sp,
-                      color: AppColors.textCaption,
-                      fontFamily: context.fontRegular,
-                    ),
-                    prefixIcon: Icon(
-                      Icons.search_rounded,
-                      color: AppColors.textCaption,
-                      size: 20.w,
-                    ),
-                    border: InputBorder.none,
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: 14.w,
-                      vertical: 12.h,
-                    ),
-                  ),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 14.w,
+                  vertical: 12.h,
                 ),
               ),
               14.hBox,
@@ -1194,57 +1179,38 @@ void _showSelectSiteBottomSheet(BuildContext context) {
               12.hBox,
 
               // Search Input Bar
-              Container(
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(12.r),
-                  border: Border.all(color: AppColors.divider),
+              AppTextField(
+                controller: rentalsCtrl.searchInputCtrl,
+                hint: 'Search site, customer, company...',
+                onChanged: (val) => rentalsCtrl.searchQuery.value = val,
+                bgColor: AppColors.surface,
+                borderClr: AppColors.divider,
+                borderRadius: 12.r,
+                textFieldHeight: 12,
+                margin: EdgeInsets.zero,
+                prefixIcon: Icon(
+                  Icons.search_rounded,
+                  color: AppColors.textCaption,
+                  size: 20.w,
                 ),
-                child: TextField(
-                  controller: rentalsCtrl.searchInputCtrl,
-                  onTapOutside: (_) =>
-                      FocusManager.instance.primaryFocus?.unfocus(),
-                  onChanged: (val) {
-                    rentalsCtrl.searchQuery.value = val;
-                  },
-                  style: TextStyle(
-                    fontSize: 14.sp,
-                    color: AppColors.textH1,
-                    fontFamily: context.fontRegular,
-                  ),
-                  decoration: InputDecoration(
-                    hintText: 'Search site, customer, company...',
-                    hintStyle: TextStyle(
-                      fontSize: 13.sp,
-                      color: AppColors.textCaption,
-                      fontFamily: context.fontRegular,
-                    ),
-                    prefixIcon: Icon(
-                      Icons.search_rounded,
-                      color: AppColors.textCaption,
-                      size: 20.w,
-                    ),
-                    suffixIcon: Obx(
-                      () => rentalsCtrl.searchQuery.value.isNotEmpty
-                          ? IconButton(
-                              icon: Icon(
-                                Icons.clear_rounded,
-                                size: 18.w,
-                                color: AppColors.textCaption,
-                              ),
-                              onPressed: () {
-                                rentalsCtrl.searchInputCtrl.clear();
-                                rentalsCtrl.searchQuery.value = '';
-                              },
-                            )
-                          : const SizedBox.shrink(),
-                    ),
-                    border: InputBorder.none,
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: 14.w,
-                      vertical: 12.h,
-                    ),
-                  ),
+                suffixIcon: Obx(
+                  () => rentalsCtrl.searchQuery.value.isNotEmpty
+                      ? IconButton(
+                          icon: Icon(
+                            Icons.clear_rounded,
+                            size: 18.w,
+                            color: AppColors.textCaption,
+                          ),
+                          onPressed: () {
+                            rentalsCtrl.searchInputCtrl.clear();
+                            rentalsCtrl.searchQuery.value = '';
+                          },
+                        )
+                      : const SizedBox.shrink(),
+                ),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 14.w,
+                  vertical: 12.h,
                 ),
               ),
               14.hBox,

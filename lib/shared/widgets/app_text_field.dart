@@ -13,6 +13,7 @@ class AppTextField extends StatelessWidget {
     this.maxLines,
     this.controller,
     this.isOutlineBorder = true,
+    this.showBorder = true,
     this.labelText,
     this.prefixIcon,
     this.hintColor,
@@ -33,23 +34,39 @@ class AppTextField extends StatelessWidget {
     this.textAlign,
     this.textInputAction,
     this.onEditingComplete,
+    this.onFieldSubmitted,
     this.inputFormatters,
     this.autofillHints,
     this.contentPadding,
+    this.margin,
     this.focusNode,
     this.obscureText = false,
     this.validator,
+    this.isDense,
+    this.prefixIconConstraints,
+    this.suffixIconConstraints,
+    this.enabled = true,
+    this.minLines,
+    this.maxLength,
+    this.textCapitalization,
+    this.cursorColor,
+    this.autovalidateMode,
+    this.initialValue,
   });
 
-  final String? hint, labelText, suffixText;
+  final String? hint, labelText, suffixText, initialValue;
   final TextEditingController? controller;
   final bool isOutlineBorder;
-  final int? maxLines;
-  final bool? obscureText;
-  final Color? bgColor, borderClr, hintColor;
+  final bool showBorder;
+  final int? maxLines, minLines, maxLength;
+  final bool? obscureText, isDense, enabled;
+  final Color? bgColor, borderClr, hintColor, cursorColor;
   final Widget? prefixIcon, suffixIcon;
   final TextStyle? style, suffixStyle, hintStyle;
   final double? borderRadius, textFieldHeight;
+  final BoxConstraints? prefixIconConstraints, suffixIconConstraints;
+  final TextCapitalization? textCapitalization;
+  final AutovalidateMode? autovalidateMode;
 
   final void Function(String)? onChanged;
   final void Function()? onTap;
@@ -60,12 +77,13 @@ class AppTextField extends StatelessWidget {
   final TextAlign? textAlign;
   final TextInputAction? textInputAction;
   final Function()? onEditingComplete;
+  final void Function(String)? onFieldSubmitted;
   final List<TextInputFormatter>? inputFormatters;
   final FocusNode? focusNode;
   final bool? autofocus;
   final String? Function(String?)? validator;
   final Iterable<String>? autofillHints;
-  final EdgeInsetsGeometry? contentPadding;
+  final EdgeInsetsGeometry? contentPadding, margin;
 
   @override
   Widget build(BuildContext context) {
@@ -79,9 +97,10 @@ class AppTextField extends StatelessWidget {
 
   Container buildBtn(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: inputFiledVMargin),
+      margin: margin ?? const EdgeInsets.symmetric(vertical: inputFiledVMargin),
       child: TextFormField(
         // autocorrect: false,
+        initialValue: initialValue,
         obscureText: obscureText ?? false,
         onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
         validator: validator,
@@ -92,9 +111,13 @@ class AppTextField extends StatelessWidget {
         inputFormatters: inputFormatters,
         autofocus: autofocus ?? false,
         onEditingComplete: onEditingComplete,
+        onFieldSubmitted: onFieldSubmitted,
         controller: controller,
         textInputAction: textInputAction ?? TextInputAction.next,
-        // cursorColor: Colors.black,
+        textCapitalization: textCapitalization ?? TextCapitalization.none,
+        cursorColor: cursorColor,
+        maxLength: maxLength,
+        minLines: minLines,
         maxLines: (obscureText ?? false) ? 1 : maxLines,
         textDirection: Localizations.localeOf(context).languageCode == 'ar'
             ? TextDirection.rtl
@@ -107,13 +130,15 @@ class AppTextField extends StatelessWidget {
               fontSize: 14.sp,
               letterSpacing: 0.sp,
             ),
-        autovalidateMode: AutovalidateMode.onUserInteraction,
+        autovalidateMode:
+            autovalidateMode ?? AutovalidateMode.onUserInteraction,
         onChanged: onChanged,
-        enabled: true,
+        enabled: enabled ?? true,
         keyboardType: keyboardType,
         readOnly: onTap != null ? true : readOnly,
         textAlign: textAlign ?? TextAlign.start,
         decoration: InputDecoration(
+          isDense: isDense,
           hintTextDirection:
               Localizations.localeOf(context).languageCode == 'ar'
               ? TextDirection.rtl
@@ -134,7 +159,9 @@ class AppTextField extends StatelessWidget {
           suffixText: suffixText,
           suffixStyle: suffixStyle,
           prefixIcon: prefixIcon,
+          prefixIconConstraints: prefixIconConstraints,
           suffixIcon: suffixIcon,
+          suffixIconConstraints: suffixIconConstraints,
           labelText: labelText,
           floatingLabelBehavior: FloatingLabelBehavior.always,
           // labelStyle: TextStyle(
@@ -171,6 +198,7 @@ class AppTextField extends StatelessWidget {
   }
 
   InputBorder _setBorder({Color? borderClr, double? borderRadius}) {
+    if (!showBorder) return InputBorder.none;
     return isOutlineBorder
         ? OutlineInputBorder(
             borderSide: BorderSide(color: borderClr ?? textDisabledClr),

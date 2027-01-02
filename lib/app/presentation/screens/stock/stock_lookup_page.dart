@@ -13,6 +13,7 @@ import 'package:rentiko/core/extensions/localization_extension.dart';
 import 'package:rentiko/core/extensions/margin_ext.dart';
 import 'package:rentiko/core/theme/colors.dart';
 import 'package:rentiko/shared/widgets/app_text.dart';
+import 'package:rentiko/shared/widgets/app_text_field.dart';
 
 class StockLookupPage extends StatefulWidget {
   const StockLookupPage({super.key});
@@ -196,45 +197,33 @@ class _StockLookupPageState extends State<StockLookupPage> {
       padding: EdgeInsets.all(16.r),
       children: [
         // Manual Code Entry
-        Container(
-          padding: EdgeInsets.all(12.r),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(14.r),
-            border: Border.all(color: AppColors.divider.withValues(alpha: 0.7)),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _manualCtrl,
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: _resolveCode,
-                  style: TextStyle(
-                    fontSize: 14.sp,
-                    fontFamily: context.fontRegular,
-                    color: AppColors.textH1,
-                  ),
-                  decoration: InputDecoration(
-                    hintText: 'Enter product or unit code...',
-                    hintStyle: TextStyle(
-                      fontSize: 13.sp,
-                      color: AppColors.textCaption,
-                      fontFamily: context.fontRegular,
-                    ),
-                    prefixIcon: Icon(
-                      Icons.search_rounded,
-                      color: AppColors.textCaption,
-                      size: 20.w,
-                    ),
-                    border: InputBorder.none,
-                    isDense: true,
-                    contentPadding: EdgeInsets.symmetric(vertical: 10.h),
-                  ),
+        Row(
+          children: [
+            Expanded(
+              child: AppTextField(
+                controller: _manualCtrl,
+                hint: 'Enter product or unit code...',
+                textInputAction: TextInputAction.search,
+                onFieldSubmitted: _resolveCode,
+                bgColor: Colors.white,
+                borderClr: AppColors.divider.withValues(alpha: 0.7),
+                borderRadius: 12.r,
+                textFieldHeight: 12,
+                prefixIcon: Icon(
+                  Icons.search_rounded,
+                  color: AppColors.textCaption,
+                  size: 20.w,
+                ),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 12.w,
+                  vertical: 12.h,
                 ),
               ),
-              8.wBox,
-              ElevatedButton(
+            ),
+            8.wBox,
+            SizedBox(
+              height: 46.h,
+              child: ElevatedButton(
                 onPressed: _isResolving
                     ? null
                     : () {
@@ -248,12 +237,9 @@ class _StockLookupPageState extends State<StockLookupPage> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   elevation: 0,
-                  padding: EdgeInsets.symmetric(
-                    horizontal: 14.w,
-                    vertical: 10.h,
-                  ),
+                  padding: EdgeInsets.symmetric(horizontal: 16.w),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10.r),
+                    borderRadius: BorderRadius.circular(12.r),
                   ),
                 ),
                 child: AppText(
@@ -264,8 +250,8 @@ class _StockLookupPageState extends State<StockLookupPage> {
                   color: Colors.white,
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
         16.hBox,
 

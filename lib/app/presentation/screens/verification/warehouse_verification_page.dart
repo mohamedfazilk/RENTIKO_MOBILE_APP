@@ -10,6 +10,7 @@ import 'package:rentiko/core/extensions/localization_extension.dart';
 import 'package:rentiko/core/extensions/margin_ext.dart';
 import 'package:rentiko/core/theme/colors.dart';
 import 'package:rentiko/shared/widgets/app_text.dart';
+import 'package:rentiko/shared/widgets/app_text_field.dart';
 import 'package:rentiko/shared/widgets/rental_workflow_stepper.dart';
 import '../../../../core/dialog/app_snackbar.dart';
 import '../../controller/verification_controller.dart';
@@ -2317,33 +2318,20 @@ class _DamageDescriptionFieldState extends State<_DamageDescriptionField> {
           selection: TextSelection.collapsed(offset: currentVal.length),
         );
       }
-      return TextField(
+      return AppTextField(
         controller: _controller,
+        hint: widget.hintText,
+        maxLines: 2,
+        margin: EdgeInsets.zero,
+        bgColor: const Color(0xFFF8FAFC),
+        borderClr: const Color(0xFFE2E8F0),
+        borderRadius: 8.r,
+        style: TextStyle(fontSize: 12.sp),
+        hintStyle: TextStyle(fontSize: 12.sp, color: AppColors.textCaption),
+        contentPadding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 8.h),
         onChanged: (val) {
           widget.description.value = val;
         },
-        maxLines: 2,
-        style: TextStyle(fontSize: 12.sp),
-        onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-        decoration: InputDecoration(
-          hintText: widget.hintText,
-          hintStyle: TextStyle(fontSize: 12.sp, color: AppColors.textCaption),
-          filled: true,
-          fillColor: const Color(0xFFF8FAFC),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(8.r),
-            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(8.r),
-            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(8.r),
-            borderSide: const BorderSide(color: Color(0xFF6B21A8)),
-          ),
-          contentPadding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 8.h),
-        ),
       );
     });
   }

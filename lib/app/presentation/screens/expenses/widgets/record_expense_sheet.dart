@@ -9,6 +9,7 @@ import 'package:rentiko/core/extensions/localization_extension.dart';
 import 'package:rentiko/core/extensions/margin_ext.dart';
 import 'package:rentiko/core/theme/colors.dart';
 import 'package:rentiko/shared/widgets/app_text.dart';
+import 'package:rentiko/shared/widgets/app_text_field.dart';
 import 'package:rentiko/app/presentation/controller/expenses_controller.dart';
 import 'package:rentiko/app/data/models/site_model.dart';
 
@@ -247,47 +248,40 @@ class _RecordExpenseSheetState extends State<RecordExpenseSheet> {
                     // Field 1: Amount
                     _buildFieldLabel('How much did you spend? (rupees) *'),
                     6.hBox,
-                    TextFormField(
+                    AppTextField(
                       controller: _amountCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      hint: '0.00',
+                      margin: EdgeInsets.zero,
+                      bgColor: AppColors.surface,
+                      borderClr: AppColors.divider,
+                      borderRadius: 12.r,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
                       style: TextStyle(
                         fontSize: 16.sp,
                         fontFamily: context.fontBold,
                         color: AppColors.textH1,
                       ),
-                      decoration: InputDecoration(
-                        prefixIcon: Padding(
-                          padding: EdgeInsets.only(left: 14.w, right: 8.w),
-                          child: AppText(
-                            '₹',
-                            size: 18,
-                            weight: FontWeight.w700,
-                            family: context.fontBold,
-                            color: AppColors.primary,
-                          ),
+                      hintStyle: TextStyle(
+                        color: AppColors.textCaption,
+                        fontSize: 15.sp,
+                        fontFamily: context.fontRegular,
+                      ),
+                      prefixIcon: Padding(
+                        padding: EdgeInsets.only(left: 14.w, right: 8.w),
+                        child: AppText(
+                          '₹',
+                          size: 18,
+                          weight: FontWeight.w700,
+                          family: context.fontBold,
+                          color: AppColors.primary,
                         ),
-                        prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
-                        hintText: '0.00',
-                        hintStyle: TextStyle(
-                          color: AppColors.textCaption,
-                          fontSize: 15.sp,
-                          fontFamily: context.fontRegular,
-                        ),
-                        filled: true,
-                        fillColor: AppColors.surface,
-                        contentPadding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 14.h),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12.r),
-                          borderSide: const BorderSide(color: AppColors.divider),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12.r),
-                          borderSide: const BorderSide(color: AppColors.divider),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12.r),
-                          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
-                        ),
+                      ),
+                      prefixIconConstraints:
+                          const BoxConstraints(minWidth: 0, minHeight: 0),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 14.w,
+                        vertical: 14.h,
                       ),
                       validator: (val) {
                         if (val == null || val.trim().isEmpty) {
@@ -305,35 +299,26 @@ class _RecordExpenseSheetState extends State<RecordExpenseSheet> {
                     // Field 2: Label / Spent On
                     _buildFieldLabel('What did you spend on? *'),
                     6.hBox,
-                    TextFormField(
+                    AppTextField(
                       controller: _labelCtrl,
+                      hint: 'e.g. Fuel, Transport, Hotel, Maintenance...',
+                      margin: EdgeInsets.zero,
+                      bgColor: AppColors.surface,
+                      borderClr: AppColors.divider,
+                      borderRadius: 12.r,
                       style: TextStyle(
                         fontSize: 15.sp,
                         fontFamily: context.fontRegular,
                         color: AppColors.textH1,
                       ),
-                      decoration: InputDecoration(
-                        hintText: 'e.g. Fuel, Transport, Hotel, Maintenance...',
-                        hintStyle: TextStyle(
-                          color: AppColors.textCaption,
-                          fontSize: 14.sp,
-                          fontFamily: context.fontRegular,
-                        ),
-                        filled: true,
-                        fillColor: AppColors.surface,
-                        contentPadding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 14.h),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12.r),
-                          borderSide: const BorderSide(color: AppColors.divider),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12.r),
-                          borderSide: const BorderSide(color: AppColors.divider),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12.r),
-                          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
-                        ),
+                      hintStyle: TextStyle(
+                        color: AppColors.textCaption,
+                        fontSize: 14.sp,
+                        fontFamily: context.fontRegular,
+                      ),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 14.w,
+                        vertical: 14.h,
                       ),
                       validator: (val) {
                         if (val == null || val.trim().isEmpty) {
@@ -639,37 +624,25 @@ class _RecordExpenseSheetState extends State<RecordExpenseSheet> {
                       // Anything else to add? (Notes)
                       _buildFieldLabel('Anything else to add?'),
                       6.hBox,
-                      TextFormField(
+                      AppTextField(
                         controller: _notesCtrl,
+                        hint: 'Additional notes or references...',
+                        margin: EdgeInsets.zero,
                         maxLines: 3,
+                        bgColor: AppColors.surface,
+                        borderClr: AppColors.divider,
+                        borderRadius: 12.r,
                         style: TextStyle(
                           fontSize: 14.sp,
                           fontFamily: context.fontRegular,
                           color: AppColors.textH1,
                         ),
-                        decoration: InputDecoration(
-                          hintText: 'Additional notes or references...',
-                          hintStyle: TextStyle(
-                            color: AppColors.textCaption,
-                            fontSize: 13.sp,
-                            fontFamily: context.fontRegular,
-                          ),
-                          filled: true,
-                          fillColor: AppColors.surface,
-                          contentPadding: EdgeInsets.all(12.r),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12.r),
-                            borderSide: const BorderSide(color: AppColors.divider),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12.r),
-                            borderSide: const BorderSide(color: AppColors.divider),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12.r),
-                            borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
-                          ),
+                        hintStyle: TextStyle(
+                          color: AppColors.textCaption,
+                          fontSize: 13.sp,
+                          fontFamily: context.fontRegular,
                         ),
+                        contentPadding: EdgeInsets.all(12.r),
                       ),
                     ],
                     24.hBox,
@@ -885,31 +858,43 @@ class _RecordExpenseSheetState extends State<RecordExpenseSheet> {
                   ],
                 ),
                 10.hBox,
-                TextField(
+                AppTextField(
                   controller: searchCtrl,
+                  hint: 'Search site by name or location...',
+                  margin: EdgeInsets.zero,
+                  bgColor: AppColors.surface,
+                  borderClr: AppColors.divider,
+                  borderRadius: 10.r,
+                  prefixIcon: const Icon(
+                    Icons.search_rounded,
+                    color: AppColors.textMuted,
+                  ),
+                  hintStyle: TextStyle(
+                    fontSize: 13.sp,
+                    color: AppColors.textCaption,
+                  ),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 12.w,
+                    vertical: 10.h,
+                  ),
                   onChanged: (q) {
                     if (q.trim().isEmpty) {
                       filtered.value = ctrl.sites;
                     } else {
                       filtered.value = ctrl.sites
-                          .where((s) =>
-                              s.name.toLowerCase().contains(q.toLowerCase()) ||
-                              (s.eventLocation?.toLowerCase().contains(q.toLowerCase()) ?? false))
+                          .where(
+                            (s) =>
+                                s.name.toLowerCase().contains(
+                                      q.toLowerCase(),
+                                    ) ||
+                                (s.eventLocation?.toLowerCase().contains(
+                                          q.toLowerCase(),
+                                        ) ??
+                                    false),
+                          )
                           .toList();
                     }
                   },
-                  decoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.search_rounded, color: AppColors.textMuted),
-                    hintText: 'Search site by name or location...',
-                    hintStyle: TextStyle(fontSize: 13.sp, color: AppColors.textCaption),
-                    filled: true,
-                    fillColor: AppColors.surface,
-                    contentPadding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10.r),
-                      borderSide: const BorderSide(color: AppColors.divider),
-                    ),
-                  ),
                 ),
                 12.hBox,
                 Expanded(

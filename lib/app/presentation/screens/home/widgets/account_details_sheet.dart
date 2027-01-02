@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:rentiko/core/extensions/localization_extension.dart';
 import 'package:rentiko/core/extensions/margin_ext.dart';
 import 'package:rentiko/core/theme/colors.dart';
+import 'package:rentiko/shared/widgets/app_text_field.dart';
 import 'package:rentiko/shared/widgets/app_text.dart';
 import '../../../controller/profile_controller.dart';
 
@@ -100,37 +101,61 @@ void showAccountDetailsSheet(BuildContext context) {
                         // Full Name
                         _FormFieldLabel(label: 'Full name *'),
                         6.hBox,
-                        TextFormField(
+                        AppTextField(
                           controller: ctrl.nameCtrl,
-                          onTapOutside: (_) =>
-                              FocusManager.instance.primaryFocus?.unfocus(),
+                          hint: 'Enter your full name',
+                          margin: EdgeInsets.zero,
+                          bgColor: Colors.white,
+                          borderClr: AppColors.divider,
+                          borderRadius: 10.r,
+                          prefixIcon: Icon(
+                            Icons.person_outline_rounded,
+                            size: 18.w,
+                            color: AppColors.textMuted,
+                          ),
+                          style: TextStyle(
+                            fontSize: 13.5.sp,
+                            color: AppColors.textH1,
+                            fontFamily: context.fontMedium,
+                          ),
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 12.w,
+                            vertical: 11.h,
+                          ),
                           validator: (v) {
                             if (v == null || v.trim().isEmpty) {
                               return 'Full name is required';
                             }
                             return null;
                           },
-                          style: TextStyle(
-                            fontSize: 13.5.sp,
-                            color: AppColors.textH1,
-                            fontFamily: context.fontMedium,
-                          ),
-                          decoration: _buildInputDecoration(
-                            context,
-                            hint: 'Enter your full name',
-                            icon: Icons.person_outline_rounded,
-                          ),
                         ),
                         14.hBox,
 
                         // Mobile Number
                         _FormFieldLabel(label: 'Mobile number *'),
                         6.hBox,
-                        TextFormField(
+                        AppTextField(
                           controller: ctrl.mobileCtrl,
+                          hint: 'Enter 10-digit mobile number',
+                          margin: EdgeInsets.zero,
+                          bgColor: Colors.white,
+                          borderClr: AppColors.divider,
+                          borderRadius: 10.r,
                           keyboardType: TextInputType.phone,
-                          onTapOutside: (_) =>
-                              FocusManager.instance.primaryFocus?.unfocus(),
+                          prefixIcon: Icon(
+                            Icons.phone_outlined,
+                            size: 18.w,
+                            color: AppColors.textMuted,
+                          ),
+                          style: TextStyle(
+                            fontSize: 13.5.sp,
+                            color: AppColors.textH1,
+                            fontFamily: context.fontMedium,
+                          ),
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 12.w,
+                            vertical: 11.h,
+                          ),
                           validator: (v) {
                             final clean = (v ?? '').replaceAll(
                               RegExp(r'\D'),
@@ -141,16 +166,6 @@ void showAccountDetailsSheet(BuildContext context) {
                             }
                             return null;
                           },
-                          style: TextStyle(
-                            fontSize: 13.5.sp,
-                            color: AppColors.textH1,
-                            fontFamily: context.fontMedium,
-                          ),
-                          decoration: _buildInputDecoration(
-                            context,
-                            hint: 'Enter 10-digit mobile number',
-                            icon: Icons.phone_outlined,
-                          ),
                         ),
                         4.hBox,
                         Text(
@@ -166,20 +181,27 @@ void showAccountDetailsSheet(BuildContext context) {
                         // Email Address (Optional)
                         _FormFieldLabel(label: 'Email address (optional)'),
                         6.hBox,
-                        TextFormField(
+                        AppTextField(
                           controller: ctrl.emailCtrl,
+                          hint: 'e.g. anjali@example.com',
+                          margin: EdgeInsets.zero,
+                          bgColor: Colors.white,
+                          borderClr: AppColors.divider,
+                          borderRadius: 10.r,
                           keyboardType: TextInputType.emailAddress,
-                          onTapOutside: (_) =>
-                              FocusManager.instance.primaryFocus?.unfocus(),
+                          prefixIcon: Icon(
+                            Icons.mail_outline_rounded,
+                            size: 18.w,
+                            color: AppColors.textMuted,
+                          ),
                           style: TextStyle(
                             fontSize: 13.5.sp,
                             color: AppColors.textH1,
                             fontFamily: context.fontMedium,
                           ),
-                          decoration: _buildInputDecoration(
-                            context,
-                            hint: 'e.g. anjali@example.com',
-                            icon: Icons.mail_outline_rounded,
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 12.w,
+                            vertical: 11.h,
                           ),
                         ),
                         14.hBox,
@@ -187,19 +209,26 @@ void showAccountDetailsSheet(BuildContext context) {
                         // Job Title (Optional)
                         _FormFieldLabel(label: 'Job title (optional)'),
                         6.hBox,
-                        TextFormField(
+                        AppTextField(
                           controller: ctrl.orgRoleCtrl,
-                          onTapOutside: (_) =>
-                              FocusManager.instance.primaryFocus?.unfocus(),
+                          hint: 'e.g. Sound Engineer, Supervisor',
+                          margin: EdgeInsets.zero,
+                          bgColor: Colors.white,
+                          borderClr: AppColors.divider,
+                          borderRadius: 10.r,
+                          prefixIcon: Icon(
+                            Icons.badge_outlined,
+                            size: 18.w,
+                            color: AppColors.textMuted,
+                          ),
                           style: TextStyle(
                             fontSize: 13.5.sp,
                             color: AppColors.textH1,
                             fontFamily: context.fontMedium,
                           ),
-                          decoration: _buildInputDecoration(
-                            context,
-                            hint: 'e.g. Sound Engineer, Supervisor',
-                            icon: Icons.badge_outlined,
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 12.w,
+                            vertical: 11.h,
                           ),
                         ),
                         14.hBox,
@@ -207,19 +236,26 @@ void showAccountDetailsSheet(BuildContext context) {
                         // Place (Optional)
                         _FormFieldLabel(label: 'Place (optional)'),
                         6.hBox,
-                        TextFormField(
+                        AppTextField(
                           controller: ctrl.placeCtrl,
-                          onTapOutside: (_) =>
-                              FocusManager.instance.primaryFocus?.unfocus(),
+                          hint: 'e.g. Calicut, POOZYIKUTH',
+                          margin: EdgeInsets.zero,
+                          bgColor: Colors.white,
+                          borderClr: AppColors.divider,
+                          borderRadius: 10.r,
+                          prefixIcon: Icon(
+                            Icons.location_on_outlined,
+                            size: 18.w,
+                            color: AppColors.textMuted,
+                          ),
                           style: TextStyle(
                             fontSize: 13.5.sp,
                             color: AppColors.textH1,
                             fontFamily: context.fontMedium,
                           ),
-                          decoration: _buildInputDecoration(
-                            context,
-                            hint: 'e.g. Calicut, POOZYIKUTH',
-                            icon: Icons.location_on_outlined,
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 12.w,
+                            vertical: 11.h,
                           ),
                         ),
                         18.hBox,
@@ -386,66 +422,38 @@ void showAccountDetailsSheet(BuildContext context) {
                                       ),
                                       6.hBox,
                                       Obx(
-                                        () => TextFormField(
+                                        () => AppTextField(
                                           controller: ctrl.manualPasswordCtrl,
-                                          onTapOutside: (_) => FocusManager
-                                              .instance
-                                              .primaryFocus
-                                              ?.unfocus(),
+                                          hint: 'At least 8 characters...',
+                                          margin: EdgeInsets.zero,
+                                          bgColor: Colors.white,
+                                          borderClr: AppColors.divider,
+                                          borderRadius: 8.r,
                                           obscureText:
                                               ctrl.obscureManualPassword.value,
                                           style: TextStyle(
                                             fontSize: 13.5.sp,
                                             color: AppColors.textH1,
                                           ),
-                                          decoration: InputDecoration(
-                                            hintText:
-                                                'At least 8 characters...',
-                                            hintStyle: TextStyle(
-                                              fontSize: 12.5.sp,
-                                              color: AppColors.textCaption,
+                                          hintStyle: TextStyle(
+                                            fontSize: 12.5.sp,
+                                            color: AppColors.textCaption,
+                                          ),
+                                          contentPadding: EdgeInsets.symmetric(
+                                            horizontal: 12.w,
+                                            vertical: 10.h,
+                                          ),
+                                          suffixIcon: IconButton(
+                                            icon: Icon(
+                                              ctrl.obscureManualPassword.value
+                                                  ? Icons.visibility_off
+                                                  : Icons.visibility,
+                                              size: 18.w,
+                                              color: AppColors.textMuted,
                                             ),
-                                            filled: true,
-                                            fillColor: Colors.white,
-                                            contentPadding:
-                                                EdgeInsets.symmetric(
-                                                  horizontal: 12.w,
-                                                  vertical: 10.h,
-                                                ),
-                                            border: OutlineInputBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(8.r),
-                                              borderSide: const BorderSide(
-                                                color: AppColors.divider,
-                                              ),
-                                            ),
-                                            enabledBorder: OutlineInputBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(8.r),
-                                              borderSide: const BorderSide(
-                                                color: AppColors.divider,
-                                              ),
-                                            ),
-                                            focusedBorder: OutlineInputBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(8.r),
-                                              borderSide: const BorderSide(
-                                                color: AppColors.primary,
-                                                width: 1.5,
-                                              ),
-                                            ),
-                                            suffixIcon: IconButton(
-                                              icon: Icon(
-                                                ctrl.obscureManualPassword.value
-                                                    ? Icons.visibility_off
-                                                    : Icons.visibility,
-                                                size: 18.w,
-                                                color: AppColors.textMuted,
-                                              ),
-                                              onPressed: () => ctrl
-                                                  .obscureManualPassword
-                                                  .toggle(),
-                                            ),
+                                            onPressed: () => ctrl
+                                                .obscureManualPassword
+                                                .toggle(),
                                           ),
                                         ),
                                       ),
@@ -623,35 +631,4 @@ class _SegmentTab extends StatelessWidget {
       ),
     );
   }
-}
-
-InputDecoration _buildInputDecoration(
-  BuildContext context, {
-  required String hint,
-  required IconData icon,
-}) {
-  return InputDecoration(
-    hintText: hint,
-    hintStyle: TextStyle(
-      fontSize: 12.5.sp,
-      color: AppColors.textCaption,
-      fontFamily: context.fontRegular,
-    ),
-    prefixIcon: Icon(icon, size: 18.w, color: AppColors.textMuted),
-    filled: true,
-    fillColor: const Color(0xFFF8FAFC),
-    contentPadding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 12.h),
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(10.r),
-      borderSide: const BorderSide(color: AppColors.divider),
-    ),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(10.r),
-      borderSide: const BorderSide(color: AppColors.divider),
-    ),
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(10.r),
-      borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
-    ),
-  );
 }

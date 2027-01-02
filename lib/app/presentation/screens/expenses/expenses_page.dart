@@ -8,6 +8,7 @@ import 'package:rentiko/core/extensions/localization_extension.dart';
 import 'package:rentiko/core/extensions/margin_ext.dart';
 import 'package:rentiko/core/theme/colors.dart';
 import 'package:rentiko/shared/widgets/app_text.dart';
+import 'package:rentiko/shared/widgets/app_text_field.dart';
 import 'package:rentiko/app/presentation/controller/expenses_controller.dart';
 import 'widgets/expense_card.dart';
 import 'widgets/record_expense_sheet.dart';
@@ -403,46 +404,45 @@ class _ExpensesPageState extends State<ExpensesPage> {
         children: [
           // Search Field
           Expanded(
-            child: TextField(
+            child: AppTextField(
               controller: ctrl.searchController,
+              hint: 'Search expenses...',
+              margin: EdgeInsets.zero,
+              bgColor: Colors.white,
+              borderClr: AppColors.divider.withValues(alpha: 0.6),
+              borderRadius: 12.r,
               onChanged: (val) => ctrl.searchQuery.value = val,
               style: TextStyle(fontSize: 13.sp, fontFamily: context.fontRegular),
-              decoration: InputDecoration(
-                hintText: 'Search expenses...',
-                hintStyle: TextStyle(
-                  fontSize: 13.sp,
-                  color: AppColors.textCaption,
-                  fontFamily: context.fontRegular,
-                ),
-                prefixIcon: Icon(Icons.search_rounded, color: AppColors.textCaption, size: 20.w),
-                suffixIcon: Obx(() {
-                  if (ctrl.searchQuery.value.isNotEmpty) {
-                    return IconButton(
-                      icon: Icon(Icons.close_rounded, size: 18.w, color: AppColors.textMuted),
-                      onPressed: () {
-                        ctrl.searchController.clear();
-                        ctrl.searchQuery.value = '';
-                        ctrl.fetchExpenses();
-                      },
-                    );
-                  }
-                  return const SizedBox.shrink();
-                }),
-                filled: true,
-                fillColor: Colors.white,
-                contentPadding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12.r),
-                  borderSide: BorderSide.none,
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12.r),
-                  borderSide: BorderSide(color: AppColors.divider.withValues(alpha: 0.6)),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12.r),
-                  borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
-                ),
+              hintStyle: TextStyle(
+                fontSize: 13.sp,
+                color: AppColors.textCaption,
+                fontFamily: context.fontRegular,
+              ),
+              prefixIcon: Icon(
+                Icons.search_rounded,
+                color: AppColors.textCaption,
+                size: 20.w,
+              ),
+              suffixIcon: Obx(() {
+                if (ctrl.searchQuery.value.isNotEmpty) {
+                  return IconButton(
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 18.w,
+                      color: AppColors.textMuted,
+                    ),
+                    onPressed: () {
+                      ctrl.searchController.clear();
+                      ctrl.searchQuery.value = '';
+                      ctrl.fetchExpenses();
+                    },
+                  );
+                }
+                return const SizedBox.shrink();
+              }),
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: 14.w,
+                vertical: 10.h,
               ),
             ),
           ),

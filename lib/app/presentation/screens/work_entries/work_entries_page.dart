@@ -7,6 +7,7 @@ import '../../../../core/extensions/localization_extension.dart';
 import '../../../../core/extensions/margin_ext.dart';
 import '../../../../core/theme/colors.dart';
 import '../../../../shared/widgets/app_text.dart';
+import '../../../../shared/widgets/app_text_field.dart';
 import '../../../data/models/work_entry_model.dart';
 import '../../controller/work_entries_controller.dart';
 
@@ -198,42 +199,39 @@ class _FilterAndSearchBar extends StatelessWidget {
                     border: Border.all(color: AppColors.divider),
                   ),
                   child: Obx(
-                    () => TextField(
+                    () => AppTextField(
                       controller: ctrl.searchCtrl,
-                      onTapOutside: (_) =>
-                          FocusManager.instance.primaryFocus?.unfocus(),
+                      hint: 'Search by date, ID, status...',
+                      showBorder: false,
+                      isDense: true,
+                      margin: EdgeInsets.zero,
                       onChanged: (val) => ctrl.searchQuery.value = val,
                       style: TextStyle(
                         fontSize: 13.sp,
                         fontFamily: context.fontRegular,
                         color: AppColors.textH1,
                       ),
-                      decoration: InputDecoration(
-                        hintText: 'Search by date, ID, status...',
-                        hintStyle: TextStyle(
-                          fontSize: 12.sp,
-                          color: AppColors.textCaption,
-                          fontFamily: context.fontRegular,
-                        ),
-                        prefixIcon: Icon(
-                          Icons.search_rounded,
-                          size: 18.w,
-                          color: AppColors.textMuted,
-                        ),
-                        suffixIcon: ctrl.searchQuery.value.isNotEmpty
-                            ? IconButton(
-                                icon: Icon(
-                                  Icons.clear_rounded,
-                                  size: 16.w,
-                                  color: AppColors.textMuted,
-                                ),
-                                onPressed: () => ctrl.clearSearch(),
-                              )
-                            : null,
-                        isDense: true,
-                        contentPadding: EdgeInsets.symmetric(vertical: 10.h),
-                        border: InputBorder.none,
+                      hintStyle: TextStyle(
+                        fontSize: 12.sp,
+                        color: AppColors.textCaption,
+                        fontFamily: context.fontRegular,
                       ),
+                      prefixIcon: Icon(
+                        Icons.search_rounded,
+                        size: 18.w,
+                        color: AppColors.textMuted,
+                      ),
+                      suffixIcon: ctrl.searchQuery.value.isNotEmpty
+                          ? IconButton(
+                              icon: Icon(
+                                Icons.clear_rounded,
+                                size: 16.w,
+                                color: AppColors.textMuted,
+                              ),
+                              onPressed: () => ctrl.clearSearch(),
+                            )
+                          : null,
+                      contentPadding: EdgeInsets.symmetric(vertical: 10.h),
                     ),
                   ),
                 ),
@@ -1208,34 +1206,24 @@ void _showRemoveWorkEntryDialog(
             ),
             16.hBox,
 
-            // TextField Reason
-            TextField(
+            // Reason
+            AppTextField(
               controller: ctrl.removalReasonCtrl,
+              hint: 'Enter reason for removal...',
               maxLines: 3,
-              onTapOutside: (_) =>
-                  FocusManager.instance.primaryFocus?.unfocus(),
+              margin: EdgeInsets.zero,
+              bgColor: AppColors.surface,
+              borderClr: AppColors.divider,
+              borderRadius: 12.r,
               style: TextStyle(
                 fontSize: 13.sp,
                 color: AppColors.textH1,
                 fontFamily: context.fontRegular,
               ),
-              decoration: InputDecoration(
-                hintText: 'Enter reason for removal...',
-                hintStyle: TextStyle(
-                  fontSize: 12.sp,
-                  color: AppColors.textCaption,
-                  fontFamily: context.fontRegular,
-                ),
-                fillColor: AppColors.surface,
-                filled: true,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12.r),
-                  borderSide: const BorderSide(color: AppColors.divider),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12.r),
-                  borderSide: const BorderSide(color: Colors.red),
-                ),
+              hintStyle: TextStyle(
+                fontSize: 12.sp,
+                color: AppColors.textCaption,
+                fontFamily: context.fontRegular,
               ),
             ),
             20.hBox,

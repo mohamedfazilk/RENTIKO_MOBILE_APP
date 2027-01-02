@@ -7,6 +7,7 @@ import 'package:rentiko/core/extensions/localization_extension.dart';
 import 'package:rentiko/core/extensions/margin_ext.dart';
 import 'package:rentiko/core/extensions/string_ext.dart';
 import 'package:rentiko/core/theme/colors.dart';
+import 'package:rentiko/shared/widgets/app_text_field.dart';
 
 class RentalsTabView extends StatelessWidget {
   const RentalsTabView({super.key});
@@ -184,57 +185,41 @@ class _RentalsSearchBar extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Container(
-              height: 44.h,
-              decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(12.r),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.02),
-                    blurRadius: 4,
-                    offset: const Offset(0, 1),
-                  ),
-                ],
+            child: AppTextField(
+              controller: rentalsCtrl.searchInputCtrl,
+              hint: 'Search customer, company, site...',
+              onChanged: (val) => rentalsCtrl.searchQuery.value = val,
+              bgColor: const Color(0xFFF8FAFC),
+              borderClr: const Color(0xFFE2E8F0),
+              borderRadius: 12.r,
+              margin: EdgeInsets.zero,
+              style: TextStyle(fontSize: 13.sp, color: AppColors.textH1),
+              hintStyle: TextStyle(
+                fontSize: 13.sp,
+                color: AppColors.textCaption,
               ),
-              child: TextField(
-                onTapOutside: (_) =>
-                    FocusManager.instance.primaryFocus?.unfocus(),
-                controller: rentalsCtrl.searchInputCtrl,
-                onChanged: (val) => rentalsCtrl.searchQuery.value = val,
-                style: TextStyle(fontSize: 13.sp, color: AppColors.textH1),
-                decoration: InputDecoration(
-                  hintText: 'Search customer, company, site...',
-                  hintStyle: TextStyle(
-                    fontSize: 13.sp,
-                    color: AppColors.textCaption,
-                  ),
-                  prefixIcon: Padding(
-                    padding: EdgeInsets.only(left: 12.w, right: 8.w),
-                    child: Icon(
-                      Icons.search_rounded,
-                      color: AppColors.textMuted,
-                      size: 20.w,
-                    ),
-                  ),
-                  prefixIconConstraints: BoxConstraints(minWidth: 36.w),
-                  suffixIcon: Obx(
-                    () => rentalsCtrl.searchQuery.value.isNotEmpty
-                        ? IconButton(
-                            icon: Icon(
-                              Icons.clear_rounded,
-                              size: 18.w,
-                              color: AppColors.textMuted,
-                            ),
-                            onPressed: rentalsCtrl.clearSearch,
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-                  border: InputBorder.none,
-                  contentPadding: EdgeInsets.symmetric(vertical: 12.h),
+              prefixIcon: Padding(
+                padding: EdgeInsets.only(left: 12.w, right: 8.w),
+                child: Icon(
+                  Icons.search_rounded,
+                  color: AppColors.textMuted,
+                  size: 20.w,
                 ),
               ),
+              prefixIconConstraints: BoxConstraints(minWidth: 36.w),
+              suffixIcon: Obx(
+                () => rentalsCtrl.searchQuery.value.isNotEmpty
+                    ? IconButton(
+                        icon: Icon(
+                          Icons.clear_rounded,
+                          size: 18.w,
+                          color: AppColors.textMuted,
+                        ),
+                        onPressed: rentalsCtrl.clearSearch,
+                      )
+                    : const SizedBox.shrink(),
+              ),
+              contentPadding: EdgeInsets.symmetric(vertical: 12.h),
             ),
           ),
           10.wBox,
