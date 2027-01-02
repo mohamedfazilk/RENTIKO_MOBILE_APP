@@ -11,6 +11,7 @@ import '../presentation/screens/history/rental_history_page.dart';
 import '../presentation/screens/work_entries/work_entries_page.dart';
 import '../presentation/screens/expenses/expenses_page.dart';
 import '../presentation/screens/salary/salary_page.dart';
+import '../presentation/screens/stock/stock_lookup_page.dart';
 import 'app_routes.dart';
 
 class AppPages {
@@ -62,6 +63,10 @@ class AppPages {
     GetPage(
       name: AppRoutes.salary,
       page: () => const SalaryPage(),
+    ),
+    GetPage(
+      name: AppRoutes.stockLookup,
+      page: () => const StockLookupPage(),
     ),
   ];
 }

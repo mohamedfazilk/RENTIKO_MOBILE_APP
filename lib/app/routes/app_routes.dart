@@ -11,5 +11,6 @@ class AppRoutes {
   static const workEntries = '/workEntries';
   static const expenses = '/expenses';
   static const salary = '/salary';
+  static const stockLookup = '/stockLookup';
 }
 

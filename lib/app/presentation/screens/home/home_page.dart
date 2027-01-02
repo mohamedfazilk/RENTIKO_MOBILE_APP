@@ -15,6 +15,7 @@ import 'package:rentiko/app/presentation/screens/search/search_product_page.dart
 import 'package:rentiko/app/presentation/screens/sites/sites_page.dart';
 import 'package:rentiko/app/presentation/screens/rentals/rentals_tab_view.dart';
 import 'package:rentiko/app/presentation/controller/rentals_controller.dart';
+import 'package:rentiko/app/presentation/controller/sites_controller.dart';
 import 'widgets/account_details_sheet.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -611,6 +612,22 @@ class _OperationsGrid extends StatelessWidget {
                 isActive: true,
               ),
               _OperationCard(
+                title: 'Stock',
+                icon: Icons.qr_code_scanner_rounded,
+                color: const Color(0xFF0D9488),
+                gradientColors: const [Color(0xFF0D9488), Color(0xFF14B8A6)],
+                onTap: () => Get.toNamed(AppRoutes.stockLookup),
+                isActive: true,
+              ),
+              _OperationCard(
+                title: 'Work Log',
+                icon: Icons.work_history_rounded,
+                color: const Color(0xFF0284C7),
+                gradientColors: const [Color(0xFF0284C7), Color(0xFF38BDF8)],
+                onTap: () => _showSelectSiteForWorkLogSheet(context),
+                isActive: true,
+              ),
+              _OperationCard(
                 title: 'Complaints',
                 icon: Icons.support_agent_rounded,
                 color: const Color(0xFFF43F5E),
@@ -848,6 +865,251 @@ class _BottomNav extends StatelessWidget {
       );
     });
   }
+}
+
+// ── Select Site BottomSheet for Work Log (Work Entries) ──────────────────────
+void _showSelectSiteForWorkLogSheet(BuildContext context) {
+  final sitesCtrl = Get.isRegistered<SitesController>()
+      ? Get.find<SitesController>()
+      : Get.put(SitesController());
+
+  if (sitesCtrl.sites.isEmpty) {
+    sitesCtrl.fetchSites(isRefresh: true);
+  }
+
+  final searchQuery = ''.obs;
+  final searchCtrl = TextEditingController();
+
+  Get.bottomSheet(
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: Container(
+        constraints: BoxConstraints(
+          maxHeight:
+              (MediaQuery.of(context).size.height -
+                  MediaQuery.of(context).viewInsets.bottom) *
+              0.80,
+        ),
+        padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 16.h),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
+        ),
+        child: SafeArea(
+          top: false,
+          bottom: MediaQuery.of(context).viewInsets.bottom == 0,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: EdgeInsets.all(8.w),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0284C7).withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(10.r),
+                        ),
+                        child: Icon(
+                          Icons.work_history_rounded,
+                          color: const Color(0xFF0284C7),
+                          size: 20.w,
+                        ),
+                      ),
+                      10.wBox,
+                      AppText(
+                        'Select Site for Work Log',
+                        size: 17,
+                        weight: FontWeight.w700,
+                        family: context.fontBold,
+                        color: AppColors.textH1,
+                      ),
+                    ],
+                  ),
+                  IconButton(
+                    onPressed: () => Get.back(),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+              4.hBox,
+              AppText(
+                'Choose a site to view or log your work hours.',
+                size: 12,
+                color: AppColors.textMuted,
+                family: context.fontRegular,
+              ),
+              12.hBox,
+              Container(
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(12.r),
+                  border: Border.all(color: AppColors.divider),
+                ),
+                child: TextField(
+                  controller: searchCtrl,
+                  onChanged: (val) => searchQuery.value = val,
+                  style: TextStyle(
+                    fontSize: 14.sp,
+                    color: AppColors.textH1,
+                    fontFamily: context.fontRegular,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: 'Search site, customer, location...',
+                    hintStyle: TextStyle(
+                      fontSize: 13.sp,
+                      color: AppColors.textCaption,
+                      fontFamily: context.fontRegular,
+                    ),
+                    prefixIcon: Icon(
+                      Icons.search_rounded,
+                      color: AppColors.textCaption,
+                      size: 20.w,
+                    ),
+                    border: InputBorder.none,
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 14.w,
+                      vertical: 12.h,
+                    ),
+                  ),
+                ),
+              ),
+              14.hBox,
+              Expanded(
+                child: Obx(() {
+                  if (sitesCtrl.isLoading.value && sitesCtrl.sites.isEmpty) {
+                    return const Center(
+                      child: CircularProgressIndicator(
+                        color: AppColors.primary,
+                      ),
+                    );
+                  }
+
+                  final q = searchQuery.value.trim().toLowerCase();
+                  final filtered = q.isEmpty
+                      ? sitesCtrl.sites.toList()
+                      : sitesCtrl.sites.where((s) {
+                          return s.name.toLowerCase().contains(q) ||
+                              (s.eventLocation?.toLowerCase().contains(q) ??
+                                  false) ||
+                              (s.customer?.name?.toLowerCase().contains(q) ??
+                                  false);
+                        }).toList();
+
+                  if (filtered.isEmpty) {
+                    return Center(
+                      child: AppText(
+                        'No sites found',
+                        size: 14,
+                        color: AppColors.textMuted,
+                        family: context.fontSemiBold,
+                      ),
+                    );
+                  }
+
+                  return ListView.separated(
+                    itemCount: filtered.length,
+                    separatorBuilder: (_, __) => 8.hBox,
+                    itemBuilder: (ctx, i) {
+                      final site = filtered[i];
+                      return InkWell(
+                        onTap: () {
+                          Get.back();
+                          Get.toNamed(
+                            AppRoutes.workEntries,
+                            arguments: {
+                              'siteId': site.id,
+                              'siteName': site.name,
+                            },
+                          );
+                        },
+                        borderRadius: BorderRadius.circular(12.r),
+                        child: Container(
+                          padding: EdgeInsets.all(12.r),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(12.r),
+                            border: Border.all(
+                              color: AppColors.divider.withValues(alpha: 0.7),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: EdgeInsets.all(8.r),
+                                decoration: BoxDecoration(
+                                  color: const Color(
+                                    0xFF0284C7,
+                                  ).withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(10.r),
+                                ),
+                                child: Icon(
+                                  Icons.domain_rounded,
+                                  size: 18.w,
+                                  color: const Color(0xFF0284C7),
+                                ),
+                              ),
+                              12.wBox,
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    AppText(
+                                      site.name,
+                                      size: 14,
+                                      weight: FontWeight.w700,
+                                      family: context.fontBold,
+                                      color: AppColors.textH1,
+                                    ),
+                                    if ((site.customer?.name?.isNotEmpty ??
+                                            false) ||
+                                        (site.eventLocation?.isNotEmpty ??
+                                            false)) ...[
+                                      2.hBox,
+                                      AppText(
+                                        [
+                                          if (site.customer?.name?.isNotEmpty ??
+                                              false)
+                                            site.customer!.name!,
+                                          if (site.eventLocation?.isNotEmpty ??
+                                              false)
+                                            site.eventLocation!,
+                                        ].join(' · '),
+                                        size: 11,
+                                        color: AppColors.textMuted,
+                                        family: context.fontRegular,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              Icon(
+                                Icons.arrow_forward_ios_rounded,
+                                size: 13.w,
+                                color: AppColors.textCaption,
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  );
+                }),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 // ── Select Site BottomSheet for QR Scan / Rental Creation ─────────────────────
