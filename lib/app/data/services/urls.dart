@@ -64,6 +64,11 @@ const String expenseSubjectsUrl = 'api/tenant/settings/expense-subjects';
 String expenseBillUrl(String expenseId) =>
     'api/tenant/expenses/$expenseId/bill';
 
+// ── Staff Cash ────────────────────────────────────────────────────────────────
+const String myStaffCashUrl = 'api/tenant/me/staff-cash';
+const String myStaffCashLedgerUrl = 'api/tenant/me/staff-cash/ledger';
+const String myCashSpendsUrl = 'api/tenant/me/cash/spends';
+
 // ── Salary ────────────────────────────────────────────────────────────────────
 const String mySalaryTotalsUrl = 'api/tenant/me/salary';
 const String mySalaryLedgerUrl = 'api/tenant/me/salary/ledger';

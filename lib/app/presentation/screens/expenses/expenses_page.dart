@@ -11,6 +11,7 @@ import 'package:rentiko/shared/widgets/app_text.dart';
 import 'package:rentiko/app/presentation/controller/expenses_controller.dart';
 import 'widgets/expense_card.dart';
 import 'widgets/record_expense_sheet.dart';
+import 'widgets/staff_cash_summary_card.dart';
 
 class ExpensesPage extends StatefulWidget {
   const ExpensesPage({super.key});
@@ -52,6 +53,9 @@ class _ExpensesPageState extends State<ExpensesPage> {
           children: [
             // ── Header ─────────────────────────────────────────
             _buildHeader(context),
+
+            // ── Staff Cash Summary ─────────────────────────────
+            StaffCashSummaryCard(ctrl: ctrl),
 
             // ── Month Selector ─────────────────────────────────
             _buildMonthSelector(context),

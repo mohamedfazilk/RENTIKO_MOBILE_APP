@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../data/models/expense_model.dart';
+import '../../data/models/staff_cash_model.dart';
 import '../../data/models/customer_party_model.dart';
 import '../../data/models/site_model.dart';
 import '../../data/services/api.dart';
@@ -27,12 +28,24 @@ class ExpensesController extends GetxController {
 
   // ── Expenses & Pagination ────────────────────────────────
   final RxList<ExpenseModel> allExpenses = <ExpenseModel>[].obs;
+  final RxInt totalExpensesPaise = 0.obs;
   final RxBool isLoading = false.obs;
   final RxBool isLoadingMore = false.obs;
   final RxBool hasMore = false.obs;
   final RxnString nextCursor = RxnString();
   final RxBool isCreating = false.obs;
   final RxBool isUploadingBill = false.obs;
+
+  // ── Staff Cash Summary & Ledger ──────────────────────────
+  final Rx<StaffCashSummaryModel?> staffCashSummary =
+      Rx<StaffCashSummaryModel?>(null);
+  final RxBool isLoadingStaffCash = false.obs;
+  final RxList<StaffCashLedgerEntryModel> cashLedgerEntries =
+      <StaffCashLedgerEntryModel>[].obs;
+  final RxBool isLoadingCashLedger = false.obs;
+  final RxBool isLoadingMoreCashLedger = false.obs;
+  final RxBool hasMoreCashLedger = false.obs;
+  final RxnString nextCashLedgerCursor = RxnString();
 
   // ── Lookups ──────────────────────────────────────────────
   final RxList<ExpenseCategoryModel> categories = <ExpenseCategoryModel>[].obs;
@@ -46,6 +59,7 @@ class ExpensesController extends GetxController {
     super.onInit();
     loadLookups();
     fetchExpenses();
+    fetchStaffCashSummary();
 
     // Debounce search query so API is called automatically when user types
     debounce(
@@ -284,6 +298,17 @@ class ExpensesController extends GetxController {
           allExpenses.value = parsed;
         }
 
+        if (res.data is Map && res.data['totalPaise'] != null) {
+          final rawTotal = res.data['totalPaise'];
+          totalExpensesPaise.value = rawTotal is int
+              ? rawTotal
+              : (rawTotal is num
+                    ? rawTotal.toInt()
+                    : int.tryParse(rawTotal.toString()) ?? 0);
+        } else if (!loadMore) {
+          totalExpensesPaise.value = 0;
+        }
+
         final pageInfo = res.data['pageInfo'];
         if (pageInfo != null) {
           hasMore.value = pageInfo['hasMore'] == true;
@@ -301,9 +326,109 @@ class ExpensesController extends GetxController {
     }
   }
 
+  // ── Staff Cash Summary Fetching ──────────────────────────
+  Future<void> fetchStaffCashSummary({
+    String? siteId,
+    String? from,
+    String? to,
+  }) async {
+    isLoadingStaffCash.value = true;
+    try {
+      final queryParams = <String, String>{};
+      if (siteId != null && siteId.isNotEmpty) queryParams['siteId'] = siteId;
+      if (from != null && from.isNotEmpty) queryParams['from'] = from;
+      if (to != null && to.isNotEmpty) queryParams['to'] = to;
+
+      final res = await _api.call(
+        endPoint: myStaffCashUrl,
+        queryParams: queryParams.isNotEmpty ? queryParams : null,
+        isShowToast: false,
+      );
+
+      if (res.success && res.data != null) {
+        staffCashSummary.value = StaffCashSummaryModel.fromJson(res.data);
+      }
+    } catch (e) {
+      log('Error fetching staff cash summary: $e');
+    } finally {
+      isLoadingStaffCash.value = false;
+    }
+  }
+
+  // ── Staff Cash Ledger Fetching ───────────────────────────
+  Future<void> fetchCashLedger({
+    bool loadMore = false,
+    String? siteId,
+    String? search,
+  }) async {
+    if (loadMore) {
+      if (isLoadingMoreCashLedger.value ||
+          !hasMoreCashLedger.value ||
+          nextCashLedgerCursor.value == null) {
+        return;
+      }
+      isLoadingMoreCashLedger.value = true;
+    } else {
+      isLoadingCashLedger.value = true;
+      nextCashLedgerCursor.value = null;
+    }
+
+    try {
+      final queryParams = <String, String>{'limit': '50'};
+      if (siteId != null && siteId.isNotEmpty) queryParams['siteId'] = siteId;
+      if (search != null && search.trim().isNotEmpty) {
+        queryParams['search'] = search.trim();
+      }
+      if (loadMore &&
+          nextCashLedgerCursor.value != null &&
+          nextCashLedgerCursor.value!.isNotEmpty) {
+        queryParams['cursor'] = nextCashLedgerCursor.value!;
+      }
+
+      final res = await _api.call(
+        endPoint: myStaffCashLedgerUrl,
+        queryParams: queryParams,
+        isShowToast: false,
+      );
+
+      if (res.success && res.data != null) {
+        final List items = res.data is Map
+            ? (res.data['items'] ?? [])
+            : (res.data is List ? res.data : []);
+        final parsed = items
+            .map((e) => StaffCashLedgerEntryModel.fromJson(e))
+            .toList();
+
+        if (loadMore) {
+          cashLedgerEntries.addAll(parsed);
+        } else {
+          cashLedgerEntries.value = parsed;
+        }
+
+        final pageInfo = res.data is Map ? res.data['pageInfo'] : null;
+        if (pageInfo is Map) {
+          hasMoreCashLedger.value = pageInfo['hasMore'] == true;
+          nextCashLedgerCursor.value = pageInfo['nextCursor']?.toString();
+        } else {
+          hasMoreCashLedger.value = false;
+          nextCashLedgerCursor.value = null;
+        }
+      }
+    } catch (e) {
+      log('Error fetching staff cash ledger: $e');
+    } finally {
+      isLoadingCashLedger.value = false;
+      isLoadingMoreCashLedger.value = false;
+    }
+  }
+
+  String get formattedTotalExpenses =>
+      StaffCashSummaryModel.formatPaise(totalExpensesPaise.value);
+
   Future<void> refreshExpenses() async {
     await Future.wait([
       fetchExpenses(),
+      fetchStaffCashSummary(),
       loadLookups(),
     ]);
   }
@@ -320,46 +445,87 @@ class ExpensesController extends GetxController {
     String? partyId,
     String? notes,
     String? billFilePath,
+    bool payFromStaffCash = true,
+    String paymentMethod = 'cash', // 'cash' or 'upi'
   }) async {
     isCreating.value = true;
 
     try {
       final amountPaise = (amountRupees * 100).round();
       final incurredOnStr = DateFormat('yyyy-MM-dd').format(incurredOn);
-
-      final counterpartyMap = <String, dynamic>{'kind': counterpartyKind};
-      if (counterpartyKind == 'party' && partyId != null && partyId.isNotEmpty) {
-        counterpartyMap['partyId'] = partyId;
-      }
-
-      final body = <String, dynamic>{
-        'amountPaise': amountPaise,
-        'incurredOn': incurredOnStr,
-        if (categoryId != null && categoryId.isNotEmpty) 'categoryId': categoryId,
-        'label': label.trim(),
-        'siteId': siteId.trim(),
-        'subjectId': subjectId != null && subjectId.isNotEmpty ? subjectId : null,
-        'counterparty': counterpartyMap,
-        if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
-      };
-
       final idempotencyKey = const Uuid().v4();
 
-      final res = await _api.call(
-        endPoint: expensesUrl,
-        method: Method.post,
-        body: body,
-        customHeaders: {
-          'Idempotency-Key': idempotencyKey,
-        },
-        isShowToast: true,
-      );
+      late final dynamic res;
+
+      if (payFromStaffCash) {
+        final body = <String, dynamic>{
+          'amountPaise': amountPaise,
+          'incurredOn': incurredOnStr,
+          'label': label.trim(),
+          'siteId': siteId.trim(),
+          'method': paymentMethod == 'upi' ? 'upi' : 'cash',
+          if (categoryId != null && categoryId.isNotEmpty)
+            'categoryId': categoryId,
+          if (subjectId != null && subjectId.isNotEmpty) 'subjectId': subjectId,
+          if (counterpartyKind == 'party' &&
+              partyId != null &&
+              partyId.isNotEmpty)
+            'vendorPartyId': partyId,
+          if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+        };
+
+        res = await _api.call(
+          endPoint: myCashSpendsUrl,
+          method: Method.post,
+          body: body,
+          customHeaders: {'Idempotency-Key': idempotencyKey},
+          isShowToast: true,
+        );
+      } else {
+        final counterpartyMap = <String, dynamic>{'kind': counterpartyKind};
+        if (counterpartyKind == 'party' &&
+            partyId != null &&
+            partyId.isNotEmpty) {
+          counterpartyMap['partyId'] = partyId;
+        }
+
+        final body = <String, dynamic>{
+          'amountPaise': amountPaise,
+          'incurredOn': incurredOnStr,
+          if (categoryId != null && categoryId.isNotEmpty)
+            'categoryId': categoryId,
+          'label': label.trim(),
+          'siteId': siteId.trim(),
+          'subjectId': subjectId != null && subjectId.isNotEmpty
+              ? subjectId
+              : null,
+          'counterparty': counterpartyMap,
+          if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+        };
+
+        res = await _api.call(
+          endPoint: expensesUrl,
+          method: Method.post,
+          body: body,
+          customHeaders: {'Idempotency-Key': idempotencyKey},
+          isShowToast: true,
+        );
+      }
 
       if (res.success && res.data != null) {
-        final createdExpenseId = res.data['id']?.toString() ?? '';
+        final dataMap = res.data is Map ? res.data as Map : const {};
+        final createdExpenseId =
+            (dataMap['expense'] is Map
+                    ? dataMap['expense']['id']?.toString()
+                    : null) ??
+                dataMap['expenseId']?.toString() ??
+                dataMap['id']?.toString() ??
+                '';
 
         // If bill image is selected, upload it
-        if (billFilePath != null && billFilePath.isNotEmpty && createdExpenseId.isNotEmpty) {
+        if (billFilePath != null &&
+            billFilePath.isNotEmpty &&
+            createdExpenseId.isNotEmpty) {
           isUploadingBill.value = true;
           try {
             await _api.uploadMultipart(
@@ -374,8 +540,16 @@ class ExpensesController extends GetxController {
           }
         }
 
-        showToast('Expense recorded successfully!', isError: false);
-        await fetchExpenses();
+        showToast(
+          payFromStaffCash
+              ? 'Expense recorded from Staff Cash!'
+              : 'Expense recorded successfully!',
+          isError: false,
+        );
+        await Future.wait([
+          fetchExpenses(),
+          fetchStaffCashSummary(),
+        ]);
         return true;
       }
       return false;

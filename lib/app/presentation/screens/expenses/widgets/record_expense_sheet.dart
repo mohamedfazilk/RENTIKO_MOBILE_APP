@@ -39,6 +39,8 @@ class _RecordExpenseSheetState extends State<RecordExpenseSheet> {
 
   DateTime _incurredOn = DateTime.now();
   String? _selectedSiteId;
+  bool _payFromStaffCash = true;
+  String _paymentMethod = 'cash'; // 'cash' or 'upi'
   bool _showMoreDetails = false;
 
   File? _billImageFile;
@@ -159,6 +161,8 @@ class _RecordExpenseSheetState extends State<RecordExpenseSheet> {
       siteId: _selectedSiteId!,
       notes: _notesCtrl.text.trim().isNotEmpty ? _notesCtrl.text.trim() : null,
       billFilePath: _billImageFile?.path,
+      payFromStaffCash: _payFromStaffCash,
+      paymentMethod: _paymentMethod,
     );
 
     if (success) {
@@ -419,6 +423,83 @@ class _RecordExpenseSheetState extends State<RecordExpenseSheet> {
                         ),
                       );
                     }),
+                    16.hBox,
+
+                    // Payment Source (Staff Cash toggle + method)
+                    Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 14.w,
+                        vertical: 10.h,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _payFromStaffCash
+                            ? const Color(0xFFECFDF5)
+                            : AppColors.surface,
+                        borderRadius: BorderRadius.circular(12.r),
+                        border: Border.all(
+                          color: _payFromStaffCash
+                              ? const Color(0xFFA7F3D0)
+                              : AppColors.divider,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.account_balance_wallet_outlined,
+                                size: 18.w,
+                                color: _payFromStaffCash
+                                    ? const Color(0xFF059669)
+                                    : AppColors.textMuted,
+                              ),
+                              10.wBox,
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    AppText(
+                                      'Paid from Staff Cash',
+                                      size: 13,
+                                      weight: FontWeight.w700,
+                                      family: context.fontBold,
+                                      color: AppColors.textH1,
+                                    ),
+                                    2.hBox,
+                                    AppText(
+                                      _payFromStaffCash
+                                          ? 'Deducts from your cash balance automatically'
+                                          : 'Records as general / unpaid expense',
+                                      size: 11,
+                                      color: AppColors.textMuted,
+                                      family: context.fontRegular,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Switch(
+                                value: _payFromStaffCash,
+                                onChanged: (val) =>
+                                    setState(() => _payFromStaffCash = val),
+                                activeColor: const Color(0xFF059669),
+                                activeTrackColor: const Color(0xFFA7F3D0),
+                              ),
+                            ],
+                          ),
+                          if (_payFromStaffCash) ...[
+                            8.hBox,
+                            Row(
+                              children: [
+                                _paymentMethodPill('cash', 'Cash', Icons.payments_outlined),
+                                8.wBox,
+                                _paymentMethodPill('upi', 'UPI', Icons.qr_code_rounded),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
                     20.hBox,
 
                     // Expandable "More details" Accordion
@@ -695,6 +776,46 @@ class _RecordExpenseSheetState extends State<RecordExpenseSheet> {
       weight: FontWeight.w600,
       family: context.fontSemiBold,
       color: AppColors.textH2,
+    );
+  }
+
+  Widget _paymentMethodPill(String value, String label, IconData icon) {
+    final isSelected = _paymentMethod == value;
+    return Expanded(
+      child: InkWell(
+        onTap: () => setState(() => _paymentMethod = value),
+        borderRadius: BorderRadius.circular(10.r),
+        child: Container(
+          padding: EdgeInsets.symmetric(vertical: 8.h),
+          decoration: BoxDecoration(
+            color: isSelected ? const Color(0xFF059669) : Colors.white,
+            borderRadius: BorderRadius.circular(10.r),
+            border: Border.all(
+              color: isSelected
+                  ? const Color(0xFF059669)
+                  : AppColors.divider,
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 15.w,
+                color: isSelected ? Colors.white : AppColors.textMuted,
+              ),
+              6.wBox,
+              AppText(
+                label,
+                size: 12,
+                weight: FontWeight.w700,
+                family: context.fontBold,
+                color: isSelected ? Colors.white : AppColors.textH2,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
